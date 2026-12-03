@@ -74,6 +74,57 @@ const getLocalYYYYMM = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).pad
 const getLocalYYYYMMDD = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const getLocalHHmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const calculateDaysDiff = (target) => Math.ceil((new Date(target).setHours(0,0,0,0) - new Date().setHours(0,0,0,0)) / 86400000);
+// 🛡️ 純安全四則運算解析器（完全取代 new Function / eval，支援加減乘除與括號）
+const safeEvaluateMath = (str) => {
+  if (!str) return '';
+  const cleaned = String(str).replace(/×/g, '*').replace(/÷/g, '/').replace(/\s+/g, '');
+  if (!/^[0-9+\-*/.()]+$/.test(cleaned)) return String(str);
+  try {
+    const tokens = cleaned.match(/(\d+\.?\d*|\.\d+|[+\-*/()])/g);
+    if (!tokens) return String(str);
+    let pos = 0;
+
+    const parseExpr = () => {
+      let val = parseTerm();
+      while (tokens[pos] === '+' || tokens[pos] === '-') {
+        const op = tokens[pos++];
+        const right = parseTerm();
+        val = op === '+' ? val + right : val - right;
+      }
+      return val;
+    };
+
+    const parseTerm = () => {
+      let val = parseFactor();
+      while (tokens[pos] === '*' || tokens[pos] === '/') {
+        const op = tokens[pos++];
+        const right = parseFactor();
+        if (op === '/' && right === 0) return NaN;
+        val = op === '*' ? val * right : val / right;
+      }
+      return val;
+    };
+
+    const parseFactor = () => {
+      if (tokens[pos] === '+') { pos++; return parseFactor(); }
+      if (tokens[pos] === '-') { pos++; return -parseFactor(); }
+      if (tokens[pos] === '(') {
+        pos++;
+        const val = parseExpr();
+        if (tokens[pos] === ')') pos++;
+        return val;
+      }
+      const num = parseFloat(tokens[pos++]);
+      return Number.isNaN(num) ? NaN : num;
+    };
+
+    const result = parseExpr();
+    if (pos !== tokens.length || Number.isNaN(result) || !Number.isFinite(result)) return String(str);
+    return String(Math.round(result * 100) / 100);
+  } catch {
+    return String(str);
+  }
+};
 
 const isCanvas = typeof __app_id !== 'undefined';
 const safeAppId = isCanvas ? String(__app_id) : ''; 
@@ -717,9 +768,20 @@ export default function App() {
     }
   };
   
-  // 🌟 危險操作文字鎖支援
+  // 🌟 危險操作文字鎖 & 自訂輸入框支援（取代原生 window.prompt）
   const confirmAction = (msg, action, requireText = null) => 
     updateUi({ confirm: { message: msg, onConfirm: () => doAction(action, "操作成功"), requireText, inputText: '' } });
+
+  const promptAction = (msg, defaultValue = '', inputType = 'text', onSubmit) =>
+    updateUi({
+      confirm: {
+        message: msg,
+        isPrompt: true,
+        inputType,
+        inputText: String(defaultValue),
+        onPromptSubmit: onSubmit
+      }
+    });
 
   const confirmDel = (msg, action) => confirmAction(msg, action);
 
@@ -738,14 +800,12 @@ export default function App() {
 
 // 🌟 帳單一鍵入帳功能 (支援提前繳費智慧判斷與日期紀錄)
   const handleOneClickPay = (bill) => {
-    const input = window.prompt(`請確認「${bill.name}」本期繳款金額（可直接按確定沿用預設）：`, String(bill.amount));
-    if (input === null) return;
-    const actualAmount = Number(input);
-    if (!actualAmount || actualAmount <= 0 || Number.isNaN(actualAmount)) {
-      return showToast('請輸入有效的金額', 'error');
-    }
-
-    confirmAction(`確定要將「${bill.name}」($${actualAmount.toLocaleString()}) 寫入帳本並標示為已繳？`, async () => {
+    promptAction(`請確認「${bill.name}」本期繳款金額：`, bill.amount, 'number', (input) => {
+      const actualAmount = Number(input);
+      if (!actualAmount || actualAmount <= 0 || Number.isNaN(actualAmount)) {
+        return showToast('請輸入有效的金額', 'error');
+      }
+      doAction(async () => {
         const accIds = bill.accountIds && bill.accountIds.length > 0 ? bill.accountIds : [activeAccounts[0]?.id].filter(Boolean);
         const splitAmount = Math.round(actualAmount / accIds.length); 
 
@@ -766,22 +826,19 @@ export default function App() {
             };
             await addDoc(getCol('shared_ledger'), txPayload);
         }
-        // 🌟 新增紀錄：lastPaidDate (實際繳款日)
         await updateDoc(getDocRef('shared_bills', bill.id), { isPaid: true, lastPaidMonth: effectiveMonthStr, lastPaidDate: getLocalYYYYMMDD(today) });
+      }, `「${bill.name}」已繳費並寫入帳本`);
     });
   };
 
   // 🌟 存錢一鍵入帳功能 (支援提前存入智慧判斷與日期紀錄)
   const handleOneClickSaving = (saving) => {
-    const input = window.prompt(`請確認「${saving.name}」本期存入金額（可直接按確定沿用預設）：`, String(saving.amount));
-    if (input === null) return;
-    const actualAmount = Number(input);
-    if (!actualAmount || actualAmount <= 0 || Number.isNaN(actualAmount)) {
-      return showToast('請輸入有效的金額', 'error');
-    }
-
-    confirmAction(`確定要將「${saving.name}」($${actualAmount.toLocaleString()}) 寫入帳本並標示為已存？`, async () => {
-        
+    promptAction(`請確認「${saving.name}」本期存入金額：`, saving.amount, 'number', (input) => {
+      const actualAmount = Number(input);
+      if (!actualAmount || actualAmount <= 0 || Number.isNaN(actualAmount)) {
+        return showToast('請輸入有效的金額', 'error');
+      }
+      doAction(async () => {
         const today = new Date();
         let effectiveMonthStr = getLocalYYYYMM(today);
         if (today.getDate() >= 20 && saving.dueDate <= 15) {
@@ -796,8 +853,8 @@ export default function App() {
             payer: 'joint', split: 'none', tags: ['自動存錢'], createdAt: serverTimestamp(), createdBy: user ? user.uid : 'unknown'
         };
         await addDoc(getCol('shared_ledger'), txPayload);
-        // 🌟 新增紀錄：lastSavedDate (實際存入日)
         await updateDoc(getDocRef('shared_savings', saving.id), { isSaved: true, lastSavedMonth: effectiveMonthStr, lastSavedDate: getLocalYYYYMMDD(today) });
+      }, `「${saving.name}」已存入並寫入帳本`);
     });
   };
   // 🌟 還原為原本的 AI API 設定 (X-goog-api-key)
@@ -1000,6 +1057,7 @@ export default function App() {
                     <div className="mb-6 text-left">
                       <p className={`text-sm ${t.textM} mb-2`}>請輸入 <span className="font-bold text-red-500">{ui.confirm.requireText}</span> 以解鎖執行：</p>
                       <input 
+                        name="confirmLockInput"
                         type="text" 
                         value={ui.confirm.inputText || ''} 
                         onChange={e => updateUi({ confirm: { ...ui.confirm, inputText: e.target.value } })}
@@ -1008,13 +1066,36 @@ export default function App() {
                       />
                     </div>
                   )}
+
+                  {ui.confirm.isPrompt && (
+                    <div className="mb-6">
+                      <input 
+                        name="customPromptInput"
+                        type={ui.confirm.inputType || 'text'}
+                        inputMode={ui.confirm.inputType === 'number' ? 'decimal' : 'text'}
+                        autoFocus
+                        value={ui.confirm.inputText ?? ''} 
+                        onChange={e => updateUi({ confirm: { ...ui.confirm, inputText: e.target.value } })}
+                        className={`w-full p-4 rounded-xl border ${t.border} ${t.bg} focus:ring-2 ${t.ring} outline-none font-black text-2xl text-center transition-all`}
+                      />
+                    </div>
+                  )}
                   
                   <div className="flex gap-4 mt-6">
                     <button onClick={() => updateUi({confirm: null})} className={`flex-1 py-4 rounded-xl font-bold text-base ${t.textM} ${t.bg} active:scale-95 transition-all hover:brightness-95`}>取消</button>
                     <button 
-                      onClick={ui.confirm.onConfirm} 
+                      onClick={() => {
+                        const currentVal = ui.confirm.inputText;
+                        if (ui.confirm.isPrompt) {
+                          const handler = ui.confirm.onPromptSubmit;
+                          updateUi({ confirm: null });
+                          if (handler) handler(currentVal);
+                        } else {
+                          ui.confirm.onConfirm();
+                        }
+                      }} 
                       disabled={ui.confirm.requireText && ui.confirm.inputText !== ui.confirm.requireText}
-                      className="flex-1 py-4 rounded-xl font-bold text-base text-white bg-red-500 shadow-md active:scale-95 disabled:opacity-50 disabled:grayscale transition-all hover:bg-red-600"
+                      className={`flex-1 py-4 rounded-xl font-bold text-base text-white ${ui.confirm.isPrompt ? t.primary : 'bg-red-500 hover:bg-red-600'} shadow-md active:scale-95 disabled:opacity-50 disabled:grayscale transition-all`}
                     >
                       確認執行
                     </button>
@@ -2470,17 +2551,7 @@ const TxForm = ({ accounts, cats, tags, initialData, templates, settings, onAI, 
   const [isOCR, setIsOCR] = useState(false);
   const fileInputRef = useRef(null);
   
-  const evaluateMath = (str) => {
-    try {
-      if (!str) return '';
-      const safeStr = str.replace(/×/g, '*').replace(/÷/g, '/');
-      if (/^[0-9+\-*/.()]+$/.test(safeStr)) {
-        const result = new Function(`return ${safeStr}`)();
-        return isNaN(result) || !isFinite(result) ? str : String(Math.round(result * 100) / 100);
-      }
-      return str;
-    } catch { return str; }
-  };
+  const evaluateMath = safeEvaluateMath;
 
   const currentTotalAmount = Number(evaluateMath(data.amount)) || 0;
 
@@ -3758,17 +3829,7 @@ const FxCalcModal = ({ currencies, t }) => {
   }
 
   // 計算機邏輯引擎
-  const evaluateMath = (str) => {
-    try {
-      if (!str) return '';
-      const safeStr = str.replace(/×/g, '*').replace(/÷/g, '/');
-      if (/^[0-9+\-*/.()]+$/.test(safeStr)) {
-        const result = new Function(`return ${safeStr}`)();
-        return isNaN(result) || !isFinite(result) ? str : String(Math.round(result * 100) / 100);
-      }
-      return str;
-    } catch { return str; }
-  };
+  const evaluateMath = safeEvaluateMath;
 
   const handleKey = (k) => {
     if (k === '=') setAmt(evaluateMath(amt));
