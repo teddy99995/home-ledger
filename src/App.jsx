@@ -298,6 +298,23 @@ export default function App() {
     };
   }, []);
 
+  // 🌟 Firebase 匿名登入（有登入 user 才會啟動 Firestore 資料監聽）
+  useEffect(() => {
+    const initAuth = async () => {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        showToast("登入失敗，請檢查網路", "error");
+      }
+    };
+    initAuth();
+    return onAuthStateChanged(auth, setUser);
+  }, []);
+
   useEffect(() => {
     if (!user) return;
     const unsubs = [
