@@ -207,66 +207,95 @@ export default function App() {
     setTimeout(() => updateUi({ toast: null }), 3000); 
   };
 
-  // 🌟 PWA App 自動檢查新版本並靜默更新機制
+  // 🌟 PWA App 背景偵測新版並安全自動重整機制
+  const [hasPendingUpdate, setHasPendingUpdate] = useState(false);
+  const activeModalRef = useRef(ui.modal);
   useEffect(() => {
-    // 👇 新增：開機時檢查是不是剛抓完新版，是的話就跳通知！
+    if (hasPendingUpdate && !ui.modal && !ui.confirm) {
+      localStorage.setItem('app_updated_flag', 'true');
+      window.location.reload();
+    }
+  }, [hasPendingUpdate, ui.modal, ui.confirm]);
+  useEffect(() => { activeModalRef.current = ui.modal; }, [ui.modal]);
+
+  useEffect(() => {
     if (localStorage.getItem('app_updated_flag')) {
       setTimeout(() => showToast("🎉 系統已成功更新至最新版本！"), 800);
       localStorage.removeItem('app_updated_flag');
     }
 
-    if ('serviceWorker' in navigator) {
-      // 1. 監聽系統底層，當新版本接管時自動重新載入網頁以套用新版
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        localStorage.setItem('app_updated_flag', 'true'); // 👈 新增：重載前先在手機裡做個記號
-        window.location.reload();
-      });
+    if (!('serviceWorker' in navigator)) return;
 
-      // 2. 靜默檢查更新函數 (優化為 getRegistration，反應更即時)
-      const checkUpdate = async () => {
-        try {
-          const reg = await navigator.serviceWorker.getRegistration();
-          if (reg) {
-            await reg.update();
-          }
-        } catch (e) {
-          console.warn("自動更新檢查失敗:", e);
-        }
-      };
+    let isReloading = false;
 
-      // 🌟 核心新增：點開 App (初次載入組件) 的當下，立刻強制檢查一次！
-      checkUpdate();
+    const executeReload = () => {
+      if (isReloading) return;
+      isReloading = true;
+      localStorage.setItem('app_updated_flag', 'true');
+      window.location.reload();
+    };
 
-      // 3. 當使用者把 App 切換回前景 (從背景喚醒) 時，立刻檢查
-      const handleVisibilityChange = () => {
-        if (document.visibilityState === 'visible') checkUpdate();
-      };
-      document.addEventListener('visibilitychange', handleVisibilityChange);
-      
-      // 4. 背景常駐：每 1 小時定時檢查一次 (防呆機制)
-      const interval = setInterval(checkUpdate, 60 * 60 * 1000);
-      
-      return () => {
-        clearInterval(interval);
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
-      };
-    }
-  }, []);
-
-  useEffect(() => {
-    const initAuth = async () => {
-      try {
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-      } catch (err) {
-        showToast("登入失敗，請檢查網路", "error");
+    const triggerSafeReload = () => {
+      if (activeModalRef.current) {
+        setHasPendingUpdate(true);
+      } else {
+        executeReload();
       }
     };
-    initAuth();
-    return onAuthStateChanged(auth, setUser);
+
+    const activateWaitingWorker = (reg) => {
+      if (reg?.waiting) {
+        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      }
+    };
+
+    navigator.serviceWorker.addEventListener('controllerchange', triggerSafeReload);
+
+    const checkUpdate = async () => {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (!reg) return;
+
+        // 若已有下載好在排隊的新版，直接喚醒接管
+        activateWaitingWorker(reg);
+
+        // 監聽新版本下載完成狀態
+        reg.addEventListener('updatefound', () => {
+          const installingWorker = reg.installing;
+          if (!installingWorker) return;
+          installingWorker.addEventListener('statechange', () => {
+            if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
+              activateWaitingWorker(reg);
+            }
+          });
+        });
+
+        await reg.update();
+        activateWaitingWorker(reg);
+      } catch (e) {
+        console.warn("自動更新檢查失敗:", e);
+      }
+    };
+
+    checkUpdate();
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') checkUpdate();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // 每 15 分鐘背景檢查一次，若發現新版且目前沒在開 Modal/表單就自動重整
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'hidden') {
+        checkUpdate();
+      }
+    }, 15 * 60 * 1000);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      navigator.serviceWorker.removeEventListener('controllerchange', triggerSafeReload);
+    };
   }, []);
 
   useEffect(() => {
@@ -460,12 +489,11 @@ export default function App() {
   // 🌟 判斷是否正在搜尋 (輸入關鍵字、標籤、或選擇搜尋日期區間)
   const isSearching = Boolean(ui.search || ui.filterTags.length > 0 || ui.searchDateStart || ui.searchDateEnd);
 
-  // 🌟 如果開啟旅行模式，鎖定旅行區間；若沒開旅行模式且「正在搜尋」，則全域搜尋；否則顯示當月
+  // 🌟 mTx 永遠穩定代表「當月」或「旅行區間」，不受搜尋框影響
   const mTx = useMemo(() => {
     if (settings.travelMode && travelTxs) return travelTxs;
-    if (isSearching) return data.tx;
     return data.tx.filter(t => t.month === cMonth);
-  }, [data.tx, cMonth, travelTxs, settings.travelMode, isSearching]);
+  }, [data.tx, cMonth, travelTxs, settings.travelMode]);
 
   const yTx = useMemo(() => data.tx.filter(t => t.date.startsWith(cYear)), [data.tx, cYear]);
   const cTx = useMemo(() => {
@@ -475,30 +503,42 @@ export default function App() {
   
   const baseTxs = ui.tab === 'stats' ? (ui.statsView === 'month' ? mTx : ui.statsView === 'year' ? yTx : cTx) : mTx;
 
-  // 🌟 支援帳戶與「幣別」的多重過濾器
+  // 🌟 統一判斷是否為外幣交易 (優先讀取結構化欄位，並相容舊資料備註正則)
+  const isForeignTx = (tx) => Boolean(tx.foreignCurrency?.code) || Boolean(tx.note && tx.note.match(/\[.*? [A-Z]{3} [\d.]+\]/));
+
+  // 🌟 支援帳戶與「幣別」的多重過濾器 (供統計與總覽使用)
   const filteredBaseTxs = useMemo(() => {
     let result = baseTxs;
-    // 1. 過濾帳戶
     if (ui.filterAccount && ui.filterAccount !== 'all') {
-      result = result.filter(t => t.accountId === ui.filterAccount);
+      result = result.filter(t => t.accountId === ui.filterAccount || t.fromAccountId === ui.filterAccount || t.toAccountId === ui.filterAccount);
     }
-    // 2. 過濾幣別 (利用系統自動注入的外幣備註格式做精準判斷)
     if (ui.filterCurrency === 'twd') {
-      result = result.filter(t => !(t.note && t.note.match(/\[.*? [A-Z]{3} [\d.]+\]/)));
+      result = result.filter(t => !isForeignTx(t));
     } else if (ui.filterCurrency === 'foreign') {
-      result = result.filter(t => t.note && t.note.match(/\[.*? [A-Z]{3} [\d.]+\]/));
+      result = result.filter(t => isForeignTx(t));
     }
     return result;
   }, [baseTxs, ui.filterAccount, ui.filterCurrency]);
 
-  // 🌟 搜尋明細的精準過濾 (包含文字、標籤、搜尋專用日期區間)
-  const displayTx = useMemo(() => filteredBaseTxs.filter(t => {
-    const q = !ui.search || t.category?.includes(ui.search) || t.note?.includes(ui.search);
-    const tg = ui.filterTags.length === 0 || ui.filterTags.every(tag => t.tags && t.tags.includes(tag));
-    const ds = !ui.searchDateStart || t.date >= ui.searchDateStart;
-    const de = !ui.searchDateEnd || t.date <= ui.searchDateEnd;
-    return q && tg && ds && de;
-  }), [filteredBaseTxs, ui.search, ui.filterTags, ui.searchDateStart, ui.searchDateEnd]);
+  // 🌟 搜尋明細專用資料源：非旅行模式下若正在搜尋，則從全庫搜尋；否則沿用當期明細
+  const displayTx = useMemo(() => {
+    let source = (!settings.travelMode && isSearching) ? data.tx : baseTxs;
+    if (ui.filterAccount && ui.filterAccount !== 'all') {
+      source = source.filter(t => t.accountId === ui.filterAccount || t.fromAccountId === ui.filterAccount || t.toAccountId === ui.filterAccount);
+    }
+    if (ui.filterCurrency === 'twd') {
+      source = source.filter(t => !isForeignTx(t));
+    } else if (ui.filterCurrency === 'foreign') {
+      source = source.filter(t => isForeignTx(t));
+    }
+    return source.filter(t => {
+      const q = !ui.search || t.category?.includes(ui.search) || t.note?.includes(ui.search);
+      const tg = ui.filterTags.length === 0 || ui.filterTags.every(tag => t.tags && t.tags.includes(tag));
+      const ds = !ui.searchDateStart || t.date >= ui.searchDateStart;
+      const de = !ui.searchDateEnd || t.date <= ui.searchDateEnd;
+      return q && tg && ds && de;
+    });
+  }, [data.tx, baseTxs, settings.travelMode, isSearching, ui.filterAccount, ui.filterCurrency, ui.search, ui.filterTags, ui.searchDateStart, ui.searchDateEnd]);
 
   // 🌟 分頁切片邏輯
   const paginatedTx = useMemo(() => {
@@ -606,13 +646,22 @@ export default function App() {
     const today = new Date().getDate(); 
     const notifyDays = settings.notifyAdvanceDays || 3;
     
-    if (settings.notifyBillDue) { // 這裡共用帳單的推播開關
+    if (settings.notifyBillDue) {
+      data.bills.forEach(b => {
+        if (!b.isPaid && b.dueDate - today >= 0 && b.dueDate - today <= notifyDays) {
+          a.push({
+            id: `b_${b.id}`, icon: b.icon || '🧾', title: '固定帳單到期提醒',
+            desc: `${b.name} ($${Number(b.amount).toLocaleString()}) 將在 ${b.dueDate - today === 0 ? '今天' : `${b.dueDate - today} 天後`} 到期`,
+            action: 'do_bill', bill: b, targetTab: 'life', targetSubTab: 'bills'
+          });
+        }
+      });
       data.savings.forEach(s => { 
         if (!s.isSaved && s.dueDate - today >= 0 && s.dueDate - today <= notifyDays) {
           a.push({ 
             id: `s_${s.id}`, icon: s.icon || '💰', title: '存錢計畫提醒', 
             desc: `${s.name} 將在 ${s.dueDate - today === 0 ? '今天' : `${s.dueDate - today} 天後`} 執行存入`,
-            action: 'do_saving', saving: s
+            action: 'do_saving', saving: s, targetTab: 'life', targetSubTab: 'savings'
           }); 
         }
       });
@@ -622,7 +671,7 @@ export default function App() {
       data.events.forEach(e => { 
         const d = calculateDaysDiff(e.date); 
         if (d >= 0 && d <= notifyDays) {
-          a.push({ id: `e_${e.id}`, icon: e.icon || '🎉', title: '紀念日提醒', desc: `${e.title} 還有 ${d} 天` }); 
+          a.push({ id: `e_${e.id}`, icon: e.icon || '🎉', title: '紀念日提醒', desc: `${e.title} 還有 ${d === 0 ? '今天' : `${d} 天`}`, targetTab: 'life', targetSubTab: 'events' }); 
         }
       });
     }
@@ -630,7 +679,7 @@ export default function App() {
     if (settings.notifyLargeExpense) {
       mTx.slice(0, 15).forEach(t => { 
         if (t.type === 'expense' && t.amount >= (settings.largeExpenseThreshold || 3000)) {
-          a.push({ id: `t_${t.id}`, icon: '💸', title: '大額消費防護', desc: `${t.payer === 'husband' ? '老公' : t.payer === 'wife' ? '老婆' : '共同'} 記了一筆 $${t.amount.toLocaleString()}` }); 
+          a.push({ id: `t_${t.id}`, icon: '💸', title: '大額消費防護', desc: `${t.payer === 'husband' ? '老公' : t.payer === 'wife' ? '老婆' : '共同'} 記了一筆 $${t.amount.toLocaleString()}`, tx: t }); 
         }
       });
     }
@@ -672,9 +721,16 @@ export default function App() {
 
 // 🌟 帳單一鍵入帳功能 (支援提前繳費智慧判斷與日期紀錄)
   const handleOneClickPay = (bill) => {
-    confirmAction(`確定要將「${bill.name}」($${bill.amount.toLocaleString()}) 寫入帳本並標示為已繳？`, async () => {
+    const input = window.prompt(`請確認「${bill.name}」本期繳款金額（可直接按確定沿用預設）：`, String(bill.amount));
+    if (input === null) return;
+    const actualAmount = Number(input);
+    if (!actualAmount || actualAmount <= 0 || Number.isNaN(actualAmount)) {
+      return showToast('請輸入有效的金額', 'error');
+    }
+
+    confirmAction(`確定要將「${bill.name}」($${actualAmount.toLocaleString()}) 寫入帳本並標示為已繳？`, async () => {
         const accIds = bill.accountIds && bill.accountIds.length > 0 ? bill.accountIds : [activeAccounts[0]?.id].filter(Boolean);
-        const splitAmount = Math.round(Number(bill.amount) / accIds.length); 
+        const splitAmount = Math.round(actualAmount / accIds.length); 
 
         const today = new Date();
         let effectiveMonthStr = getLocalYYYYMM(today);
@@ -700,7 +756,14 @@ export default function App() {
 
   // 🌟 存錢一鍵入帳功能 (支援提前存入智慧判斷與日期紀錄)
   const handleOneClickSaving = (saving) => {
-    confirmAction(`確定要將「${saving.name}」($${saving.amount.toLocaleString()}) 寫入帳本並標示為已存？`, async () => {
+    const input = window.prompt(`請確認「${saving.name}」本期存入金額（可直接按確定沿用預設）：`, String(saving.amount));
+    if (input === null) return;
+    const actualAmount = Number(input);
+    if (!actualAmount || actualAmount <= 0 || Number.isNaN(actualAmount)) {
+      return showToast('請輸入有效的金額', 'error');
+    }
+
+    confirmAction(`確定要將「${saving.name}」($${actualAmount.toLocaleString()}) 寫入帳本並標示為已存？`, async () => {
         
         const today = new Date();
         let effectiveMonthStr = getLocalYYYYMM(today);
@@ -711,7 +774,7 @@ export default function App() {
 
         const txPayload = {
             type: 'transfer', category: '存錢計畫', accountId: saving.accountId, toAccountId: saving.accountId,
-            fromAccountId: activeAccounts[0]?.id || '', amount: Number(saving.amount), note: saving.name,
+            fromAccountId: activeAccounts[0]?.id || '', amount: actualAmount, note: saving.name,
             date: getLocalYYYYMMDD(today), month: getLocalYYYYMM(today), recordTime: getLocalHHmm(today),
             payer: 'joint', split: 'none', tags: ['自動存錢'], createdAt: serverTimestamp(), createdBy: user ? user.uid : 'unknown'
         };
@@ -1064,13 +1127,17 @@ export default function App() {
                             <span className="font-black text-3xl text-[#0EA5E9] drop-shadow-sm">${hStats.exp.toLocaleString()}</span>
                           </div>
                           
-                          {/* 動態解析並加總外幣消費 (真實國旗與純淨玻璃修復版) */}
+                          {/* 動態解析並加總外幣消費 (優先讀取結構化欄位，並相容舊備註格式) */}
                           {(() => {
                             const fxStats = {};
                             (mTx || []).forEach(tx => {
-                               if (tx.type === 'expense' && tx.note) {
-                                  const m = tx.note.match(/\[.*? ([A-Z]{3}) ([\d.]+)\]/);
-                                  if (m) fxStats[m[1]] = (fxStats[m[1]] || 0) + Number(m[2]);
+                               if (tx.type === 'expense') {
+                                  if (tx.foreignCurrency?.code && tx.foreignCurrency?.amount) {
+                                    fxStats[tx.foreignCurrency.code] = (fxStats[tx.foreignCurrency.code] || 0) + Number(tx.foreignCurrency.amount);
+                                  } else if (tx.note) {
+                                    const m = tx.note.match(/\[.*? ([A-Z]{3}) ([\d.]+)\]/);
+                                    if (m) fxStats[m[1]] = (fxStats[m[1]] || 0) + Number(m[2]);
+                                  }
                                }
                             });
                             if (Object.keys(fxStats).length === 0) return <div className={`text-center text-xs font-bold ${t.textM} py-4`}>尚無外幣消費紀錄</div>;
@@ -1328,7 +1395,7 @@ export default function App() {
                       const icon = catObj ? catObj.icon : '📝';
                       
                       return (
-                        <div key={tx.id} className={`p-4 rounded-2xl flex items-center gap-4 border border-transparent ${ui.isDark ? 'bg-[#1C2130] hover:border-[#2D3348]' : 'bg-stone-50 hover:bg-white hover:border-[#F0EBE1] hover:shadow-md'} relative overflow-hidden transition-all group`}>
+                        <div key={tx.id} onClick={() => handleOpenTx(tx)} className={`p-4 rounded-2xl flex items-center gap-4 border border-transparent cursor-pointer active:scale-[0.99] ${ui.isDark ? 'bg-[#1C2130] hover:border-[#2D3348]' : 'bg-stone-50 hover:bg-white hover:border-[#F0EBE1] hover:shadow-md'} relative overflow-hidden transition-all group`}>
                           
                           <div className={`flex flex-col items-center justify-center shrink-0 w-12 h-12 rounded-xl ${t.bg} border ${t.border} shadow-inner`}>
                              <span className={`text-[9px] font-black ${t.primaryText} uppercase`}>{new Date(tx.date).toLocaleDateString('en-US', {month:'short'})}</span>
@@ -1342,7 +1409,6 @@ export default function App() {
                             </div>
                             <div className="flex gap-1.5 flex-wrap items-center">
                             {tx.recordTime && <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${t.bg} border ${t.border} ${t.textM}`}>{tx.recordTime}</span>}
-                            {/* 🌟 顯示非必要標籤 */}
                             {tx.isNonEssential && <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-500`}>非必要</span>}
                             {tx.note && <span className={`text-[11px] font-bold ${t.textM} truncate max-w-[120px]`}>{tx.note}</span>}
                             {tx.tags?.map(tg => <span key={tg} className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold bg-[#E3B59B]/10 ${t.primaryText}`}>#{tg}</span>)}
@@ -1358,8 +1424,8 @@ export default function App() {
                             </span>
                           </div>
 
-                          {/* 隱藏的編輯/刪除滑動選單 */}
-                          <div className={`absolute right-0 inset-y-0 flex items-center justify-center gap-1.5 pl-6 pr-3 bg-gradient-to-l ${ui.isDark ? 'from-[#1C2130] via-[#1C2130]' : 'from-white via-white'} to-transparent translate-x-full group-hover:translate-x-0 transition-transform duration-300`}>
+                          {/* 桌機 hover 快速刪除鈕（手機可直接點卡片進編輯頁面刪除） */}
+                          <div className={`hidden sm:flex absolute right-0 inset-y-0 items-center justify-center gap-1.5 pl-6 pr-3 bg-gradient-to-l ${ui.isDark ? 'from-[#1C2130] via-[#1C2130]' : 'from-white via-white'} to-transparent translate-x-full group-hover:translate-x-0 transition-transform duration-300`}>
                              <button onClick={(e) => { e.stopPropagation(); handleOpenTx(tx); }} className={`p-2 rounded-full ${t.bg} border ${t.border} text-stone-500 hover:${t.primaryText} shadow-sm active:scale-95`}><Edit3 size={14} /></button>
                              <button onClick={(e) => { e.stopPropagation(); confirmDel('確定刪除？', () => updateDoc(getDocRef('shared_ledger', tx.id), {isDeleted: true, deletedAt: serverTimestamp()})); }} className={`p-2 rounded-full bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/50 text-red-500 shadow-sm active:scale-95`}><Trash2 size={14} /></button>
                           </div>
@@ -2017,9 +2083,18 @@ export default function App() {
                     {ui.modal === 'trash' && <ArchiveRestore className={`w-6 h-6 ${t.textM}`}/>}
                     {ui.modal === 'saving' && <Coins className={`w-6 h-6 ${t.textM}`}/>}
                     {ui.modal === 'tx' ? (ui.selectedTx ? '修改紀錄' : '新增紀錄') : 
+                     ui.modal === 'ai' ? 'AI 語音與智慧記帳' :
+                     ui.modal === 'date' ? '選擇月份' :
                      ui.modal === 'fx_calc' ? '外匯計算機' : 
                      ui.modal === 'saving' ? '新增存錢計畫' : 
                      ui.modal === 'bill' ? (ui.selectedItem ? '修改固定帳單' : '新增固定帳單') : 
+                     ui.modal === 'account' ? (ui.selectedItem ? '修改帳戶' : '新增帳戶') :
+                     ui.modal === 'note' ? (ui.selectedItem ? '編輯記事' : '新增記事') :
+                     ui.modal === 'event' ? '新增重要日子' :
+                     ui.modal === 'goal' ? '新增夢想目標' :
+                     ui.modal === 'fund' ? '存入夢想資金' :
+                     ui.modal === 'tags' ? '標籤篩選與管理' :
+                     ui.modal === 'recurring' ? '週期性自動記帳' :
                      ui.modal === 'settings' ? '設定與管理' : 
                      ui.modal === 'barcode' ? '發票載具' : 
                      ui.modal === 'notify' ? '推播與通知' : 
@@ -2117,7 +2192,7 @@ export default function App() {
                         onSave={r => doAction(() => addDoc(getCol('recurring_rules'), r), '自動記帳規則已建立')} 
                         onDelete={id => confirmDel('刪除此規則？', () => deleteDoc(getDocRef('recurring_rules', id)))} 
                         onBack={() => updateUi({ modal: 'settings' })}
-                        t={t} 
+                        t={t} ui={ui}
                       />
                     )}
                     {ui.modal === 'barcode' && (
@@ -2131,25 +2206,39 @@ export default function App() {
                             <span className="font-bold text-lg">目前沒有任何新通知 🎉</span>
                           </div>
                         ) : activeAlerts.map(a => (
-                          <div key={a.id} className={`flex items-start gap-4 p-5 rounded-3xl border ${t.border} ${t.bg} relative shadow-sm transition-all hover:shadow-md`}>
+                          <div 
+                            key={a.id} 
+                            onClick={() => {
+                              if (a.tx) return handleOpenTx(a.tx);
+                              if (a.targetTab) updateUi({ tab: a.targetTab, subTab: a.targetSubTab || ui.subTab, modal: null });
+                            }}
+                            className={`flex items-start gap-4 p-5 rounded-3xl border ${t.border} ${t.bg} relative shadow-sm transition-all hover:shadow-md cursor-pointer`}
+                          >
                             <div className={`w-14 h-14 rounded-full ${t.cardInner} flex items-center justify-center text-3xl shadow-inner shrink-0`}>
                               {a.icon}
                             </div>
                             <div className="flex-1 pr-6">
                               <h4 className="font-extrabold text-lg mb-1">{a.title}</h4>
                               <p className={`text-sm font-bold ${t.textM}`}>{a.desc}</p>
-                              {/* 🌟 一鍵入帳按鈕 (固定帳單) */}
+                              {a.action === 'do_bill' && a.bill && (
+                                <button 
+                                  onClick={(e) => { e.stopPropagation(); handleOneClickPay(a.bill); }} 
+                                  className="mt-3 w-full py-2 bg-rose-500/10 text-rose-500 rounded-xl font-bold hover:bg-rose-500/20 active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5 border border-rose-500/20"
+                                >
+                                  🧾 一鍵繳費並寫入帳本
+                                </button>
+                              )}
                               {a.action === 'do_saving' && a.saving && (
-      <button 
-        onClick={() => handleOneClickSaving(a.saving)} 
-        className="mt-3 w-full py-2 bg-indigo-500/10 text-indigo-500 rounded-xl font-bold hover:bg-indigo-500/20 active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5 border border-indigo-500/20"
-      >
-        💰 一鍵執行並標記已存
-      </button>
-    )}
+                                <button 
+                                  onClick={(e) => { e.stopPropagation(); handleOneClickSaving(a.saving); }} 
+                                  className="mt-3 w-full py-2 bg-indigo-500/10 text-indigo-500 rounded-xl font-bold hover:bg-indigo-500/20 active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5 border border-indigo-500/20"
+                                >
+                                  💰 一鍵執行並標記已存
+                                </button>
+                              )}
                             </div>
                             <button 
-                              onClick={() => setDismissedAlerts(prev => [...prev, a.id])} 
+                              onClick={(e) => { e.stopPropagation(); setDismissedAlerts(prev => [...prev, a.id]); }} 
                               className={`absolute top-5 right-5 text-stone-400 hover:text-rose-500 active:scale-95 transition-colors`}
                             >
                               <X className="w-5 h-5" />
@@ -2160,11 +2249,34 @@ export default function App() {
                     )}
                     {ui.modal === 'account' && (
   <AccForm 
-    initialData={ui.selectedItem} 
+    initialData={ui.selectedItem}
+    currentBalance={ui.selectedItem ? (accBal[ui.selectedItem.id] || 0) : 0}
     onSave={d => {
-      const { id, ...payload } = d;
+      const { id, targetBalance, ...payload } = d;
       if (id) {
-        doAction(() => updateDoc(getDocRef('shared_accounts', id), payload), '帳戶已修改');
+        const curBal = accBal[id] || 0;
+        const diff = targetBalance !== null && targetBalance !== undefined ? targetBalance - curBal : 0;
+        doAction(async () => {
+          await updateDoc(getDocRef('shared_accounts', id), payload);
+          if (Math.abs(diff) > 0) {
+            const today = new Date();
+            await addDoc(getCol('shared_ledger'), {
+              type: diff > 0 ? 'income' : 'expense',
+              category: '其他',
+              accountId: id,
+              amount: Math.abs(diff),
+              note: '餘額校正',
+              date: getLocalYYYYMMDD(today),
+              month: getLocalYYYYMM(today),
+              recordTime: getLocalHHmm(today),
+              payer: payload.type || 'joint',
+              split: 'none',
+              tags: ['餘額校正'],
+              createdAt: serverTimestamp(),
+              createdBy: user ? user.uid : 'unknown'
+            });
+          }
+        }, diff !== 0 ? '帳戶已修改並完成餘額校正' : '帳戶已修改');
       } else {
         doAction(() => addDoc(getCol('shared_accounts'), { ...payload, createdAt: serverTimestamp(), isArchived: false }), '帳戶已建立');
       }
@@ -2371,6 +2483,18 @@ const submit = () => {
        return;
     }
 
+    // 🌟 轉帳防呆驗證
+    if (data.type === 'transfer') {
+      if (!data.fromAccountId || !data.toAccountId) {
+        alert("請選擇轉出與轉入帳戶（至少需要兩個啟用帳戶）！");
+        return;
+      }
+      if (data.fromAccountId === data.toAccountId) {
+        alert("轉出帳戶與轉入帳戶不能相同！");
+        return;
+      }
+    }
+
     // -------------------------------------------------------------
     // 🌟 帳戶額度提醒檢查邏輯 (單筆、每月總額)
     // -------------------------------------------------------------
@@ -2379,7 +2503,6 @@ const submit = () => {
       if (selectedAccount) {
         const { singleLimit, monthlyLimit, name } = selectedAccount;
   
-        // 1. 檢查單筆上限
         if (singleLimit > 0 && finalAmount > singleLimit) {
           const confirmSingle = window.confirm(
             `⚠️ 額度警示：這筆金額 ($${finalAmount.toLocaleString()}) 超過「${name}」設定的單筆上限 ($${singleLimit.toLocaleString()})！\n\n確定仍要記這筆帳嗎？`
@@ -2387,7 +2510,6 @@ const submit = () => {
           if (!confirmSingle) return;
         }
   
-        // 2. 檢查每月總額累積上限
         if (monthlyLimit > 0) {
           const currentAccMonthlyExp = mTx
             ? mTx
@@ -2408,13 +2530,19 @@ const submit = () => {
     }
     // -------------------------------------------------------------
   
+    let foreignCurrency = null;
+    let nextNote = data.note;
+
     if (settings.travelMode && currency !== 'TWD' && finalAmount > 0) {
       const c = safeTravelCurrencies.find(x => x.code === currency);
       if (c) {
         finalAmount = Math.round(finalAmount * c.rate);
         const cName = getCurrencyName(c.code);
         const amtStr = currentTotalAmount.toFixed(2);
-        data.note = `[${cName} ${c.code} ${amtStr}] ${data.note}`.trim();
+        foreignCurrency = { code: c.code, amount: currentTotalAmount, rate: c.rate, twdAmount: finalAmount };
+        if (!nextNote.includes(`[${cName} ${c.code}`)) {
+          nextNote = `[${cName} ${c.code} ${amtStr}] ${nextNote}`.trim();
+        }
       }
     }
   
@@ -2437,7 +2565,18 @@ const submit = () => {
           }
       }
 
-      onSave({...data, amount: finalAmount, payer: autoPayer, split: finalSplitType, splitMode: finalSplitMode, splitRatio: finalSplitRatio, splitExact: finalSplitExact, installment});
+      onSave({
+        ...data,
+        note: nextNote,
+        foreignCurrency,
+        amount: finalAmount,
+        payer: autoPayer,
+        split: finalSplitType,
+        splitMode: finalSplitMode,
+        splitRatio: finalSplitRatio,
+        splitExact: finalSplitExact,
+        installment
+      });
     }
   };
   
@@ -3127,7 +3266,7 @@ const BarcodeForm = ({ codes, onSave, t }) => {
   );
 };
 
-const RecurringForm = ({ rules, accounts, cats, onSave, onDelete, onBack, t }) => {
+const RecurringForm = ({ rules, accounts, cats, onSave, onDelete, onBack, t, ui }) => {
   const [view, setView] = useState('list');
   const [step, setStep] = useState(1);
   const [r, setR] = useState({ 
@@ -3189,7 +3328,7 @@ const RecurringForm = ({ rules, accounts, cats, onSave, onDelete, onBack, t }) =
       {step === 2 && (
         <div className="space-y-5 flex-1 flex flex-col animate-in slide-in-from-right-2">
           <p className={`font-bold text-xs ${t.textM} px-1`}>設定時間到了要自動記下的內容：</p>
-          <TxForm accounts={accounts} cats={cats} tags={[]} initialData={null} templates={[]} settings={{}} onAI={()=>{}} onAddTag={()=>{}} onSaveTemplate={()=>{}} onDeleteTemplate={()=>{}} onSave={(txData) => { setR({ ...r, txData }); setStep(3); }} t={t} ui={{isDark: t.bg.includes('16')}} />
+          <TxForm accounts={accounts} cats={cats} tags={[]} initialData={null} templates={[]} settings={{}} onAI={()=>{}} onAddTag={()=>{}} onSaveTemplate={()=>{}} onDeleteTemplate={()=>{}} onSave={(txData) => { setR({ ...r, txData }); setStep(3); }} t={t} ui={ui} />
         </div>
       )}
       {step === 3 && (
@@ -3209,9 +3348,10 @@ const RecurringForm = ({ rules, accounts, cats, onSave, onDelete, onBack, t }) =
   );
 };
 
-const AccForm = ({ onSave, initialData, t }) => {
+const AccForm = ({ onSave, initialData, currentBalance = 0, t }) => {
   const [n, setN] = useState(initialData?.name || ''); 
   const [i, setI] = useState(initialData?.icon || '💳');
+  const [actualBal, setActualBal] = useState(initialData ? String(currentBalance) : '');
   const [budget, setBudget] = useState(initialData?.budget || ''); 
   const [singleLimit, setSingleLimit] = useState(initialData?.singleLimit || '');
   const [monthlyLimit, setMonthlyLimit] = useState(initialData?.monthlyLimit || '');
@@ -3232,6 +3372,16 @@ const AccForm = ({ onSave, initialData, t }) => {
       <div className="space-y-2">
         <label className={`text-xs font-bold ${t.textM} px-2`}>{isCredit ? '卡片名稱' : '帳戶名稱'}</label>
         <input value={n} onChange={e => setN(e.target.value)} placeholder={isCredit ? "例如：國泰CUBE卡" : "例如：中信戶頭"} className={`w-full p-4 rounded-xl font-bold text-base ${t.bg} border ${t.border} outline-none focus:ring-2 ${t.ring} shadow-inner transition-all`} />
+      </div>
+
+      <div className="space-y-2">
+        <label className={`text-xs font-bold ${t.textM} px-2`}>{initialData ? '校正目前實際餘額 ($)' : '初始餘額 ($)'}</label>
+        <input type="number" value={actualBal} onChange={e => setActualBal(e.target.value)} placeholder="0" className={`w-full p-4 rounded-xl font-bold text-base ${t.bg} border ${t.border} outline-none focus:ring-2 ${t.ring} shadow-inner transition-all`} />
+        {initialData && actualBal !== '' && Number(actualBal) !== currentBalance && (
+          <p className="text-xs font-bold text-indigo-500 px-2">
+            將自動補一筆「餘額校正」{Number(actualBal) > currentBalance ? `收入 +$${(Number(actualBal) - currentBalance).toLocaleString()}` : `支出 -$${(currentBalance - Number(actualBal)).toLocaleString()}`}
+          </p>
+        )}
       </div>
 
       {!isCredit ? (
@@ -3281,7 +3431,7 @@ const AccForm = ({ onSave, initialData, t }) => {
         </div>
       </div>
 
-      <button type="button" onClick={() => onSave({ id: initialData?.id, name: n, type: initialData?.type || 'joint', icon: i, balance: initialData?.balance || 0, budget: budget !== '' ? Number(budget) : 0, singleLimit: singleLimit !== '' ? Number(singleLimit) : 0, monthlyLimit: monthlyLimit !== '' ? Number(monthlyLimit) : 0, isUntouchable: !isCredit ? isUntouchable : false, isCredit, billingDay: Number(billingDay)||'', paymentDay: Number(paymentDay)||'' })} disabled={!n} className={`w-full py-5 rounded-[1.5rem] font-bold text-lg text-white shadow-lg ${t.primary} disabled:opacity-50 mt-4 active:scale-95 transition-all`}>
+      <button type="button" onClick={() => onSave({ id: initialData?.id, name: n, type: initialData?.type || 'joint', icon: i, balance: initialData ? (initialData.balance || 0) : (Number(actualBal) || 0), targetBalance: initialData && actualBal !== '' ? Number(actualBal) : null, budget: budget !== '' ? Number(budget) : 0, singleLimit: singleLimit !== '' ? Number(singleLimit) : 0, monthlyLimit: monthlyLimit !== '' ? Number(monthlyLimit) : 0, isUntouchable: !isCredit ? isUntouchable : false, isCredit, billingDay: Number(billingDay)||'', paymentDay: Number(paymentDay)||'' })} disabled={!n} className={`w-full py-5 rounded-[1.5rem] font-bold text-lg text-white shadow-lg ${t.primary} disabled:opacity-50 mt-4 active:scale-95 transition-all`}>
         {initialData ? '儲存修改' : '建立帳戶'}
       </button>
     </div>
