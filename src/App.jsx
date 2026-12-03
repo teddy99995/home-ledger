@@ -291,27 +291,11 @@ export default function App() {
       }
     }, 15 * 60 * 1000);
 
-    useEffect(() => {
-    if (hasPendingUpdate && !ui.modal && !ui.confirm) {
-      localStorage.setItem('app_updated_flag', 'true');
-      window.location.reload();
-    }
-  }, [hasPendingUpdate, ui.modal, ui.confirm]);
-
-  useEffect(() => {
-    const initAuth = async () => {
-      try {
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-      } catch (err) {
-        showToast("登入失敗，請檢查網路", "error");
-      }
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      navigator.serviceWorker.removeEventListener('controllerchange', triggerSafeReload);
     };
-    initAuth();
-    return onAuthStateChanged(auth, setUser);
   }, []);
 
   useEffect(() => {
