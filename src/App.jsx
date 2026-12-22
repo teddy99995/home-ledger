@@ -1,10 +1,6 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback, Suspense, lazy, useDeferredValue } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, Suspense, lazy } from 'react';
 import {
   Plus,
-  X,
-  Trash2,
-  ChevronLeft,
-  Coins,
   PieChart as PieChartIcon,
   ArrowRightLeft,
   Home,
@@ -15,37 +11,16 @@ import {
   Moon,
   Sun,
   Bell,
-  Plane,
-  Tag,
-  ArchiveRestore,
-  List,
-  Target,
-  Database
+  Plane
 } from 'lucide-react';
-import {
-  DEFAULT_CATEGORIES,
-  DEFAULT_SETTINGS,
-  getTheme
-} from './config/constants';
-import {
-  getLocalYYYYMM,
-  getLocalYYYYMMDD,
-  getLocalHHmm,
-  calculateDaysDiff,
-  isForeignTx,
-  calcStats,
-  calcPayerStats,
-  calcCreditCardSummary
-} from './utils/formatters';
+import { getTheme } from './config/constants';
+import { getLocalYYYYMM, getLocalYYYYMMDD, getLocalHHmm } from './utils/formatters';
 import { deserializeValue } from './utils/backup';
+import { hapticSuccess } from './utils/haptics';
 import {
-  auth,
-  initFirebaseAuth,
-  onAuthStateChanged,
   getCol,
   getDocRef,
   addDoc,
-  onSnapshot,
   serverTimestamp,
   deleteDoc,
   updateDoc,
@@ -55,8 +30,11 @@ import {
 } from './services/firebase';
 import { hasGeminiKey, generateFinancialAdvice, askFinancialAssistant } from './services/ai';
 
+import { useAutoUpdate } from './hooks/useAutoUpdate';
+import { useLedgerData } from './hooks/useLedgerData';
+import { useLedgerStats } from './hooks/useLedgerStats';
+
 import {
-  ToggleSwitch,
   NetworkStatusBadge,
   Toast,
   ConfirmModal,
@@ -64,63 +42,34 @@ import {
   HomeSkeleton,
   ViewLoadingFallback
 } from './components/common/UI';
-import { useAutoUpdate } from './hooks/useAutoUpdate';
-import { hapticSuccess } from './utils/haptics';
-import TxForm from './components/forms/TxForm';
-import {
-  CategoryForm,
-  DatePickerModal,
-  BarcodeForm,
-  RecurringForm,
-  AccForm,
-  BillForm,
-  SavingForm,
-  NoteForm,
-  EventForm,
-  GoalForm,
-  FundForm,
-  FxCalcModal
-} from './components/forms/OtherForms';
-
 import HomeView from './components/views/HomeView';
+import AppModals from './components/modals/AppModals';
 
-const AIForm = lazy(() => import('./components/forms/AIForm'));
-const SettingsForm = lazy(() => import('./components/forms/SettingsForm'));
-const CategoryBudgetModal = lazy(() => import('./components/forms/CategoryBudgetModal'));
-const BackupRestoreModal = lazy(() => import('./components/forms/BackupRestoreModal'));
-const MonthlySummaryCardModal = lazy(() => import('./components/forms/MonthlySummaryCardModal'));
 const WalletsView = lazy(() => import('./components/views/WalletsView'));
 const StatsView = lazy(() => import('./components/views/StatsView'));
 const LifeView = lazy(() => import('./components/views/LifeView'));
 
-const ITEMS_PER_PAGE = 15;
+const PAGE_RESET_KEYS = [
+  'search',
+  'filterTags',
+  'filterAccount',
+  'filterCurrency',
+  'filterType',
+  'filterPayer',
+  'filterMinAmount',
+  'filterMaxAmount',
+  'date',
+  'dateRange',
+  'statsView',
+  'tab',
+  'searchDateStart',
+  'searchDateEnd'
+];
 
 export default function App() {
-  const [user, setUser] = useState(null);
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
-  const [hasPendingWrites, setHasPendingWrites] = useState(false);
-
-  const [data, setData] = useState({
-    tx: [],
-    trash: [],
-    accounts: [],
-    bills: [],
-    savings: [],
-    notes: [],
-    shopping: [],
-    goals: [],
-    events: [],
-    tags: [],
-    recurringRules: [],
-    templates: [],
-    categories: DEFAULT_CATEGORIES
-  });
-
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
-
   const [ui, setUi] = useState(() => {
     const savedIsDark = localStorage.getItem('homeLedgerTheme') === 'dark';
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
@@ -155,32 +104,14 @@ export default function App() {
   });
 
   const [currentPage, setCurrentPage] = useState(1);
-  const [newGlobalTag, setNewGlobalTag] = useState('');
   const [dismissedAlerts, setDismissedAlerts] = useState([]);
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [aiAnalysis, setAiAnalysis] = useState('');
   const [isAiQaLoading, setIsAiQaLoading] = useState(false);
   const [aiQaAnswer, setAiQaAnswer] = useState('');
-  const processedRecurring = useRef(false);
 
   const updateUi = useCallback((updates) => {
-    const pageResetKeys = [
-      'search',
-      'filterTags',
-      'filterAccount',
-      'filterCurrency',
-      'filterType',
-      'filterPayer',
-      'filterMinAmount',
-      'filterMaxAmount',
-      'date',
-      'dateRange',
-      'statsView',
-      'tab',
-      'searchDateStart',
-      'searchDateEnd'
-    ];
-    if (pageResetKeys.some((k) => Object.prototype.hasOwnProperty.call(updates, k))) {
+    if (PAGE_RESET_KEYS.some((k) => Object.prototype.hasOwnProperty.call(updates, k))) {
       setCurrentPage(1);
     }
     setUi((prev) => {
@@ -202,6 +133,7 @@ export default function App() {
     [updateUi]
   );
 
+  // Toast 自動消失
   useEffect(() => {
     if (!ui.toast) return;
     const timer = setTimeout(() => updateUi({ toast: null }), 3200);
@@ -226,7 +158,13 @@ export default function App() {
     };
   }, [showToast]);
 
-  // 鍵盤 Escape 快速關閉 Modal
+  // Escape 快速關閉 Modal & 清除 PWA 捷徑參數 & 鎖定背景滾動
+  useEffect(() => {
+    if (window.location.search.includes('action=')) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
@@ -238,286 +176,6 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [ui.confirm, ui.modal, updateUi]);
 
-  // 清除 PWA 捷徑網址參數 & 骨架屏載入逾時防護
-  useEffect(() => {
-    if (window.location.search.includes('action=')) {
-      window.history.replaceState({}, '', window.location.pathname);
-    }
-    const fallbackTimer = setTimeout(() => setIsInitialLoading(false), 2500);
-    return () => clearTimeout(fallbackTimer);
-  }, []);
-
-  // 雙引擎自動更新系統（version.json 版本比對 + Service Worker）
-  const autoUpdate = useAutoUpdate({
-    isBusy: Boolean(ui.modal || ui.confirm),
-    showToast
-  });
-
-  // Firebase 匿名登入
-  useEffect(() => {
-    initFirebaseAuth().catch(() => showToast('登入失敗，請檢查網路', 'error'));
-    return onAuthStateChanged(auth, setUser);
-  }, [showToast]);
-
-  // Firestore 即時監聽（含同步狀態追蹤與錯誤防護）
-  useEffect(() => {
-    if (!user) return;
-    const onSnapErr = (label) => (err) => {
-      console.error(`[Firestore ${label}]`, err);
-    };
-
-    const unsubs = [
-      onSnapshot(
-        getCol('shared_savings'),
-        (snap) => {
-          setData((p) => ({
-            ...p,
-            savings: snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.dueDate - b.dueDate)
-          }));
-        },
-        onSnapErr('savings')
-      ),
-      onSnapshot(
-        getCol('shared_accounts'),
-        (snap) => {
-          if (snap.empty) {
-            const defaults = [
-              { id: 'acc_joint', name: '共同帳戶', type: 'joint', icon: '🏦', isArchived: false },
-              { id: 'acc_h', name: '老公帳戶', type: 'husband', icon: '👨', isArchived: false },
-              { id: 'acc_w', name: '老婆帳戶', type: 'wife', icon: '👩', isArchived: false }
-            ];
-            defaults.forEach((d) =>
-              setDoc(getDocRef('shared_accounts', d.id), { ...d, createdAt: serverTimestamp() })
-            );
-          } else {
-            setData((prev) => ({
-              ...prev,
-              accounts: snap.docs
-                .map((d) => ({ id: d.id, ...d.data() }))
-                .sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0))
-            }));
-          }
-        },
-        onSnapErr('accounts')
-      ),
-      onSnapshot(
-        getDocRef('shared_settings', 'categories'),
-        (docSnap) => {
-          if (docSnap.exists()) setData((prev) => ({ ...prev, categories: docSnap.data() }));
-          else {
-            setDoc(getDocRef('shared_settings', 'categories'), DEFAULT_CATEGORIES);
-            setData((prev) => ({ ...prev, categories: DEFAULT_CATEGORIES }));
-          }
-        },
-        onSnapErr('categories')
-      ),
-      onSnapshot(
-        getDocRef('shared_settings', 'main'),
-        (docSnap) => {
-          if (docSnap.exists()) {
-            const d = docSnap.data();
-            if (!d.travelCurrencies && d.travelCurrency) {
-              d.travelCurrencies = [{ code: d.travelCurrency, rate: d.travelRate || 1 }];
-            }
-            setSettings((prev) => ({ ...prev, ...d }));
-          }
-        },
-        onSnapErr('settings')
-      ),
-      onSnapshot(
-        getDocRef('shared_tags', 'main'),
-        (docSnap) => {
-          setData((prev) => ({ ...prev, tags: docSnap.exists() ? docSnap.data().tags || [] : [] }));
-        },
-        onSnapErr('tags')
-      ),
-      onSnapshot(
-        getCol('recurring_rules'),
-        (snap) => {
-          setData((prev) => ({ ...prev, recurringRules: snap.docs.map((d) => ({ id: d.id, ...d.data() })) }));
-        },
-        onSnapErr('recurring')
-      ),
-      onSnapshot(
-        getCol('shared_templates'),
-        (snap) => {
-          setData((prev) => ({
-            ...prev,
-            templates: snap.docs
-              .map((d) => ({ id: d.id, ...d.data() }))
-              .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0))
-          }));
-        },
-        onSnapErr('templates')
-      ),
-      onSnapshot(
-        getCol('shared_ledger'),
-        { includeMetadataChanges: true },
-        (snap) => {
-          setIsInitialLoading(false);
-          setHasPendingWrites(snap.metadata.hasPendingWrites);
-          const allTxs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-          const activeTxs = allTxs
-            .filter((tx) => !tx.isDeleted)
-            .sort((a, b) => {
-              const dateA = a.date || '';
-              const dateB = b.date || '';
-              if (dateA !== dateB) return dateB.localeCompare(dateA);
-              const timeA = a.recordTime || '';
-              const timeB = b.recordTime || '';
-              if (timeA !== timeB) return timeB.localeCompare(timeA);
-              return (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0);
-            });
-          const trashedTxs = allTxs
-            .filter((tx) => tx.isDeleted)
-            .sort((a, b) => (b.deletedAt?.toMillis?.() || 0) - (a.deletedAt?.toMillis?.() || 0));
-          setData((p) => ({ ...p, tx: activeTxs, trash: trashedTxs }));
-        },
-        onSnapErr('ledger')
-      ),
-      onSnapshot(
-        getCol('shared_bills'),
-        (snap) => {
-          setData((p) => ({
-            ...p,
-            bills: snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.dueDate - b.dueDate)
-          }));
-        },
-        onSnapErr('bills')
-      ),
-      onSnapshot(
-        getCol('shared_notes'),
-        (snap) => {
-          setData((p) => ({
-            ...p,
-            notes: snap.docs
-              .map((d) => ({ id: d.id, ...d.data() }))
-              .sort((a, b) => (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0))
-          }));
-        },
-        onSnapErr('notes')
-      ),
-      onSnapshot(
-        getCol('shared_shopping'),
-        (snap) => {
-          setData((p) => ({
-            ...p,
-            shopping: snap.docs
-              .map((d) => ({ id: d.id, ...d.data() }))
-              .sort((a, b) =>
-                a.completed === b.completed
-                  ? (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)
-                  : a.completed
-                    ? 1
-                    : -1
-              )
-          }));
-        },
-        onSnapErr('shopping')
-      ),
-      onSnapshot(
-        getCol('shared_goals'),
-        (snap) => {
-          setData((p) => ({
-            ...p,
-            goals: snap.docs
-              .map((d) => ({ id: d.id, ...d.data() }))
-              .sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0))
-          }));
-        },
-        onSnapErr('goals')
-      ),
-      onSnapshot(
-        getCol('shared_events'),
-        (snap) => {
-          setData((p) => ({
-            ...p,
-            events: snap.docs
-              .map((d) => ({ id: d.id, ...d.data() }))
-              .sort((a, b) => calculateDaysDiff(a.date) - calculateDaysDiff(b.date))
-          }));
-        },
-        onSnapErr('events')
-      )
-    ];
-
-    return () => unsubs.forEach((u) => u());
-  }, [user]);
-
-  // 垃圾桶超過 15 天自動清理
-  useEffect(() => {
-    if (!data.trash || data.trash.length === 0) return;
-    const now = new Date();
-    data.trash.forEach((tx) => {
-      if (tx.deletedAt) {
-        const delTime = tx.deletedAt.toDate ? tx.deletedAt.toDate() : new Date(tx.deletedAt);
-        const diffDays = (now - delTime) / (1000 * 60 * 60 * 24);
-        if (diffDays >= 15) {
-          deleteDoc(getDocRef('shared_ledger', tx.id)).catch(() => {});
-        }
-      }
-    });
-  }, [data.trash]);
-
-  // 跨月自動重置固定帳單與存錢計畫
-  useEffect(() => {
-    if (!user || (!data.bills.length && !data.savings.length)) return;
-    const currentMonth = getLocalYYYYMM(new Date());
-    const updates = [];
-
-    data.bills.forEach((bill) => {
-      if (bill.isPaid && (!bill.lastPaidMonth || bill.lastPaidMonth < currentMonth)) {
-        updates.push(updateDoc(getDocRef('shared_bills', bill.id), { isPaid: false }).catch(() => {}));
-      }
-    });
-    data.savings.forEach((saving) => {
-      if (saving.isSaved && (!saving.lastSavedMonth || saving.lastSavedMonth < currentMonth)) {
-        updates.push(updateDoc(getDocRef('shared_savings', saving.id), { isSaved: false }).catch(() => {}));
-      }
-    });
-    if (updates.length > 0) Promise.all(updates);
-  }, [user, data.bills, data.savings]);
-
-  // 週期性自動記帳執行
-  useEffect(() => {
-    if (!user || data.recurringRules.length === 0 || processedRecurring.current) return;
-    const processRules = async () => {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      let processedCount = 0;
-
-      for (const rule of data.recurringRules) {
-        if (rule.isPaused || !rule.nextDueDate) continue;
-        const dueDate = rule.nextDueDate.toDate ? rule.nextDueDate.toDate() : new Date(rule.nextDueDate);
-        dueDate.setHours(0, 0, 0, 0);
-
-        if (dueDate <= today) {
-          const newTx = {
-            ...rule.txData,
-            date: getLocalYYYYMMDD(dueDate),
-            month: getLocalYYYYMM(dueDate),
-            recordTime: '08:00',
-            createdAt: serverTimestamp(),
-            createdBy: user.uid,
-            tags: [...(rule.txData.tags || []), '週期性']
-          };
-          await addDoc(getCol('shared_ledger'), newTx);
-
-          const next = new Date(dueDate);
-          if (rule.frequency === 'monthly') next.setMonth(next.getMonth() + rule.interval);
-          else if (rule.frequency === 'weekly') next.setDate(next.getDate() + rule.interval * 7);
-
-          await updateDoc(getDocRef('recurring_rules', rule.id), { nextDueDate: next });
-          processedCount++;
-        }
-      }
-      if (processedCount > 0) showToast(`已自動建立 ${processedCount} 筆週期性記帳！`);
-      processedRecurring.current = true;
-    };
-    processRules();
-  }, [user, data.recurringRules, showToast]);
-
-  // 鎖定背景滾動
   useEffect(() => {
     document.body.style.overflow = ui.modal || ui.confirm ? 'hidden' : '';
     return () => {
@@ -525,464 +183,35 @@ export default function App() {
     };
   }, [ui.modal, ui.confirm]);
 
+  // 核心資料、統計、自動更新 Hooks
+  const { user, data, settings, isInitialLoading, hasPendingWrites } = useLedgerData({ showToast });
+  const stats = useLedgerStats({ data, settings, ui, currentPage, dismissedAlerts });
+  const autoUpdate = useAutoUpdate({ isBusy: Boolean(ui.modal || ui.confirm), showToast });
 
-  const activeAccounts = useMemo(() => data.accounts.filter((a) => !a.isArchived), [data.accounts]);
-
-  const cMonth = getLocalYYYYMM(ui.date);
-  const cYear = String(ui.date.getFullYear());
-
-  const travelTxs = useMemo(() => {
-    if (!settings.travelMode) return null;
-    if (!settings.travelStartDate && !settings.travelEndDate) {
-      return data.tx.filter((tx) => tx.month === cMonth);
-    }
-    return data.tx.filter((tx) => {
-      const ds = !settings.travelStartDate || tx.date >= settings.travelStartDate;
-      const de = !settings.travelEndDate || tx.date <= settings.travelEndDate;
-      return ds && de;
-    });
-  }, [data.tx, settings.travelMode, settings.travelStartDate, settings.travelEndDate, cMonth]);
-
-  const isSearching = Boolean(
-    ui.search ||
-      ui.filterTags.length > 0 ||
-      ui.searchDateStart ||
-      ui.searchDateEnd ||
-      (ui.filterType && ui.filterType !== 'all') ||
-      (ui.filterPayer && ui.filterPayer !== 'all') ||
-      ui.filterMinAmount ||
-      ui.filterMaxAmount
-  );
-
-  const mTx = useMemo(() => {
-    if (settings.travelMode && travelTxs) return travelTxs;
-    return data.tx.filter((tx) => tx.month === cMonth);
-  }, [data.tx, cMonth, travelTxs, settings.travelMode]);
-
-  const yTx = useMemo(() => data.tx.filter((tx) => tx.date?.startsWith(cYear)), [data.tx, cYear]);
-  const cTx = useMemo(() => {
-    if (!ui.dateRange.start || !ui.dateRange.end) return [];
-    return data.tx.filter((tx) => tx.date >= ui.dateRange.start && tx.date <= ui.dateRange.end);
-  }, [data.tx, ui.dateRange]);
-
-  const baseTxs =
-    ui.tab === 'stats' ? (ui.statsView === 'month' || ui.statsView === 'calendar' ? mTx : ui.statsView === 'year' ? yTx : cTx) : mTx;
-
-  const filteredBaseTxs = useMemo(() => {
-    let result = baseTxs;
-    if (ui.filterAccount && ui.filterAccount !== 'all') {
-      result = result.filter(
-        (tx) =>
-          tx.accountId === ui.filterAccount ||
-          tx.fromAccountId === ui.filterAccount ||
-          tx.toAccountId === ui.filterAccount
-      );
-    }
-    if (ui.filterCurrency === 'twd') {
-      result = result.filter((tx) => !isForeignTx(tx));
-    } else if (ui.filterCurrency === 'foreign') {
-      result = result.filter((tx) => isForeignTx(tx));
-    }
-    return result;
-  }, [baseTxs, ui.filterAccount, ui.filterCurrency]);
-
-  const deferredSearch = useDeferredValue(ui.search);
-
-  const displayTx = useMemo(() => {
-    let source = !settings.travelMode && isSearching ? data.tx : baseTxs;
-    if (ui.filterAccount && ui.filterAccount !== 'all') {
-      source = source.filter(
-        (tx) =>
-          tx.accountId === ui.filterAccount ||
-          tx.fromAccountId === ui.filterAccount ||
-          tx.toAccountId === ui.filterAccount
-      );
-    }
-    if (ui.filterCurrency === 'twd') source = source.filter((tx) => !isForeignTx(tx));
-    else if (ui.filterCurrency === 'foreign') source = source.filter((tx) => isForeignTx(tx));
-
-    const minAmt = ui.filterMinAmount !== '' ? Number(ui.filterMinAmount) : null;
-    const maxAmt = ui.filterMaxAmount !== '' ? Number(ui.filterMaxAmount) : null;
-    const qLower = deferredSearch.trim().toLowerCase();
-
-    return source.filter((tx) => {
-      const q =
-        !qLower ||
-        tx.category?.toLowerCase().includes(qLower) ||
-        tx.note?.toLowerCase().includes(qLower);
-      const tg =
-        ui.filterTags.length === 0 || ui.filterTags.every((tag) => tx.tags && tx.tags.includes(tag));
-      const ds = !ui.searchDateStart || tx.date >= ui.searchDateStart;
-      const de = !ui.searchDateEnd || tx.date <= ui.searchDateEnd;
-      const tp = !ui.filterType || ui.filterType === 'all' || tx.type === ui.filterType;
-      const py = !ui.filterPayer || ui.filterPayer === 'all' || (tx.payer || 'joint') === ui.filterPayer;
-      const mn = minAmt === null || Number.isNaN(minAmt) || Number(tx.amount) >= minAmt;
-      const mx = maxAmt === null || Number.isNaN(maxAmt) || Number(tx.amount) <= maxAmt;
-      return q && tg && ds && de && tp && py && mn && mx;
-    });
-  }, [
-    data.tx,
-    baseTxs,
-    settings.travelMode,
-    isSearching,
-    ui.filterAccount,
-    ui.filterCurrency,
-    deferredSearch,
-    ui.filterTags,
-    ui.searchDateStart,
-    ui.searchDateEnd,
-    ui.filterType,
-    ui.filterPayer,
-    ui.filterMinAmount,
-    ui.filterMaxAmount
-  ]);
-
-  const paginatedTx = useMemo(() => {
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return displayTx.slice(start, start + ITEMS_PER_PAGE);
-  }, [displayTx, currentPage]);
-
-  const totalPages = Math.max(1, Math.ceil(displayTx.length / ITEMS_PER_PAGE));
-
-  const hStats = useMemo(
-    () => calcStats(ui.tab === 'home' ? filteredBaseTxs : mTx),
-    [ui.tab, filteredBaseTxs, mTx]
-  );
-  const tStats = useMemo(() => calcStats(filteredBaseTxs), [filteredBaseTxs]);
-  const payerStats = useMemo(() => calcPayerStats(filteredBaseTxs), [filteredBaseTxs]);
-
-  const chartData = useMemo(() => {
-    const isExp = ui.chartView === 'expense';
-    const targetTotal = isExp ? tStats.exp : tStats.inc;
-    const targetCat = isExp ? tStats.expCat : tStats.incCat;
-    const total = targetTotal || 1;
-    const catList = isExp ? data.categories.expense : data.categories.income;
-
-    return Object.entries(targetCat)
-      .map(([name, value]) => {
-        const catObj = catList.find((c) => c.name === name);
-        const icon = catObj?.icon || '✨';
-        return { name, value, percentage: Math.round((value / total) * 100), icon };
-      })
-      .sort((a, b) => b.value - a.value);
-  }, [tStats, ui.chartView, data.categories]);
-
-  const filteredAllTxs = useMemo(() => {
-    let result = data.tx;
-    if (ui.filterAccount && ui.filterAccount !== 'all') {
-      result = result.filter(
-        (tx) =>
-          tx.accountId === ui.filterAccount ||
-          tx.fromAccountId === ui.filterAccount ||
-          tx.toAccountId === ui.filterAccount
-      );
-    }
-    if (ui.filterCurrency === 'twd') {
-      result = result.filter((tx) => !isForeignTx(tx));
-    } else if (ui.filterCurrency === 'foreign') {
-      result = result.filter((tx) => isForeignTx(tx));
-    }
-    return result;
-  }, [data.tx, ui.filterAccount, ui.filterCurrency]);
-
-  const yearTrendData = useMemo(() => {
-    if (ui.statsView !== 'year') return [];
-    return Array.from({ length: 12 }).map((_, i) => {
-      const m = `${cYear}-${String(i + 1).padStart(2, '0')}`;
-      const mmTx = filteredBaseTxs.filter((tx) => tx.month === m);
-      const inc = mmTx.filter((tx) => tx.type === 'income').reduce((s, tx) => s + tx.amount, 0);
-      const exp = mmTx.filter((tx) => tx.type === 'expense').reduce((s, tx) => s + tx.amount, 0);
-      return { month: i + 1, inc, exp };
-    });
-  }, [filteredBaseTxs, cYear, ui.statsView]);
-
-  const rollover = useMemo(() => {
-    if (!settings.enableRollover) return { enabled: false, amt: 0, budget: settings.monthlyBudget };
-    const pMonth = getLocalYYYYMM(new Date(ui.date.getFullYear(), ui.date.getMonth() - 1, 1));
-    const pExp = data.tx
-      .filter((tx) => tx.month === pMonth && tx.type === 'expense')
-      .reduce((sum, tx) => sum + tx.amount, 0);
-    const amt = pExp < settings.monthlyBudget && pExp > 0 ? settings.monthlyBudget - pExp : 0;
-    return { enabled: true, amt, budget: settings.monthlyBudget + amt };
-  }, [settings, ui.date, data.tx]);
-
-  const accBal = useMemo(() => {
-    const map = {};
-    data.accounts.forEach((a) => {
-      map[a.id] = Number(a.balance) || 0;
-    });
-    data.tx.forEach((tx) => {
-      const amt = Number(tx.amount) || 0;
-      if (tx.type === 'transfer') {
-        if (tx.fromAccountId && map[tx.fromAccountId] !== undefined) map[tx.fromAccountId] -= amt;
-        if (tx.toAccountId && map[tx.toAccountId] !== undefined) map[tx.toAccountId] += amt;
-      } else if (tx.accountId && map[tx.accountId] !== undefined) {
-        map[tx.accountId] += tx.type === 'expense' ? -amt : amt;
-      }
-    });
-    return map;
-  }, [data.accounts, data.tx]);
-
-  const totalAssets = useMemo(
-    () => Object.values(accBal).reduce((s, b) => s + b, 0),
-    [accBal]
-  );
-
-  const prevMonthStats = useMemo(() => {
-    const prevDate = new Date(ui.date.getFullYear(), ui.date.getMonth() - 1, 1);
-    const pYm = getLocalYYYYMM(prevDate);
-    const pTxs = filteredAllTxs.filter((tx) => tx.month === pYm);
-    return calcStats(pTxs);
-  }, [filteredAllTxs, ui.date]);
-
-  const settlement = useMemo(() => {
-    let hOwesW = 0;
-    let wOwesH = 0;
-    const txIds = [];
-
-    baseTxs.forEach((tx) => {
-      if (tx.type !== 'expense' || tx.split === 'none' || tx.isSettled) return;
-      let ratioH = 0.5;
-      let ratioW = 0.5;
-      let exactH = null;
-      let exactW = null;
-
-      if (tx.split === 'custom') {
-        if (tx.splitMode === 'amount' && tx.splitExact) {
-          exactH = tx.splitExact.h;
-          exactW = tx.splitExact.w;
-        } else if (tx.splitRatio) {
-          ratioH = tx.splitRatio.h / 100;
-          ratioW = tx.splitRatio.w / 100;
-        }
-      }
-
-      if (tx.payer === 'husband') {
-        wOwesH += exactW !== null ? exactW : tx.amount * ratioW;
-        txIds.push(tx.id);
-      } else if (tx.payer === 'wife') {
-        hOwesW += exactH !== null ? exactH : tx.amount * ratioH;
-        txIds.push(tx.id);
-      }
-    });
-
-    const netWifeOwesHusband = wOwesH - hOwesW;
-    if (netWifeOwesHusband > 0.01) {
-      return { status: 'unsettled', who: 'wife', to: 'husband', amt: netWifeOwesHusband, txIds };
-    }
-    if (netWifeOwesHusband < -0.01) {
-      return {
-        status: 'unsettled',
-        who: 'husband',
-        to: 'wife',
-        amt: Math.abs(netWifeOwesHusband),
-        txIds
-      };
-    }
-    return { status: 'settled', txIds: [] };
-  }, [baseTxs]);
-
-  const rawAlerts = useMemo(() => {
-    const a = [];
-    const today = new Date().getDate();
-    const notifyDays = settings.notifyAdvanceDays || 3;
-
-    if (settings.notifyBillDue) {
-      data.bills.forEach((b) => {
-        if (!b.isPaid && b.dueDate - today >= 0 && b.dueDate - today <= notifyDays) {
-          a.push({
-            id: `b_${b.id}`,
-            icon: b.icon || '🧾',
-            title: '固定帳單到期提醒',
-            desc: `${b.name} ($${Number(b.amount).toLocaleString()}) 將在 ${
-              b.dueDate - today === 0 ? '今天' : `${b.dueDate - today} 天後`
-            } 到期`,
-            action: 'do_bill',
-            bill: b,
-            targetTab: 'life',
-            targetSubTab: 'bills'
-          });
-        }
-      });
-      data.savings.forEach((s) => {
-        if (!s.isSaved && s.dueDate - today >= 0 && s.dueDate - today <= notifyDays) {
-          a.push({
-            id: `s_${s.id}`,
-            icon: s.icon || '💰',
-            title: '存錢計畫提醒',
-            desc: `${s.name} 將在 ${s.dueDate - today === 0 ? '今天' : `${s.dueDate - today} 天後`} 執行存入`,
-            action: 'do_saving',
-            saving: s,
-            targetTab: 'life',
-            targetSubTab: 'savings'
-          });
-        }
-      });
-      // 信用卡繳款日到期提醒
-      activeAccounts
-        .filter((acc) => acc.isCredit && acc.paymentDay)
-        .forEach((card) => {
-          const summary = calcCreditCardSummary(card, data.tx);
-          if (
-            summary.daysUntilPayment !== null &&
-            summary.daysUntilPayment >= 0 &&
-            summary.daysUntilPayment <= notifyDays &&
-            summary.billedAmount > 0
-          ) {
-            a.push({
-              id: `cc_${card.id}`,
-              icon: card.icon || '💳',
-              title: '信用卡繳款日提醒',
-              desc: `${card.name} 本期已出帳 $${summary.billedAmount.toLocaleString()}，將在 ${
-                summary.daysUntilPayment === 0 ? '今天' : `${summary.daysUntilPayment} 天後`
-              } 繳款截止`,
-              targetTab: 'wallets'
-            });
-          }
-        });
-    }
-
-    if (settings.notifyEvents) {
-      data.events.forEach((e) => {
-        const d = calculateDaysDiff(e.date);
-        if (d >= 0 && d <= notifyDays) {
-          a.push({
-            id: `e_${e.id}`,
-            icon: e.icon || '🎉',
-            title: '紀念日提醒',
-            desc: `${e.title} 還有 ${d === 0 ? '今天' : `${d} 天`}`,
-            targetTab: 'life',
-            targetSubTab: 'events'
-          });
-        }
-      });
-    }
-
-    if (settings.notifyLargeExpense) {
-      mTx.slice(0, 15).forEach((tx) => {
-        if (tx.type === 'expense' && tx.amount >= (settings.largeExpenseThreshold || 3000)) {
-          a.push({
-            id: `t_${tx.id}`,
-            icon: '💸',
-            title: '大額消費防護',
-            desc: `${
-              tx.payer === 'husband' ? '老公' : tx.payer === 'wife' ? '老婆' : '共同'
-            } 記了一筆 $${tx.amount.toLocaleString()}`,
-            tx
-          });
-        }
-      });
-    }
-
-    // 分類預算超支警示
-    Object.entries(settings.categoryBudgets || {}).forEach(([catName, limit]) => {
-      const lim = Number(limit);
-      const spent = Number(hStats.expCat?.[catName] || 0);
-      if (lim > 0 && spent > lim) {
-        a.push({
-          id: `catbudget_${catName}`,
-          icon: '🚨',
-          title: '分類預算超支提醒',
-          desc: `「${catName}」本月已花 $${spent.toLocaleString()}，超過上限 $${lim.toLocaleString()}`,
-          targetTab: 'home'
-        });
-      }
-    });
-
-    return a;
-  }, [data.bills, data.savings, data.events, data.tx, activeAccounts, settings, mTx, hStats.expCat]);
-
-  const activeAlerts = useMemo(
-    () => rawAlerts.filter((a) => !dismissedAlerts.includes(a.id)),
-    [rawAlerts, dismissedAlerts]
-  );
-
-  const fourSteps = useMemo(() => {
-    const calcForAccs = (accs) => {
-      const total = accs.reduce((sum, a) => sum + Number(a.budget || 0), 0);
-      const bills = data.bills
-        .filter((b) => !b.isPaid)
-        .reduce((sum, b) => {
-          const accIds =
-            b.accountIds && b.accountIds.length > 0 ? b.accountIds : [activeAccounts[0]?.id];
-          const overlap = accIds.filter((id) => accs.some((sa) => sa.id === id)).length;
-          if (overlap === 0) return sum;
-          return sum + (Number(b.amount) / accIds.length) * overlap;
-        }, 0);
-      const savings = data.savings
-        .filter((s) => !s.isSaved && accs.some((sa) => sa.id === s.accountId))
-        .reduce((sum, s) => sum + Number(s.amount), 0);
-      const exp = baseTxs
-        .filter(
-          (tx) =>
-            tx.type === 'expense' &&
-            accs.some((sa) => sa.id === tx.accountId) &&
-            !tx.tags?.includes('固定帳單') &&
-            !tx.tags?.includes('自動存錢')
-        )
-        .reduce((s, tx) => s + tx.amount, 0);
-      const usable = total - bills - savings;
-      const remain = usable - exp;
-      return { total, bills, savings, usable, exp, remain };
-    };
-
-    const joint = calcForAccs(activeAccounts.filter((a) => a.type === 'joint'));
-    const personal = calcForAccs(activeAccounts.filter((a) => a.type !== 'joint'));
-    const all = calcForAccs(activeAccounts);
-
-    if (all.total === 0) all.total = rollover.budget;
-    if (joint.total === 0 && personal.total === 0 && all.total > 0) {
-      joint.total = Math.round(all.total * 0.7);
-      personal.total = all.total - joint.total;
-      joint.usable = joint.total - joint.bills - joint.savings;
-      joint.remain = joint.usable - joint.exp;
-      personal.usable = personal.total - personal.bills - personal.savings;
-      personal.remain = personal.usable - personal.exp;
-    }
-
-    const current =
-      !ui.filterAccount || ui.filterAccount === 'all'
-        ? all
-        : calcForAccs(activeAccounts.filter((a) => a.id === ui.filterAccount));
-
-    const todayDate = new Date();
-    const lastDayOfMonth = new Date(todayDate.getFullYear(), todayDate.getMonth() + 1, 0).getDate();
-    const daysLeft = lastDayOfMonth - todayDate.getDate() + 1;
-    const safeDailySpend = daysLeft > 0 ? Math.max(0, Math.floor(current.remain / daysLeft)) : 0;
-
-    const monthlyNonEssential = filteredBaseTxs
-      .filter((tx) => tx.type === 'expense' && tx.isNonEssential)
-      .reduce((s, tx) => s + tx.amount, 0);
-    const currentDayOfWeek = todayDate.getDay() === 0 ? 6 : todayDate.getDay() - 1;
-    const startOfWeek = new Date(todayDate);
-    startOfWeek.setDate(todayDate.getDate() - currentDayOfWeek);
-    const weeklyNonEssential = filteredBaseTxs
-      .filter(
-        (tx) =>
-          tx.type === 'expense' && tx.isNonEssential && tx.date >= getLocalYYYYMMDD(startOfWeek)
-      )
-      .reduce((s, tx) => s + tx.amount, 0);
-    const weeklyBudget = Math.floor(current.usable / 4.3);
-
-    return {
-      joint,
-      personal,
-      current,
-      safeDailySpend,
-      monthlyNonEssential,
-      weeklyNonEssential,
-      weeklyBudget
-    };
-  }, [
-    data.bills,
-    data.savings,
-    rollover.budget,
-    baseTxs,
+  const {
+    activeAccounts,
+    mTx,
     filteredBaseTxs,
-    ui.filterAccount,
-    activeAccounts
-  ]);
+    filteredAllTxs,
+    displayTx,
+    paginatedTx,
+    totalPages,
+    hStats,
+    tStats,
+    payerStats,
+    prevMonthStats,
+    chartData,
+    yearTrendData,
+    accBal,
+    totalAssets,
+    scopedTotalAssets,
+    selectedAccountName,
+    settlement,
+    activeAlerts,
+    fourSteps
+  } = stats;
 
+  // 通用動作包裝器
   const doAction = useCallback(
     async (action, successMsg) => {
       try {
@@ -1026,6 +255,7 @@ export default function App() {
 
   const confirmDel = useCallback((msg, action) => confirmAction(msg, action), [confirmAction]);
 
+  // 標籤管理
   const handleAddGlobalTag = useCallback(
     async (tagName) => {
       if (!tagName.trim() || data.tags.includes(tagName)) return;
@@ -1050,6 +280,7 @@ export default function App() {
     [confirmDel, data.tags, ui.filterTags, updateUi]
   );
 
+  // 一鍵繳費與存錢
   const handleOneClickPay = useCallback(
     (bill) => {
       promptAction(`請確認「${bill.name}」本期繳款金額：`, bill.amount, 'number', (input) => {
@@ -1068,7 +299,6 @@ export default function App() {
           if (today.getDate() >= 20 && bill.dueDate <= 15) {
             effectiveMonthStr = getLocalYYYYMM(new Date(today.getFullYear(), today.getMonth() + 1, 1));
           }
-
           for (const accId of accIds) {
             await addDoc(getCol('shared_ledger'), {
               type: 'expense',
@@ -1138,6 +368,7 @@ export default function App() {
     [promptAction, showToast, doAction, activeAccounts, user]
   );
 
+  // AI 財務總評 & 自然語言問答
   const handleCallAI = useCallback(async () => {
     if (!hasGeminiKey()) return showToast('尚未設定 VITE_GEMINI_API_KEY 環境變數', 'error');
     setIsAiLoading(true);
@@ -1174,7 +405,7 @@ export default function App() {
     [showToast, filteredAllTxs, activeAccounts, settings]
   );
 
-  // 代墊一鍵結清並自動建立轉帳紀錄
+  // 代墊一鍵結清
   const handleSettleNow = useCallback(() => {
     if (settlement.status !== 'unsettled') return;
     const amt = Math.round(settlement.amt);
@@ -1183,8 +414,7 @@ export default function App() {
     confirmAction(
       `確定執行「${fromLabel} 轉給 ${toLabel} $${amt.toLocaleString()}」並將本期 ${settlement.txIds?.length || 0} 筆代墊標記為已結清嗎？`,
       async () => {
-        const fromAcc =
-          activeAccounts.find((a) => a.type === settlement.who) || activeAccounts[0];
+        const fromAcc = activeAccounts.find((a) => a.type === settlement.who) || activeAccounts[0];
         const toAcc =
           activeAccounts.find((a) => a.type === settlement.to && a.id !== fromAcc?.id) ||
           activeAccounts.find((a) => a.id !== fromAcc?.id) ||
@@ -1210,28 +440,23 @@ export default function App() {
             createdBy: user ? user.uid : 'unknown'
           });
         }
-
-        if (settlement.txIds && settlement.txIds.length > 0) {
-          const ops = settlement.txIds.map((id) => ({
-            type: 'update',
-            ref: getDocRef('shared_ledger', id),
-            data: { isSettled: true, settledAt: serverTimestamp() }
-          }));
-          await commitInBatches(ops);
+        if (settlement.txIds?.length > 0) {
+          await commitInBatches(
+            settlement.txIds.map((id) => ({
+              type: 'update',
+              ref: getDocRef('shared_ledger', id),
+              data: { isSettled: true, settledAt: serverTimestamp() }
+            }))
+          );
         }
         showToast('🎉 已完成代墊結清並建立轉帳紀錄！');
       }
     );
   }, [settlement, confirmAction, activeAccounts, user, showToast]);
 
-  const handleOpenTx = useCallback(
-    (tx = null) => {
-      updateUi({ modal: 'tx', selectedTx: tx });
-    },
-    [updateUi]
-  );
+  // 記帳儲存、購物轉記帳、AI 批次記帳
+  const handleOpenTx = useCallback((tx = null) => updateUi({ modal: 'tx', selectedTx: tx }), [updateUi]);
 
-  // 購物清單一鍵轉記帳
   const handleShoppingToTx = useCallback(
     (item) => {
       const shopCat =
@@ -1252,7 +477,6 @@ export default function App() {
     [data.categories.expense, updateUi]
   );
 
-  // AI 語音多筆批次入帳
   const handleBatchAiSave = useCallback(
     async (items) => {
       try {
@@ -1269,6 +493,7 @@ export default function App() {
             createdBy: user ? user.uid : 'unknown'
           });
         }
+        hapticSuccess();
         showToast(`✨ 已批次寫入 ${items.length} 筆 AI 記帳！`);
         updateUi({ modal: null, selectedTx: null });
       } catch (err) {
@@ -1326,7 +551,6 @@ export default function App() {
       if (baseDateStr > getLocalYYYYMMDD(new Date()) && installment === 1) {
         return confirmAction('確定要記錄未來的帳務嗎？', saveActual);
       }
-
       const isDuplicate = data.tx.some(
         (tx) =>
           tx.amount === payload.amount &&
@@ -1342,15 +566,16 @@ export default function App() {
     [ui.date, doAction, user, showToast, updateUi, confirmAction, data.tx]
   );
 
-  // 批次操作處理器
+  // 批次管理與備份還原
   const handleBatchDelete = useCallback(
     async (ids) => {
-      const ops = ids.map((id) => ({
-        type: 'update',
-        ref: getDocRef('shared_ledger', id),
-        data: { isDeleted: true, deletedAt: serverTimestamp() }
-      }));
-      await commitInBatches(ops);
+      await commitInBatches(
+        ids.map((id) => ({
+          type: 'update',
+          ref: getDocRef('shared_ledger', id),
+          data: { isDeleted: true, deletedAt: serverTimestamp() }
+        }))
+      );
       showToast(`已將 ${ids.length} 筆紀錄移至垃圾桶`);
     },
     [showToast]
@@ -1358,12 +583,13 @@ export default function App() {
 
   const handleBatchUpdateCategory = useCallback(
     async (ids, category) => {
-      const ops = ids.map((id) => ({
-        type: 'update',
-        ref: getDocRef('shared_ledger', id),
-        data: { category, updatedAt: serverTimestamp() }
-      }));
-      await commitInBatches(ops);
+      await commitInBatches(
+        ids.map((id) => ({
+          type: 'update',
+          ref: getDocRef('shared_ledger', id),
+          data: { category, updatedAt: serverTimestamp() }
+        }))
+      );
       showToast(`已更新 ${ids.length} 筆分類為「${category}」`);
     },
     [showToast]
@@ -1371,19 +597,19 @@ export default function App() {
 
   const handleBatchAddTag = useCallback(
     async (ids, tag) => {
-      const ops = ids.map((id) => ({
-        type: 'update',
-        ref: getDocRef('shared_ledger', id),
-        data: { tags: arrayUnion(tag), updatedAt: serverTimestamp() }
-      }));
-      await commitInBatches(ops);
+      await commitInBatches(
+        ids.map((id) => ({
+          type: 'update',
+          ref: getDocRef('shared_ledger', id),
+          data: { tags: arrayUnion(tag), updatedAt: serverTimestamp() }
+        }))
+      );
       await handleAddGlobalTag(tag);
       showToast(`已為 ${ids.length} 筆紀錄加上標籤 #${tag}`);
     },
     [handleAddGlobalTag, showToast]
   );
 
-  // JSON 完整還原與 CSV 批次匯入
   const handleRestoreJSON = useCallback(
     async (backup) => {
       try {
@@ -1416,15 +642,9 @@ export default function App() {
           docs.forEach((docItem) => {
             if (!docItem?.id) return;
             const { id, ...rest } = deserializeValue(docItem);
-            ops.push({
-              type: 'set',
-              ref: getDocRef(colName, id),
-              data: rest,
-              options: { merge: true }
-            });
+            ops.push({ type: 'set', ref: getDocRef(colName, id), data: rest, options: { merge: true } });
           });
         });
-
         await commitInBatches(ops);
         showToast(`備份還原完成！共寫入 ${ops.length} 筆資料`);
         updateUi({ modal: null });
@@ -1457,62 +677,8 @@ export default function App() {
   const t = useMemo(() => getTheme(ui.isDark, settings.travelMode), [ui.isDark, settings.travelMode]);
   const rootFontSize =
     settings.uiFontSize === 'sm' ? '14px' : settings.uiFontSize === 'lg' ? '18px' : '16px';
-
   const hour = new Date().getHours();
   const greeting = hour < 12 ? '早安' : hour < 18 ? '午安' : '晚安';
-
-  const modalTitle =
-    ui.modal === 'tx'
-      ? ui.selectedTx?.id
-        ? '修改紀錄'
-        : '新增紀錄'
-      : ui.modal === 'ai'
-        ? 'AI 語音與智慧記帳'
-        : ui.modal === 'summary_card'
-          ? '家庭財務小結分享卡'
-          : ui.modal === 'date'
-            ? '選擇年份與月份'
-            : ui.modal === 'fx_calc'
-              ? '外匯計算機'
-              : ui.modal === 'saving'
-                ? '新增存錢計畫'
-                : ui.modal === 'bill'
-                  ? ui.selectedItem
-                    ? '修改固定帳單'
-                    : '新增固定帳單'
-                  : ui.modal === 'account'
-                    ? ui.selectedItem
-                      ? '修改帳戶'
-                      : '新增帳戶'
-                    : ui.modal === 'note'
-                      ? ui.selectedItem
-                        ? '編輯記事'
-                        : '新增記事'
-                      : ui.modal === 'event'
-                        ? '新增重要日子'
-                        : ui.modal === 'goal'
-                          ? '新增夢想目標'
-                          : ui.modal === 'fund'
-                            ? '存入夢想資金'
-                            : ui.modal === 'tags'
-                              ? '標籤篩選與管理'
-                              : ui.modal === 'recurring'
-                                ? '週期性自動記帳'
-                                : ui.modal === 'settings'
-                                  ? '設定與管理'
-                                  : ui.modal === 'barcode'
-                                    ? '發票載具'
-                                    : ui.modal === 'notify'
-                                      ? '推播與通知'
-                                      : ui.modal === 'categories'
-                                        ? '自訂分類管理'
-                                        : ui.modal === 'category_budgets'
-                                          ? '分類預算上限'
-                                          : ui.modal === 'backup'
-                                            ? '資料備份與匯入'
-                                            : ui.modal === 'trash'
-                                              ? '垃圾桶與還原'
-                                              : '選單';
 
   return (
     <React.Fragment>
@@ -1725,16 +891,8 @@ export default function App() {
                   chartData={chartData}
                   yearTrendData={yearTrendData}
                   payerStats={payerStats}
-                  scopedTotalAssets={
-                    !ui.filterAccount || ui.filterAccount === 'all'
-                      ? totalAssets
-                      : accBal[ui.filterAccount] || 0
-                  }
-                  selectedAccountName={
-                    !ui.filterAccount || ui.filterAccount === 'all'
-                      ? null
-                      : data.accounts.find((a) => a.id === ui.filterAccount)?.name || null
-                  }
+                  scopedTotalAssets={scopedTotalAssets}
+                  selectedAccountName={selectedAccountName}
                   settlement={settlement}
                   onSettleNow={handleSettleNow}
                   isAiLoading={isAiLoading}
@@ -1884,586 +1042,30 @@ export default function App() {
             </div>
           </div>
 
-          {/* 彈出視窗 (Modals) Wrapper */}
-          {ui.modal && (
-            <div
-              onClick={(e) => {
-                if (e.target === e.currentTarget) updateUi({ modal: null, selectedTx: null });
-              }}
-              className="fixed inset-0 z-[50] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-md animate-in fade-in duration-300"
-            >
-              <div
-                className={`w-full max-w-md md:max-w-xl ${t.cardInner} rounded-t-[2.5rem] sm:rounded-[2.5rem] flex flex-col shadow-2xl overflow-hidden mt-10 sm:mt-0 h-[92vh] sm:h-auto sm:max-h-[92vh] border ${
-                  ui.isDark ? 'border-white/10' : 'border-stone-200'
-                }`}
-              >
-                <div className="flex justify-between items-center shrink-0 p-6 pb-4">
-                  <h3 className="font-black text-2xl flex items-center gap-2">
-                    {ui.modal === 'settings' && <Settings className={`w-6 h-6 ${t.textM}`} />}
-                    {ui.modal === 'barcode' && <Barcode className={`w-6 h-6 ${t.textM}`} />}
-                    {ui.modal === 'notify' && <Bell className={`w-6 h-6 ${t.textM}`} />}
-                    {ui.modal === 'categories' && <List className={`w-6 h-6 ${t.textM}`} />}
-                    {ui.modal === 'category_budgets' && <Target className="w-6 h-6 text-rose-500" />}
-                    {ui.modal === 'backup' && <Database className="w-6 h-6 text-sky-500" />}
-                    {ui.modal === 'trash' && <ArchiveRestore className={`w-6 h-6 ${t.textM}`} />}
-                    {ui.modal === 'saving' && <Coins className={`w-6 h-6 ${t.textM}`} />}
-                    {modalTitle}
-                  </h3>
-                  <button
-                    onClick={() => updateUi({ modal: null, selectedTx: null })}
-                    className={`p-2.5 ${t.bg} rounded-full active:scale-95 transition-colors hover:text-rose-500`}
-                  >
-                    <X className={`w-6 h-6 ${t.textM}`} />
-                  </button>
-                </div>
-
-                <div className="flex-1 overflow-hidden flex flex-col">
-                  {ui.modal === 'tx' ? (
-                    <TxForm
-                      accounts={activeAccounts}
-                      cats={data.categories}
-                      tags={data.tags}
-                      initialData={ui.selectedTx}
-                      templates={data.templates}
-                      settings={settings}
-                      onAI={() => updateUi({ modal: 'ai' })}
-                      onAddTag={handleAddGlobalTag}
-                      onSaveTemplate={(tpl) =>
-                        doAction(
-                          () => addDoc(getCol('shared_templates'), { ...tpl, createdAt: serverTimestamp() }),
-                          '範本已儲存'
-                        )
-                      }
-                      onDeleteTemplate={(id) =>
-                        confirmDel('確定要刪除範本嗎？', () => deleteDoc(getDocRef('shared_templates', id)))
-                      }
-                      onSave={handleTxSave}
-                      onDeleteTx={(id) =>
-                        confirmDel('確定要刪除這筆紀錄嗎？ (將移至垃圾桶保留 15 天)', () =>
-                          updateDoc(getDocRef('shared_ledger', id), {
-                            isDeleted: true,
-                            deletedAt: serverTimestamp()
-                          })
-                        )
-                      }
-                      showToast={showToast}
-                      t={t}
-                      ui={ui}
-                      mTx={mTx}
-                    />
-                  ) : (
-                    <div className="flex-1 overflow-y-auto overscroll-contain px-6 pb-safe hide-scrollbar">
-                      <Suspense fallback={<ViewLoadingFallback t={t} />}>
-                      {ui.modal === 'ai' && (
-                        <AIForm
-                          cats={data.categories}
-                          accounts={activeAccounts}
-                          onBack={() => updateUi({ modal: 'tx' })}
-                          onSave={handleTxSave}
-                          onBatchSave={handleBatchAiSave}
-                          showToast={showToast}
-                          t={t}
-                        />
-                      )}
-                      {ui.modal === 'summary_card' && (
-                        <MonthlySummaryCardModal
-                          periodLabel={
-                            ui.statsView === 'year'
-                              ? `${ui.date.getFullYear()}年 全年度`
-                              : ui.statsView === 'custom'
-                                ? `${ui.dateRange.start || '起'} ~ ${ui.dateRange.end || '迄'}`
-                                : `${ui.date.getFullYear()}年${ui.date.getMonth() + 1}月`
-                          }
-                          scopeLabel={
-                            !ui.filterAccount || ui.filterAccount === 'all'
-                              ? null
-                              : data.accounts.find((a) => a.id === ui.filterAccount)?.name || null
-                          }
-                          tStats={tStats}
-                          prevStats={ui.statsView === 'month' ? prevMonthStats : null}
-                          chartData={chartData}
-                          settlement={settlement}
-                          showToast={showToast}
-                          t={t}
-                        />
-                      )}
-                      {ui.modal === 'date' && (
-                        <DatePickerModal
-                          currentDate={ui.date}
-                          onSelect={(d) => updateUi({ date: d, modal: null })}
-                          t={t}
-                        />
-                      )}
-                      {ui.modal === 'fx_calc' && (
-                        <FxCalcModal currencies={settings.travelCurrencies || []} t={t} />
-                      )}
-                      {ui.modal === 'settings' && (
-                        <SettingsForm
-                          settings={settings}
-                          onSave={(s) =>
-                            doAction(() => setDoc(getDocRef('shared_settings', 'main'), s, { merge: true }), '設定已儲存')
-                          }
-                          onRecurring={() => updateUi({ modal: 'recurring' })}
-                          onCategories={() => updateUi({ modal: 'categories' })}
-                          onCategoryBudgets={() => updateUi({ modal: 'category_budgets' })}
-                          onBackup={() => updateUi({ modal: 'backup' })}
-                          onTrash={() => updateUi({ modal: 'trash' })}
-                          autoUpdate={autoUpdate}
-                          t={t}
-                        />
-                      )}
-                      {ui.modal === 'category_budgets' && (
-                        <CategoryBudgetModal
-                          categories={data.categories}
-                          categoryBudgets={settings.categoryBudgets}
-                          currentMonthExpCat={hStats.expCat}
-                          onSave={(categoryBudgets) =>
-                            doAction(
-                              () =>
-                                setDoc(
-                                  getDocRef('shared_settings', 'main'),
-                                  { categoryBudgets },
-                                  { merge: true }
-                                ),
-                              '分類預算已儲存'
-                            )
-                          }
-                          onBack={() => updateUi({ modal: 'settings' })}
-                          t={t}
-                        />
-                      )}
-                      {ui.modal === 'backup' && (
-                        <BackupRestoreModal
-                          data={data}
-                          settings={settings}
-                          onRestoreJSON={handleRestoreJSON}
-                          onImportCSV={handleImportCSV}
-                          onBack={() => updateUi({ modal: 'settings' })}
-                          showToast={showToast}
-                          t={t}
-                        />
-                      )}
-                      {ui.modal === 'trash' && (
-                        <div className="space-y-4 pb-8 pt-2">
-                          <button
-                            onClick={() => updateUi({ modal: 'settings' })}
-                            className={`text-sm font-bold ${t.textM} mb-2 flex items-center gap-1.5 hover:text-indigo-500 transition-colors`}
-                          >
-                            <ChevronLeft className="w-4 h-4" /> 返回設定
-                          </button>
-                          <p className={`text-xs font-bold ${t.textM} mb-4 bg-black/5 dark:bg-white/5 p-3 rounded-xl`}>
-                            💡 垃圾桶內的紀錄會保留 15 天，系統將自動永久清除過期資料。
-                          </p>
-                          {data.trash && data.trash.length === 0 ? (
-                            <div className={`text-center py-16 text-sm font-bold ${t.textM} bg-stone-50 dark:bg-[#161925]/50 rounded-2xl`}>
-                              垃圾桶內目前沒有任何紀錄
-                            </div>
-                          ) : (
-                            data.trash?.map((tx) => (
-                              <div
-                                key={tx.id}
-                                className={`p-4 rounded-2xl border ${t.border} ${t.bg} shadow-sm flex items-center justify-between`}
-                              >
-                                <div className="truncate pr-4">
-                                  <p className={`font-bold text-base truncate ${t.text}`}>
-                                    {tx.category} <span className={`text-xs ${t.textM} ml-1`}>${tx.amount}</span>
-                                  </p>
-                                  <p className={`text-xs font-bold ${t.textM} truncate mt-1`}>
-                                    {tx.date} {tx.note && `· ${tx.note}`}
-                                  </p>
-                                </div>
-                                <div className="flex items-center gap-2 shrink-0">
-                                  <button
-                                    onClick={() =>
-                                      doAction(
-                                        () =>
-                                          updateDoc(getDocRef('shared_ledger', tx.id), {
-                                            isDeleted: false,
-                                            deletedAt: null
-                                          }),
-                                        '已復原紀錄'
-                                      )
-                                    }
-                                    className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-500 hover:bg-emerald-100 active:scale-95 transition-all"
-                                    title="復原"
-                                  >
-                                    <ArchiveRestore className="w-4 h-4" />
-                                  </button>
-                                  <button
-                                    onClick={() =>
-                                      confirmDel('確定要永久刪除這筆紀錄嗎？(無法復原)', () =>
-                                        deleteDoc(getDocRef('shared_ledger', tx.id))
-                                      )
-                                    }
-                                    className="p-2 rounded-lg bg-red-50 dark:bg-red-500/10 text-red-500 hover:bg-red-100 active:scale-95 transition-all"
-                                    title="永久刪除"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
-                                </div>
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      )}
-                      {ui.modal === 'categories' && (
-                        <CategoryForm
-                          categories={data.categories}
-                          onSave={(cats) =>
-                            doAction(() => setDoc(getDocRef('shared_settings', 'categories'), cats), '分類已儲存')
-                          }
-                          onBack={() => updateUi({ modal: 'settings' })}
-                          t={t}
-                        />
-                      )}
-                      {ui.modal === 'recurring' && (
-                        <RecurringForm
-                          rules={data.recurringRules}
-                          accounts={activeAccounts}
-                          cats={data.categories}
-                          onSave={(r) =>
-                            doAction(() => addDoc(getCol('recurring_rules'), r), '自動記帳規則已建立')
-                          }
-                          onUpdate={(id, payload) =>
-                            doAction(() => updateDoc(getDocRef('recurring_rules', id), payload), '規則已更新')
-                          }
-                          onTogglePause={(id, isPaused) =>
-                            updateDoc(getDocRef('recurring_rules', id), { isPaused }).then(() =>
-                              showToast(isPaused ? '已暫停自動記帳規則' : '已恢復自動記帳規則')
-                            )
-                          }
-                          onDelete={(id) =>
-                            confirmDel('刪除此規則？', () => deleteDoc(getDocRef('recurring_rules', id)))
-                          }
-                          onBack={() => updateUi({ modal: 'settings' })}
-                          t={t}
-                          ui={ui}
-                        />
-                      )}
-                      {ui.modal === 'barcode' && (
-                        <BarcodeForm
-                          codes={{ h: settings.husbandBarcode, w: settings.wifeBarcode }}
-                          onSave={(h, w) =>
-                            doAction(
-                              () =>
-                                setDoc(
-                                  getDocRef('shared_settings', 'main'),
-                                  { husbandBarcode: h, wifeBarcode: w },
-                                  { merge: true }
-                                ),
-                              '載具已儲存'
-                            )
-                          }
-                          t={t}
-                        />
-                      )}
-                      {ui.modal === 'notify' && (
-                        <div className="space-y-4 pb-8">
-                          {activeAlerts.length === 0 ? (
-                            <div className={`flex flex-col items-center justify-center py-16 text-center ${t.textM}`}>
-                              <Bell className="w-16 h-16 mb-4 opacity-50" />
-                              <span className="font-bold text-lg">目前沒有任何新通知 🎉</span>
-                            </div>
-                          ) : (
-                            activeAlerts.map((a) => (
-                              <div
-                                key={a.id}
-                                onClick={() => {
-                                  if (a.tx) return handleOpenTx(a.tx);
-                                  if (a.targetTab)
-                                    updateUi({
-                                      tab: a.targetTab,
-                                      subTab: a.targetSubTab || ui.subTab,
-                                      modal: null
-                                    });
-                                }}
-                                className={`flex items-start gap-4 p-5 rounded-3xl border ${t.border} ${t.bg} relative shadow-sm transition-all hover:shadow-md cursor-pointer`}
-                              >
-                                <div className={`w-14 h-14 rounded-full ${t.cardInner} flex items-center justify-center text-3xl shadow-inner shrink-0`}>
-                                  {a.icon}
-                                </div>
-                                <div className="flex-1 pr-6">
-                                  <h4 className="font-extrabold text-lg mb-1">{a.title}</h4>
-                                  <p className={`text-sm font-bold ${t.textM}`}>{a.desc}</p>
-                                  {a.action === 'do_bill' && a.bill && (
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleOneClickPay(a.bill);
-                                      }}
-                                      className="mt-3 w-full py-2 bg-rose-500/10 text-rose-500 rounded-xl font-bold hover:bg-rose-500/20 active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5 border border-rose-500/20"
-                                    >
-                                      🧾 一鍵繳費並寫入帳本
-                                    </button>
-                                  )}
-                                  {a.action === 'do_saving' && a.saving && (
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleOneClickSaving(a.saving);
-                                      }}
-                                      className="mt-3 w-full py-2 bg-indigo-500/10 text-indigo-500 rounded-xl font-bold hover:bg-indigo-500/20 active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5 border border-indigo-500/20"
-                                    >
-                                      💰 一鍵執行並標記已存
-                                    </button>
-                                  )}
-                                </div>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setDismissedAlerts((prev) => [...prev, a.id]);
-                                  }}
-                                  className="absolute top-5 right-5 text-stone-400 hover:text-rose-500 active:scale-95 transition-colors"
-                                >
-                                  <X className="w-5 h-5" />
-                                </button>
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      )}
-                      {ui.modal === 'account' && (
-                        <AccForm
-                          initialData={ui.selectedItem}
-                          currentBalance={ui.selectedItem ? accBal[ui.selectedItem.id] || 0 : 0}
-                          onSave={(d) => {
-                            const { id, targetBalance, ...payload } = d;
-                            if (id) {
-                              const curBal = accBal[id] || 0;
-                              const diff =
-                                targetBalance !== null && targetBalance !== undefined
-                                  ? targetBalance - curBal
-                                  : 0;
-                              doAction(async () => {
-                                await updateDoc(getDocRef('shared_accounts', id), payload);
-                                if (Math.abs(diff) > 0) {
-                                  const today = new Date();
-                                  await addDoc(getCol('shared_ledger'), {
-                                    type: diff > 0 ? 'income' : 'expense',
-                                    category: '其他',
-                                    accountId: id,
-                                    amount: Math.abs(diff),
-                                    note: '餘額校正',
-                                    date: getLocalYYYYMMDD(today),
-                                    month: getLocalYYYYMM(today),
-                                    recordTime: getLocalHHmm(today),
-                                    payer: payload.type || 'joint',
-                                    split: 'none',
-                                    tags: ['餘額校正'],
-                                    createdAt: serverTimestamp(),
-                                    createdBy: user ? user.uid : 'unknown'
-                                  });
-                                }
-                              }, diff !== 0 ? '帳戶已修改並完成餘額校正' : '帳戶已修改');
-                            } else {
-                              doAction(
-                                () =>
-                                  addDoc(getCol('shared_accounts'), {
-                                    ...payload,
-                                    createdAt: serverTimestamp(),
-                                    isArchived: false
-                                  }),
-                                '帳戶已建立'
-                              );
-                            }
-                          }}
-                          t={t}
-                        />
-                      )}
-                      {ui.modal === 'bill' && (
-                        <BillForm
-                          accounts={activeAccounts}
-                          initialData={ui.selectedItem}
-                          onSave={(d) => {
-                            const { id, ...payload } = d;
-                            if (id) doAction(() => updateDoc(getDocRef('shared_bills', id), payload), '帳單已修改');
-                            else
-                              doAction(
-                                () =>
-                                  addDoc(getCol('shared_bills'), {
-                                    ...payload,
-                                    isPaid: false,
-                                    createdAt: serverTimestamp()
-                                  }),
-                                '帳單建立'
-                              );
-                          }}
-                          t={t}
-                        />
-                      )}
-                      {ui.modal === 'saving' && (
-                        <SavingForm
-                          accounts={activeAccounts}
-                          onSave={(d) =>
-                            doAction(
-                              () =>
-                                addDoc(getCol('shared_savings'), {
-                                  ...d,
-                                  isSaved: false,
-                                  createdAt: serverTimestamp()
-                                }),
-                              '存錢計畫建立'
-                            )
-                          }
-                          t={t}
-                        />
-                      )}
-                      {ui.modal === 'note' && (
-                        <NoteForm
-                          data={ui.selectedItem}
-                          onSave={(d) => {
-                            const { id, ...payload } = d;
-                            payload.updatedAt = serverTimestamp();
-                            Object.keys(payload).forEach((k) => payload[k] === undefined && delete payload[k]);
-                            if (id) doAction(() => updateDoc(getDocRef('shared_notes', id), payload), '修改成功');
-                            else {
-                              payload.createdAt = serverTimestamp();
-                              doAction(() => addDoc(getCol('shared_notes'), payload), '新增成功');
-                            }
-                          }}
-                          onDelete={(id) =>
-                            confirmDel('刪除筆記？', () => deleteDoc(getDocRef('shared_notes', id)))
-                          }
-                          t={t}
-                        />
-                      )}
-                      {ui.modal === 'event' && (
-                        <EventForm
-                          onSave={(d) =>
-                            doAction(() => addDoc(getCol('shared_events'), { ...d, createdAt: serverTimestamp() }), '建立成功')
-                          }
-                          t={t}
-                        />
-                      )}
-                      {ui.modal === 'goal' && (
-                        <GoalForm
-                          onSave={(d) =>
-                            doAction(
-                              () =>
-                                addDoc(getCol('shared_goals'), {
-                                  ...d,
-                                  currentAmount: 0,
-                                  createdAt: serverTimestamp()
-                                }),
-                              '目標建立'
-                            )
-                          }
-                          t={t}
-                        />
-                      )}
-                      {ui.modal === 'fund' && (
-                        <FundForm
-                          goal={ui.selectedItem}
-                          onSave={(amt) =>
-                            doAction(
-                              () =>
-                                updateDoc(getDocRef('shared_goals', ui.selectedItem.id), {
-                                  currentAmount: ui.selectedItem.currentAmount + amt
-                                }),
-                              '存入成功'
-                            )
-                          }
-                          t={t}
-                        />
-                      )}
-                      {ui.modal === 'tags' && (
-                        <div className="space-y-5 pb-8 pt-2">
-                          <div className="flex justify-between items-center px-1 mb-4">
-                            <span className={`font-bold text-sm ${t.text}`}>管理與篩選標籤</span>
-                            <div className="flex items-center gap-1.5">
-                              <span className={`text-xs ${t.textM}`}>管理模式</span>
-                              <ToggleSwitch
-                                checked={ui.isManageTags}
-                                onChange={(v) => updateUi({ isManageTags: v })}
-                                isDark={ui.isDark}
-                              />
-                            </div>
-                          </div>
-
-                          <div
-                            className={`flex items-center gap-2 p-1.5 rounded-[1.25rem] ${t.bg} border ${t.border} shadow-inner focus-within:ring-2 ${t.ring} transition-all mb-4`}
-                          >
-                            <Tag className={`w-5 h-5 ml-3 ${t.textM}`} />
-                            <input
-                              value={newGlobalTag}
-                              onChange={(e) => setNewGlobalTag(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' && newGlobalTag.trim()) {
-                                  handleAddGlobalTag(newGlobalTag);
-                                  setNewGlobalTag('');
-                                }
-                              }}
-                              placeholder="輸入新標籤..."
-                              className={`flex-1 bg-transparent px-2 py-3 outline-none font-bold text-base ${t.text}`}
-                            />
-                            <button
-                              onClick={() => {
-                                handleAddGlobalTag(newGlobalTag);
-                                setNewGlobalTag('');
-                              }}
-                              disabled={!newGlobalTag.trim()}
-                              className={`px-5 py-3 rounded-xl ${t.primary} ${t.primaryBtnText} font-bold text-sm shadow-md active:scale-95 disabled:opacity-50 transition-all`}
-                            >
-                              新增
-                            </button>
-                          </div>
-
-                          {data.tags.length === 0 ? (
-                            <div className={`text-center py-10 text-sm font-bold ${t.textM} bg-stone-50 dark:bg-[#161925]/50 rounded-2xl`}>
-                              尚無建立任何標籤
-                            </div>
-                          ) : (
-                            <div className="flex flex-wrap gap-3">
-                              {data.tags.map((tag) => (
-                                <div key={tag} className="relative group">
-                                  <button
-                                    onClick={() =>
-                                      !ui.isManageTags &&
-                                      updateUi({
-                                        filterTags: ui.filterTags.includes(tag)
-                                          ? ui.filterTags.filter((x) => x !== tag)
-                                          : [...ui.filterTags, tag]
-                                      })
-                                    }
-                                    className={`px-5 py-2.5 rounded-full text-sm font-bold border transition-all ${
-                                      ui.isManageTags
-                                        ? `${t.bg} ${t.border} pr-10 opacity-70 cursor-default`
-                                        : ui.filterTags.includes(tag)
-                                          ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-md`
-                                          : `${t.bg} ${t.border} hover:shadow-md`
-                                    }`}
-                                  >
-                                    #{tag}
-                                  </button>
-                                  {ui.isManageTags && (
-                                    <button
-                                      onClick={() => handleDeleteGlobalTag(tag)}
-                                      className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-red-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-full transition-colors"
-                                    >
-                                      <X size={16} strokeWidth={3} />
-                                    </button>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                          {!ui.isManageTags && (
-                            <button
-                              onClick={() => updateUi({ filterTags: [], modal: null })}
-                              className={`w-full py-4 mt-4 rounded-[1.25rem] font-bold text-lg ${t.bg} border ${t.border} active:scale-95 transition-all hover:brightness-95`}
-                            >
-                              清除篩選並關閉
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      </Suspense>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
+          {/* 全域彈出視窗路由 */}
+          <AppModals
+            ui={ui}
+            updateUi={updateUi}
+            user={user}
+            data={data}
+            settings={settings}
+            stats={stats}
+            autoUpdate={autoUpdate}
+            doAction={doAction}
+            confirmDel={confirmDel}
+            showToast={showToast}
+            handleTxSave={handleTxSave}
+            handleBatchAiSave={handleBatchAiSave}
+            handleOpenTx={handleOpenTx}
+            handleAddGlobalTag={handleAddGlobalTag}
+            handleDeleteGlobalTag={handleDeleteGlobalTag}
+            handleOneClickPay={handleOneClickPay}
+            handleOneClickSaving={handleOneClickSaving}
+            handleRestoreJSON={handleRestoreJSON}
+            handleImportCSV={handleImportCSV}
+            setDismissedAlerts={setDismissedAlerts}
+            t={t}
+          />
         </div>
       </div>
     </React.Fragment>
