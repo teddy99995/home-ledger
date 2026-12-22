@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { getCurrencyName } from '../../config/constants';
 import { getLocalYYYYMMDD, getLocalHHmm, safeEvaluateMath } from '../../utils/formatters';
+import { hapticTap } from '../../utils/haptics';
 import { hasGeminiKey, parseReceiptImage } from '../../services/ai';
 
 const TxForm = React.memo(
@@ -94,6 +95,7 @@ const TxForm = React.memo(
     const currentTotalAmount = Number(safeEvaluateMath(data.amount)) || 0;
 
     const handleKey = (k) => {
+      hapticTap();
       if (k === '=') setData((prev) => ({ ...prev, amount: safeEvaluateMath(prev.amount) }));
       else if (k === 'C') setData((prev) => ({ ...prev, amount: '' }));
       else if (k === '⌫') setData((prev) => ({ ...prev, amount: prev.amount.slice(0, -1) }));

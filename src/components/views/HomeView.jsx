@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { CURRENCY_COUNTRY_CODE, getCurrencyName } from '../../config/constants';
 import { calcPercentChange } from '../../utils/formatters';
+import { hapticTap } from '../../utils/haptics';
 
 const HomeView = React.memo(
   ({
@@ -55,6 +56,8 @@ const HomeView = React.memo(
     const [selectedIds, setSelectedIds] = useState([]);
     const [batchCat, setBatchCat] = useState('');
     const [batchTag, setBatchTag] = useState('');
+    const [swipedTxId, setSwipedTxId] = useState(null);
+    const touchStartRef = useRef({ x: 0, y: 0 });
 
     const hasActiveAdvFilter = Boolean(
       (ui.filterType && ui.filterType !== 'all') ||
@@ -885,11 +888,35 @@ const HomeView = React.memo(
                   data.categories.income.find((c) => c.name === tx.category);
                 const icon = catObj ? catObj.icon : '📝';
                 const isSelected = selectedIds.includes(tx.id);
+                const isSwiped = !batchMode && swipedTxId === tx.id;
 
                 return (
                   <div
                     key={tx.id}
-                    onClick={() => (batchMode ? toggleSelectId(tx.id) : handleOpenTx(tx))}
+                    onTouchStart={(e) => {
+                      if (batchMode) return;
+                      const touch = e.touches[0];
+                      touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+                    }}
+                    onTouchEnd={(e) => {
+                      if (batchMode) return;
+                      const touch = e.changedTouches[0];
+                      const dx = touch.clientX - touchStartRef.current.x;
+                      const dy = touch.clientY - touchStartRef.current.y;
+                      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                        if (dx < 0) {
+                          setSwipedTxId(tx.id);
+                          hapticTap();
+                        } else if (swipedTxId === tx.id) {
+                          setSwipedTxId(null);
+                        }
+                      }
+                    }}
+                    onClick={() => {
+                      if (batchMode) return toggleSelectId(tx.id);
+                      if (isSwiped) return setSwipedTxId(null);
+                      handleOpenTx(tx);
+                    }}
                     className={`p-4 rounded-2xl flex items-center gap-3 sm:gap-4 border cursor-pointer active:scale-[0.99] ${
                       isSelected
                         ? 'border-indigo-500 bg-indigo-500/10'
@@ -964,27 +991,31 @@ const HomeView = React.memo(
 
                     {!batchMode && (
                       <div
-                        className={`hidden sm:flex absolute right-0 inset-y-0 items-center justify-center gap-1.5 pl-6 pr-3 bg-gradient-to-l ${
+                        className={`flex absolute right-0 inset-y-0 items-center justify-center gap-2 pl-8 pr-3 bg-gradient-to-l ${
                           ui.isDark ? 'from-[#1C2130] via-[#1C2130]' : 'from-white via-white'
-                        } to-transparent translate-x-full group-hover:translate-x-0 transition-transform duration-300`}
+                        } to-transparent transition-transform duration-300 ${
+                          isSwiped ? 'translate-x-0' : 'translate-x-full sm:group-hover:translate-x-0'
+                        }`}
                       >
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
+                            setSwipedTxId(null);
                             handleOpenTx(tx);
                           }}
-                          className={`p-2 rounded-full ${t.bg} border ${t.border} text-stone-500 hover:${t.primaryText} shadow-sm active:scale-95`}
+                          className={`p-2.5 rounded-full ${t.bg} border ${t.border} text-stone-500 hover:${t.primaryText} shadow-sm active:scale-95`}
                         >
-                          <Edit3 size={14} />
+                          <Edit3 size={15} />
                         </button>
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
+                            setSwipedTxId(null);
                             confirmDel('確定刪除？', () => onDeleteTx(tx.id));
                           }}
-                          className="p-2 rounded-full bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/50 text-red-500 shadow-sm active:scale-95"
+                          className="p-2.5 rounded-full bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/50 text-red-500 shadow-sm active:scale-95"
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={15} />
                         </button>
                       </div>
                     )}

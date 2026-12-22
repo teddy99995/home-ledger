@@ -196,3 +196,32 @@ export const ConfirmModal = React.memo(({ confirm, updateUi, t }) => {
     </div>
   );
 });
+
+export const HomeSkeleton = React.memo(({ t }) => (
+  <div className="flex flex-col md:flex-row gap-6 animate-pulse">
+    <div className="w-full md:w-[35%] flex flex-col gap-5 shrink-0">
+      <div className={`h-20 rounded-[2rem] border ${t.border} ${t.cardInner}`} />
+      <div className="grid grid-cols-2 gap-3">
+        <div className={`h-28 rounded-[2rem] border ${t.border} ${t.cardInner}`} />
+        <div className={`h-28 rounded-[2rem] border ${t.border} ${t.cardInner}`} />
+      </div>
+      <div className={`h-48 rounded-[2rem] border ${t.border} ${t.cardInner}`} />
+    </div>
+    <div className="w-full md:w-[65%] flex flex-col gap-5">
+      <div className={`h-16 rounded-[1.5rem] border ${t.border} ${t.cardInner}`} />
+      <div className={`p-5 rounded-[2rem] border ${t.border} ${t.cardInner} space-y-3`}>
+        {[1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className={`h-16 rounded-2xl ${t.bg}`} />
+        ))}
+      </div>
+    </div>
+  </div>
+));
+
+export const ViewLoadingFallback = React.memo(({ t }) => (
+  <div className="py-16 flex flex-col items-center justify-center gap-3 animate-pulse">
+    <div className={`w-10 h-10 rounded-full border-4 ${t.border} border-t-indigo-500 animate-spin`} />
+    <span className={`text-xs font-bold ${t.textM}`}>載入中...</span>
+  </div>
+));
+

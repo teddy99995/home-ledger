@@ -18,5 +18,28 @@
       "type": "image/png",
       "purpose": "any"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "出示發票載具",
+      "short_name": "載具條碼",
+      "description": "結帳時一秒開啟夫妻發票載具條碼",
+      "url": "/?action=barcode",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "AI 語音記帳",
+      "short_name": "語音記帳",
+      "description": "說話自動解析單筆或多筆記帳",
+      "url": "/?action=ai",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "手動新增記帳",
+      "short_name": "新增記帳",
+      "description": "直接開啟記帳計算機面板",
+      "url": "/?action=tx",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
   ]
 }

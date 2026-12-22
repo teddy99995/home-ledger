@@ -96,7 +96,7 @@ const SettingsForm = React.memo(
       }));
 
     return (
-      <div className="space-y-4 pb-6 pt-2">
+      <div className="space-y-4 pb-12 pt-2">
         {/* 群組 1：系統與預算核心 */}
         <div className={`rounded-[1.5rem] border ${t.border} ${t.cardInner} shadow-sm overflow-hidden flex flex-col`}>
           <div className={`px-4 py-3 flex justify-between items-center border-b ${t.border}`}>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback, Suspense, lazy, useDeferredValue } from 'react';
 import {
   Plus,
   X,
@@ -60,15 +60,13 @@ import {
   NetworkStatusBadge,
   Toast,
   ConfirmModal,
-  UpdateBanner
+  UpdateBanner,
+  HomeSkeleton,
+  ViewLoadingFallback
 } from './components/common/UI';
 import { useAutoUpdate } from './hooks/useAutoUpdate';
+import { hapticSuccess } from './utils/haptics';
 import TxForm from './components/forms/TxForm';
-import AIForm from './components/forms/AIForm';
-import SettingsForm from './components/forms/SettingsForm';
-import CategoryBudgetModal from './components/forms/CategoryBudgetModal';
-import BackupRestoreModal from './components/forms/BackupRestoreModal';
-import MonthlySummaryCardModal from './components/forms/MonthlySummaryCardModal';
 import {
   CategoryForm,
   DatePickerModal,
@@ -85,14 +83,21 @@ import {
 } from './components/forms/OtherForms';
 
 import HomeView from './components/views/HomeView';
-import WalletsView from './components/views/WalletsView';
-import StatsView from './components/views/StatsView';
-import LifeView from './components/views/LifeView';
+
+const AIForm = lazy(() => import('./components/forms/AIForm'));
+const SettingsForm = lazy(() => import('./components/forms/SettingsForm'));
+const CategoryBudgetModal = lazy(() => import('./components/forms/CategoryBudgetModal'));
+const BackupRestoreModal = lazy(() => import('./components/forms/BackupRestoreModal'));
+const MonthlySummaryCardModal = lazy(() => import('./components/forms/MonthlySummaryCardModal'));
+const WalletsView = lazy(() => import('./components/views/WalletsView'));
+const StatsView = lazy(() => import('./components/views/StatsView'));
+const LifeView = lazy(() => import('./components/views/LifeView'));
 
 const ITEMS_PER_PAGE = 15;
 
 export default function App() {
   const [user, setUser] = useState(null);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -118,6 +123,9 @@ export default function App() {
 
   const [ui, setUi] = useState(() => {
     const savedIsDark = localStorage.getItem('homeLedgerTheme') === 'dark';
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const action = params?.get('action');
+    const initialModal = ['barcode', 'ai', 'tx'].includes(action) ? action : null;
     return {
       date: new Date(),
       dateRange: { start: '', end: '' },
@@ -125,7 +133,7 @@ export default function App() {
       subTab: 'bills',
       statsView: 'month',
       chartView: 'expense',
-      modal: null,
+      modal: initialModal,
       search: '',
       filterTags: [],
       filterAccount: localStorage.getItem('homeLedgerDefaultAccount') || 'all',
@@ -229,6 +237,15 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [ui.confirm, ui.modal, updateUi]);
+
+  // 清除 PWA 捷徑網址參數 & 骨架屏載入逾時防護
+  useEffect(() => {
+    if (window.location.search.includes('action=')) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+    const fallbackTimer = setTimeout(() => setIsInitialLoading(false), 2500);
+    return () => clearTimeout(fallbackTimer);
+  }, []);
 
   // 雙引擎自動更新系統（version.json 版本比對 + Service Worker）
   const autoUpdate = useAutoUpdate({
@@ -337,6 +354,7 @@ export default function App() {
         getCol('shared_ledger'),
         { includeMetadataChanges: true },
         (snap) => {
+          setIsInitialLoading(false);
           setHasPendingWrites(snap.metadata.hasPendingWrites);
           const allTxs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
           const activeTxs = allTxs
@@ -469,7 +487,7 @@ export default function App() {
       let processedCount = 0;
 
       for (const rule of data.recurringRules) {
-        if (!rule.nextDueDate) continue;
+        if (rule.isPaused || !rule.nextDueDate) continue;
         const dueDate = rule.nextDueDate.toDate ? rule.nextDueDate.toDate() : new Date(rule.nextDueDate);
         dueDate.setHours(0, 0, 0, 0);
 
@@ -568,6 +586,8 @@ export default function App() {
     return result;
   }, [baseTxs, ui.filterAccount, ui.filterCurrency]);
 
+  const deferredSearch = useDeferredValue(ui.search);
+
   const displayTx = useMemo(() => {
     let source = !settings.travelMode && isSearching ? data.tx : baseTxs;
     if (ui.filterAccount && ui.filterAccount !== 'all') {
@@ -583,7 +603,7 @@ export default function App() {
 
     const minAmt = ui.filterMinAmount !== '' ? Number(ui.filterMinAmount) : null;
     const maxAmt = ui.filterMaxAmount !== '' ? Number(ui.filterMaxAmount) : null;
-    const qLower = ui.search.trim().toLowerCase();
+    const qLower = deferredSearch.trim().toLowerCase();
 
     return source.filter((tx) => {
       const q =
@@ -607,7 +627,7 @@ export default function App() {
     isSearching,
     ui.filterAccount,
     ui.filterCurrency,
-    ui.search,
+    deferredSearch,
     ui.filterTags,
     ui.searchDateStart,
     ui.searchDateEnd,
@@ -1293,6 +1313,7 @@ export default function App() {
             if (_shoppingId) {
               await updateDoc(getDocRef('shared_shopping', _shoppingId), { completed: true }).catch(() => {});
             }
+            hapticSuccess();
             showToast(`記帳成功${installment > 1 ? ` (已分 ${installment} 期自動入帳)` : ''}`);
           } catch {
             showToast('儲存失敗', 'error');
@@ -1635,149 +1656,154 @@ export default function App() {
           </header>
 
           {/* 主畫面 */}
-          <main className={`px-4 sm:px-6 space-y-8 flex-1 overflow-y-auto pb-40 pt-4 hide-scrollbar ${t.bg}`}>
-            {ui.tab === 'home' && (
-              <HomeView
-                ui={ui}
-                updateUi={updateUi}
-                settings={settings}
-                data={data}
-                activeAccounts={activeAccounts}
-                mTx={mTx}
-                hStats={hStats}
-                prevMonthStats={prevMonthStats}
-                fourSteps={fourSteps}
-                paginatedTx={paginatedTx}
-                totalFilteredCount={displayTx.length}
-                currentPage={currentPage}
-                totalPages={totalPages}
-                setCurrentPage={setCurrentPage}
-                handleOpenTx={handleOpenTx}
-                confirmDel={confirmDel}
-                onDeleteTx={(id) =>
-                  updateDoc(getDocRef('shared_ledger', id), {
-                    isDeleted: true,
-                    deletedAt: serverTimestamp()
-                  })
-                }
-                onBatchDelete={handleBatchDelete}
-                onBatchUpdateCategory={handleBatchUpdateCategory}
-                onBatchAddTag={handleBatchAddTag}
-                t={t}
-              />
-            )}
-
-            {ui.tab === 'wallets' && (
-              <WalletsView
-                ui={ui}
-                updateUi={updateUi}
-                data={data}
-                activeAccounts={activeAccounts}
-                accBal={accBal}
-                totalAssets={totalAssets}
-                handleOneClickPay={handleOneClickPay}
-                handleOneClickSaving={handleOneClickSaving}
-                confirmAction={confirmAction}
-                confirmDel={confirmDel}
-                onArchiveAccount={(id, archived) =>
-                  updateDoc(getDocRef('shared_accounts', id), { isArchived: archived })
-                }
-                onDeleteAccount={(id) => deleteDoc(getDocRef('shared_accounts', id))}
-                t={t}
-              />
-            )}
-
-            {ui.tab === 'stats' && (
-              <StatsView
-                ui={ui}
-                updateUi={updateUi}
-                settings={settings}
-                activeAccounts={activeAccounts}
-                filteredBaseTxs={filteredBaseTxs}
-                filteredAllTxs={filteredAllTxs}
-                tStats={tStats}
-                prevMonthStats={prevMonthStats}
-                chartData={chartData}
-                yearTrendData={yearTrendData}
-                payerStats={payerStats}
-                scopedTotalAssets={
-                  !ui.filterAccount || ui.filterAccount === 'all'
-                    ? totalAssets
-                    : accBal[ui.filterAccount] || 0
-                }
-                selectedAccountName={
-                  !ui.filterAccount || ui.filterAccount === 'all'
-                    ? null
-                    : data.accounts.find((a) => a.id === ui.filterAccount)?.name || null
-                }
-                settlement={settlement}
-                onSettleNow={handleSettleNow}
-                isAiLoading={isAiLoading}
-                aiAnalysis={aiAnalysis}
-                handleCallAI={handleCallAI}
-                onAskAI={handleAskAI}
-                aiQaAnswer={aiQaAnswer}
-                isAiQaLoading={isAiQaLoading}
-                handleOpenTx={handleOpenTx}
-                t={t}
-              />
-            )}
-
-            {ui.tab === 'life' && (
-              <LifeView
-                ui={ui}
-                updateUi={updateUi}
-                data={data}
-                activeAccounts={activeAccounts}
-                handleOneClickPay={handleOneClickPay}
-                onMarkSavingDone={(id) =>
-                  doAction(
-                    () =>
-                      updateDoc(getDocRef('shared_savings', id), {
-                        isSaved: true,
-                        lastSavedMonth: getLocalYYYYMM(new Date()),
-                        lastSavedDate: getLocalYYYYMMDD(new Date())
-                      }),
-                    '已標記為存入'
-                  )
-                }
-                onResetAllBillsAndSavings={async () => {
-                  for (const b of data.bills) {
-                    if (b.isPaid) {
-                      await updateDoc(getDocRef('shared_bills', b.id), {
-                        isPaid: false,
-                        lastPaidMonth: null
-                      });
-                    }
-                  }
-                  for (const s of data.savings) {
-                    if (s.isSaved) {
-                      await updateDoc(getDocRef('shared_savings', s.id), {
-                        isSaved: false,
-                        lastSavedMonth: null
-                      });
-                    }
-                  }
-                }}
-                onAddShoppingItem={(text) =>
-                  doAction(() =>
-                    addDoc(getCol('shared_shopping'), {
-                      text,
-                      completed: false,
-                      createdAt: serverTimestamp()
+          <main className={`px-4 sm:px-6 space-y-8 flex-1 overflow-y-auto pb-44 pt-4 hide-scrollbar ${t.bg}`}>
+            {ui.tab === 'home' &&
+              (isInitialLoading && data.tx.length === 0 ? (
+                <HomeSkeleton t={t} />
+              ) : (
+                <HomeView
+                  ui={ui}
+                  updateUi={updateUi}
+                  settings={settings}
+                  data={data}
+                  activeAccounts={activeAccounts}
+                  mTx={mTx}
+                  hStats={hStats}
+                  prevMonthStats={prevMonthStats}
+                  fourSteps={fourSteps}
+                  paginatedTx={paginatedTx}
+                  totalFilteredCount={displayTx.length}
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  setCurrentPage={setCurrentPage}
+                  handleOpenTx={handleOpenTx}
+                  confirmDel={confirmDel}
+                  onDeleteTx={(id) =>
+                    updateDoc(getDocRef('shared_ledger', id), {
+                      isDeleted: true,
+                      deletedAt: serverTimestamp()
                     })
-                  )
-                }
-                onToggleShoppingItem={(id, completed) =>
-                  updateDoc(getDocRef('shared_shopping', id), { completed })
-                }
-                onShoppingToTx={handleShoppingToTx}
-                onDeleteItem={(col, id) => deleteDoc(getDocRef(col, id))}
-                confirmAction={confirmAction}
-                confirmDel={confirmDel}
-                t={t}
-              />
-            )}
+                  }
+                  onBatchDelete={handleBatchDelete}
+                  onBatchUpdateCategory={handleBatchUpdateCategory}
+                  onBatchAddTag={handleBatchAddTag}
+                  t={t}
+                />
+              ))}
+
+            <Suspense fallback={<ViewLoadingFallback t={t} />}>
+              {ui.tab === 'wallets' && (
+                <WalletsView
+                  ui={ui}
+                  updateUi={updateUi}
+                  data={data}
+                  activeAccounts={activeAccounts}
+                  accBal={accBal}
+                  totalAssets={totalAssets}
+                  handleOneClickPay={handleOneClickPay}
+                  handleOneClickSaving={handleOneClickSaving}
+                  confirmAction={confirmAction}
+                  confirmDel={confirmDel}
+                  onArchiveAccount={(id, archived) =>
+                    updateDoc(getDocRef('shared_accounts', id), { isArchived: archived })
+                  }
+                  onDeleteAccount={(id) => deleteDoc(getDocRef('shared_accounts', id))}
+                  t={t}
+                />
+              )}
+
+              {ui.tab === 'stats' && (
+                <StatsView
+                  ui={ui}
+                  updateUi={updateUi}
+                  settings={settings}
+                  activeAccounts={activeAccounts}
+                  filteredBaseTxs={filteredBaseTxs}
+                  filteredAllTxs={filteredAllTxs}
+                  tStats={tStats}
+                  prevMonthStats={prevMonthStats}
+                  chartData={chartData}
+                  yearTrendData={yearTrendData}
+                  payerStats={payerStats}
+                  scopedTotalAssets={
+                    !ui.filterAccount || ui.filterAccount === 'all'
+                      ? totalAssets
+                      : accBal[ui.filterAccount] || 0
+                  }
+                  selectedAccountName={
+                    !ui.filterAccount || ui.filterAccount === 'all'
+                      ? null
+                      : data.accounts.find((a) => a.id === ui.filterAccount)?.name || null
+                  }
+                  settlement={settlement}
+                  onSettleNow={handleSettleNow}
+                  isAiLoading={isAiLoading}
+                  aiAnalysis={aiAnalysis}
+                  handleCallAI={handleCallAI}
+                  onAskAI={handleAskAI}
+                  aiQaAnswer={aiQaAnswer}
+                  isAiQaLoading={isAiQaLoading}
+                  handleOpenTx={handleOpenTx}
+                  t={t}
+                />
+              )}
+
+              {ui.tab === 'life' && (
+                <LifeView
+                  ui={ui}
+                  updateUi={updateUi}
+                  data={data}
+                  activeAccounts={activeAccounts}
+                  handleOneClickPay={handleOneClickPay}
+                  onMarkSavingDone={(id) =>
+                    doAction(
+                      () =>
+                        updateDoc(getDocRef('shared_savings', id), {
+                          isSaved: true,
+                          lastSavedMonth: getLocalYYYYMM(new Date()),
+                          lastSavedDate: getLocalYYYYMMDD(new Date())
+                        }),
+                      '已標記為存入'
+                    )
+                  }
+                  onResetAllBillsAndSavings={async () => {
+                    for (const b of data.bills) {
+                      if (b.isPaid) {
+                        await updateDoc(getDocRef('shared_bills', b.id), {
+                          isPaid: false,
+                          lastPaidMonth: null
+                        });
+                      }
+                    }
+                    for (const s of data.savings) {
+                      if (s.isSaved) {
+                        await updateDoc(getDocRef('shared_savings', s.id), {
+                          isSaved: false,
+                          lastSavedMonth: null
+                        });
+                      }
+                    }
+                  }}
+                  onAddShoppingItem={(text) =>
+                    doAction(() =>
+                      addDoc(getCol('shared_shopping'), {
+                        text,
+                        completed: false,
+                        createdAt: serverTimestamp()
+                      })
+                    )
+                  }
+                  onToggleShoppingItem={(id, completed) =>
+                    updateDoc(getDocRef('shared_shopping', id), { completed })
+                  }
+                  onShoppingToTx={handleShoppingToTx}
+                  onDeleteItem={(col, id) => deleteDoc(getDocRef(col, id))}
+                  confirmAction={confirmAction}
+                  confirmDel={confirmDel}
+                  t={t}
+                />
+              )}
+            </Suspense>
           </main>
 
           {/* 懸浮膠囊導覽列 */}
@@ -1927,6 +1953,7 @@ export default function App() {
                     />
                   ) : (
                     <div className="flex-1 overflow-y-auto overscroll-contain px-6 pb-safe hide-scrollbar">
+                      <Suspense fallback={<ViewLoadingFallback t={t} />}>
                       {ui.modal === 'ai' && (
                         <AIForm
                           cats={data.categories}
@@ -2096,6 +2123,14 @@ export default function App() {
                           cats={data.categories}
                           onSave={(r) =>
                             doAction(() => addDoc(getCol('recurring_rules'), r), '自動記帳規則已建立')
+                          }
+                          onUpdate={(id, payload) =>
+                            doAction(() => updateDoc(getDocRef('recurring_rules', id), payload), '規則已更新')
+                          }
+                          onTogglePause={(id, isPaused) =>
+                            updateDoc(getDocRef('recurring_rules', id), { isPaused }).then(() =>
+                              showToast(isPaused ? '已暫停自動記帳規則' : '已恢復自動記帳規則')
+                            )
                           }
                           onDelete={(id) =>
                             confirmDel('刪除此規則？', () => deleteDoc(getDocRef('recurring_rules', id)))
@@ -2422,6 +2457,7 @@ export default function App() {
                           )}
                         </div>
                       )}
+                      </Suspense>
                     </div>
                   )}
                 </div>
