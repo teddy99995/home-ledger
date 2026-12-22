@@ -1,0 +1,823 @@
+import React, { useState, useRef } from 'react';
+import {
+  Plus,
+  X,
+  Trash2,
+  Sparkles,
+  PieChart as PieChartIcon,
+  Camera,
+  CalendarClock,
+  Wand2,
+  Loader2,
+  Save,
+  Keyboard,
+  Calendar
+} from 'lucide-react';
+import { getCurrencyName } from '../../config/constants';
+import { getLocalYYYYMMDD, getLocalHHmm, safeEvaluateMath } from '../../utils/formatters';
+import { hasGeminiKey, parseReceiptImage } from '../../services/ai';
+
+const TxForm = React.memo(
+  ({
+    accounts,
+    cats,
+    tags,
+    initialData,
+    templates,
+    settings,
+    onAI,
+    onAddTag,
+    onSaveTemplate,
+    onDeleteTemplate,
+    onSave,
+    onDeleteTx,
+    showToast,
+    t,
+    ui,
+    mTx
+  }) => {
+    const [data, setData] = useState({
+      id: initialData?.id,
+      type: initialData?.type || 'expense',
+      category: initialData?.category || (cats.expense?.[0]?.name || '餐飲'),
+      accountId: initialData?.accountId || (accounts[0]?.id || ''),
+      fromAccountId: initialData?.fromAccountId || (accounts[0]?.id || ''),
+      toAccountId: initialData?.toAccountId || (accounts[1]?.id || ''),
+      amount: initialData ? String(initialData.amount) : '',
+      note: initialData?.note || '',
+      tags: initialData?.tags || [],
+      isNonEssential: initialData?.isNonEssential || false,
+      recordDate: initialData?.date || getLocalYYYYMMDD(new Date()),
+      recordTime: initialData?.recordTime || getLocalHHmm(new Date())
+    });
+
+    const [displayDate, setDisplayDate] = useState(() => {
+      const dStr = initialData?.date || getLocalYYYYMMDD(new Date());
+      const [y, m, d] = dStr.split('-');
+      return `${d}/${m}/${y}`;
+    });
+
+    const handleDateSelect = (e) => {
+      const val = e.target.value;
+      setData((prev) => ({ ...prev, recordDate: val }));
+      if (val) {
+        const [y, m, d] = val.split('-');
+        setDisplayDate(`${d}/${m}/${y}`);
+      }
+    };
+
+    const [splitBill, setSplitBill] = useState(initialData ? initialData.split !== 'none' : false);
+    const [splitType, setSplitType] = useState(initialData?.splitMode || 'ratio');
+    const [splitRatio, setSplitRatio] = useState(initialData?.splitRatio?.h ?? 50);
+    const [splitExactH, setSplitExactH] = useState(initialData?.splitExact?.h ?? '');
+    const [installment, setInstallment] = useState(1);
+
+    const safeTravelCurrencies =
+      settings.travelCurrencies ||
+      (settings.travelCurrency ? [{ code: settings.travelCurrency, rate: settings.travelRate }] : []);
+    const [currency, setCurrency] = useState('TWD');
+
+    const [showK, setShowK] = useState(false);
+    const [newTag, setNewTag] = useState('');
+    const [isOCR, setIsOCR] = useState(false);
+    const fileInputRef = useRef(null);
+
+    const notify = (msg, type = 'error') => {
+      if (showToast) showToast(msg, type);
+      else alert(msg);
+    };
+
+    const currentTotalAmount = Number(safeEvaluateMath(data.amount)) || 0;
+
+    const handleKey = (k) => {
+      if (k === '=') setData((prev) => ({ ...prev, amount: safeEvaluateMath(prev.amount) }));
+      else if (k === 'C') setData((prev) => ({ ...prev, amount: '' }));
+      else if (k === '⌫') setData((prev) => ({ ...prev, amount: prev.amount.slice(0, -1) }));
+      else setData((prev) => ({ ...prev, amount: prev.amount + k }));
+    };
+
+    const submit = () => {
+      let finalAmount = currentTotalAmount;
+
+      if (!finalAmount || finalAmount <= 0 || Number.isNaN(finalAmount)) {
+        notify('請點擊下方金額區塊輸入有效數字！');
+        setShowK(true);
+        return;
+      }
+
+      if (data.type === 'transfer') {
+        if (!data.fromAccountId || !data.toAccountId) {
+          notify('請選擇轉出與轉入帳戶（至少需要兩個啟用帳戶）！');
+          return;
+        }
+        if (data.fromAccountId === data.toAccountId) {
+          notify('轉出帳戶與轉入帳戶不能相同！');
+          return;
+        }
+      }
+
+      if (data.type === 'expense') {
+        const selectedAccount = accounts.find((a) => a.id === data.accountId);
+        if (selectedAccount) {
+          const { singleLimit, monthlyLimit, name } = selectedAccount;
+
+          if (singleLimit > 0 && finalAmount > singleLimit) {
+            const confirmSingle = window.confirm(
+              `⚠️ 額度警示：這筆金額 ($${finalAmount.toLocaleString()}) 超過「${name}」設定的單筆上限 ($${singleLimit.toLocaleString()})！\n\n確定仍要記這筆帳嗎？`
+            );
+            if (!confirmSingle) return;
+          }
+
+          if (monthlyLimit > 0) {
+            const currentAccMonthlyExp = mTx
+              ? mTx
+                  .filter(
+                    (tx) => tx.accountId === selectedAccount.id && tx.type === 'expense' && tx.id !== data.id
+                  )
+                  .reduce((sum, tx) => sum + tx.amount, 0)
+              : 0;
+
+            const projectedTotal = currentAccMonthlyExp + finalAmount;
+
+            if (projectedTotal > monthlyLimit) {
+              const confirmMonthly = window.confirm(
+                `⚠️ 額度警示：「${name}」本月累積消費將達 $${projectedTotal.toLocaleString()}，超過設定的每月上限 ($${monthlyLimit.toLocaleString()})！\n\n確定仍要記這筆帳嗎？`
+              );
+              if (!confirmMonthly) return;
+            }
+          }
+        }
+      }
+
+      let foreignCurrency = null;
+      let nextNote = data.note;
+
+      if (settings.travelMode && currency !== 'TWD' && finalAmount > 0) {
+        const c = safeTravelCurrencies.find((x) => x.code === currency);
+        if (c) {
+          finalAmount = Math.round(finalAmount * c.rate);
+          const cName = getCurrencyName(c.code);
+          const amtStr = currentTotalAmount.toFixed(2);
+          foreignCurrency = {
+            code: c.code,
+            amount: currentTotalAmount,
+            rate: c.rate,
+            twdAmount: finalAmount
+          };
+          if (!nextNote.includes(`[${cName} ${c.code}`)) {
+            nextNote = `[${cName} ${c.code} ${amtStr}] ${nextNote}`.trim();
+          }
+        }
+      }
+
+      if (finalAmount > 0) {
+        const acc = accounts.find((a) => a.id === data.accountId);
+        const autoPayer = acc ? acc.type : 'joint';
+
+        const finalSplitType = splitBill ? 'custom' : 'none';
+        const finalSplitMode = splitType;
+        let finalSplitRatio = null;
+        let finalSplitExact = null;
+
+        if (splitBill) {
+          if (splitType === 'amount') {
+            const hAmt = Number(splitExactH) || 0;
+            const wAmt = finalAmount - hAmt;
+            finalSplitExact = { h: hAmt, w: wAmt };
+          } else {
+            finalSplitRatio = { h: splitRatio, w: 100 - splitRatio };
+          }
+        }
+
+        onSave({
+          ...data,
+          note: nextNote,
+          foreignCurrency,
+          amount: finalAmount,
+          payer: autoPayer,
+          split: finalSplitType,
+          splitMode: finalSplitMode,
+          splitRatio: finalSplitRatio,
+          splitExact: finalSplitExact,
+          installment
+        });
+      }
+    };
+
+    const handleAddNewTag = () => {
+      const trimmed = newTag.trim();
+      if (trimmed && !tags.includes(trimmed)) {
+        onAddTag(trimmed);
+        setData((prev) => ({ ...prev, tags: [...prev.tags, trimmed] }));
+        setNewTag('');
+      }
+    };
+
+    const handleSaveTemplate = () => {
+      if (!data.amount || !data.category) return notify('請先點擊下方輸入金額與選擇分類！');
+      const name = window.prompt('請為這個一鍵記帳範本命名 (例如：買咖啡)：');
+      if (name) {
+        const acc = accounts.find((a) => a.id === data.accountId);
+        const autoPayer = acc ? acc.type : 'joint';
+        const autoSplit = splitBill ? 'custom' : 'none';
+        const payloadSplitRatio =
+          splitBill && splitType === 'ratio' ? { h: splitRatio, w: 100 - splitRatio } : null;
+        const payloadSplitExact =
+          splitBill && splitType === 'amount'
+            ? {
+                h: Number(splitExactH),
+                w: Number(safeEvaluateMath(data.amount)) - Number(splitExactH)
+              }
+            : null;
+        onSaveTemplate({
+          name,
+          txData: {
+            ...data,
+            amount: Number(safeEvaluateMath(data.amount)),
+            payer: autoPayer,
+            split: autoSplit,
+            splitMode: splitType,
+            splitRatio: payloadSplitRatio,
+            splitExact: payloadSplitExact
+          }
+        });
+      }
+    };
+
+    const handlePhotoUpload = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (!hasGeminiKey()) return notify('尚未設定 Gemini API Key，無法辨識收據');
+
+      setIsOCR(true);
+      try {
+        const base64Data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(',')[1]);
+          reader.onerror = () => reject(new Error('讀取圖片失敗'));
+          reader.readAsDataURL(file);
+        });
+        const result = await parseReceiptImage({ mimeType: file.type, base64Data });
+        setData((prev) => ({
+          ...prev,
+          amount: String(result.amount || prev.amount),
+          note: result.note || prev.note
+        }));
+        if (showToast) showToast('收據辨識完成！', 'success');
+      } catch (err) {
+        notify(`照片解析失敗: ${err.message}`);
+      } finally {
+        setIsOCR(false);
+        e.target.value = '';
+      }
+    };
+
+    return (
+      <div className="flex flex-col h-full bg-transparent overflow-hidden">
+        {/* 滾動表單區域 */}
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 space-y-3 pb-6 hide-scrollbar relative">
+          {/* 1. 頂部微縮列：AI & 範本 */}
+          <div className="flex items-center gap-3 pt-3">
+            {!initialData && (
+              <button
+                onClick={onAI}
+                className={`shrink-0 py-2.5 px-4 rounded-[1rem] text-xs font-bold flex justify-center items-center gap-1.5 ${t.primary} ${t.primaryBtnText} shadow-md active:scale-95 transition-all hover:brightness-110`}
+              >
+                <Wand2 className="w-4 h-4" /> AI 記帳
+              </button>
+            )}
+            <div className="flex-1 flex gap-2 overflow-x-auto hide-scrollbar items-center border-l border-dashed border-stone-200 dark:border-stone-700 pl-3">
+              <button
+                onClick={handleSaveTemplate}
+                className={`shrink-0 flex items-center justify-center gap-1 px-3 py-2 border border-dashed ${t.border} rounded-[0.85rem] text-xs font-bold ${t.textM} hover:${t.primaryText} transition-all`}
+              >
+                <Save className="w-3.5 h-3.5" /> 存範本
+              </button>
+              {templates.map((tpl) => (
+                <div
+                  key={tpl.id}
+                  className={`relative flex items-center shrink-0 ${t.bg} border ${t.border} rounded-[0.85rem] pl-3 pr-7 py-2 shadow-sm group hover:shadow-md transition-all`}
+                >
+                  <span
+                    onClick={() =>
+                      setData({ ...data, ...tpl.txData, amount: String(tpl.txData.amount) })
+                    }
+                    className={`font-bold text-xs cursor-pointer ${t.text}`}
+                  >
+                    {tpl.name}
+                  </span>
+                  <button
+                    onClick={() => onDeleteTemplate(tpl.id)}
+                    className="absolute right-1.5 text-stone-400 hover:text-red-500 transition-colors p-0.5"
+                  >
+                    <X className="w-3 h-3" strokeWidth={3} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 2. 核心選擇卡片：收支切換 + 帳戶 + 分類整合 */}
+          <div className={`p-3 rounded-[1.5rem] border ${t.border} ${t.cardInner} shadow-sm space-y-3`}>
+            <div className={`flex ${t.bg} p-1 rounded-xl border ${t.border} shadow-inner`}>
+              <button
+                onClick={() => setData({ ...data, type: 'expense', category: cats.expense[0]?.name })}
+                className={`flex-1 py-1.5 font-bold text-xs rounded-lg transition-all ${
+                  data.type === 'expense' ? `${t.cardInner} shadow-md ${t.text}` : t.textM
+                }`}
+              >
+                支出
+              </button>
+              <button
+                onClick={() => setData({ ...data, type: 'income', category: cats.income[0]?.name })}
+                className={`flex-1 py-1.5 font-bold text-xs rounded-lg transition-all ${
+                  data.type === 'income' ? `${t.cardInner} shadow-md ${t.text}` : t.textM
+                }`}
+              >
+                收入
+              </button>
+              <button
+                onClick={() => setData({ ...data, type: 'transfer', category: '' })}
+                className={`flex-1 py-1.5 font-bold text-xs rounded-lg transition-all ${
+                  data.type === 'transfer' ? `${t.cardInner} shadow-md ${t.text}` : t.textM
+                }`}
+              >
+                轉帳
+              </button>
+            </div>
+
+            {data.type === 'transfer' ? (
+              <div className="flex flex-col gap-2 pt-1">
+                <div className="flex items-center gap-3">
+                  <span className={`text-[10px] font-bold ${t.textM} w-8`}>轉出</span>
+                  <div
+                    className={`flex-1 flex p-1 rounded-xl border ${t.border} ${t.bg} overflow-x-auto hide-scrollbar gap-1 shadow-inner`}
+                  >
+                    {accounts.map((a) => (
+                      <button
+                        key={`from-${a.id}`}
+                        onClick={() => setData({ ...data, fromAccountId: a.id })}
+                        className={`shrink-0 px-3 py-1.5 font-bold text-xs rounded-lg transition-all ${
+                          data.fromAccountId === a.id
+                            ? `${t.cardInner} shadow-md ${t.primaryText}`
+                            : t.textM
+                        }`}
+                      >
+                        {a.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className={`text-[10px] font-bold ${t.textM} w-8`}>轉入</span>
+                  <div
+                    className={`flex-1 flex p-1 rounded-xl border ${t.border} ${t.bg} overflow-x-auto hide-scrollbar gap-1 shadow-inner`}
+                  >
+                    {accounts
+                      .filter((a) => a.id !== data.fromAccountId)
+                      .map((a) => (
+                        <button
+                          key={`to-${a.id}`}
+                          onClick={() => setData({ ...data, toAccountId: a.id })}
+                          className={`shrink-0 px-3 py-1.5 font-bold text-xs rounded-lg transition-all ${
+                            data.toAccountId === a.id
+                              ? `${t.cardInner} shadow-md ${t.primaryText}`
+                              : t.textM
+                          }`}
+                        >
+                          {a.name}
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div
+                  className={`flex p-1 rounded-[0.85rem] border ${t.border} ${t.bg} overflow-x-auto hide-scrollbar gap-1 shadow-inner`}
+                >
+                  {accounts.map((a) => (
+                    <button
+                      key={a.id}
+                      onClick={() => setData({ ...data, accountId: a.id })}
+                      className={`shrink-0 px-3 py-1.5 font-bold text-xs rounded-md transition-all ${
+                        data.accountId === a.id
+                          ? `${t.cardInner} shadow-md ${t.primaryText}`
+                          : t.textM
+                      }`}
+                    >
+                      {a.name}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-5 gap-1.5 pt-1">
+                  {cats[data.type] &&
+                    cats[data.type].map((c) => (
+                      <button
+                        key={c.name}
+                        onClick={() => setData({ ...data, category: c.name })}
+                        className={`py-1.5 rounded-xl border ${
+                          data.category === c.name
+                            ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-md scale-105`
+                            : `${t.bg} ${t.border} hover:shadow-sm`
+                        } flex flex-col items-center justify-center transition-all active:scale-95`}
+                      >
+                        <span className="text-xl mb-1 drop-shadow-sm">{c.icon}</span>
+                        <span className="text-[9px] font-bold">{c.name}</span>
+                      </button>
+                    ))}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* 3. 詳細設定與備註卡片 */}
+          {data.type !== 'transfer' && (
+            <div className={`p-4 rounded-[1.5rem] border ${t.border} ${t.cardInner} shadow-sm space-y-3`}>
+              {data.type === 'expense' && (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setData({ ...data, isNonEssential: !data.isNonEssential })}
+                    className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all border flex items-center justify-center gap-1.5 ${
+                      data.isNonEssential
+                        ? 'border-indigo-500 bg-indigo-500/10 text-indigo-500 shadow-sm'
+                        : `${t.border} ${t.bg} ${t.textM} hover:border-indigo-500/30`
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" /> 非必要開銷
+                  </button>
+                  <button
+                    onClick={() => setSplitBill(!splitBill)}
+                    className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all border flex items-center justify-center gap-1.5 ${
+                      splitBill
+                        ? 'border-rose-500 bg-rose-500/10 text-rose-500 shadow-sm'
+                        : `${t.border} ${t.bg} ${t.textM} hover:border-rose-500/30`
+                    }`}
+                  >
+                    <PieChartIcon className="w-3.5 h-3.5" /> 平分
+                  </button>
+                  {accounts.find((a) => a.id === data.accountId)?.isCredit && (
+                    <div
+                      className={`flex-1 flex items-center justify-center border ${t.border} rounded-xl ${t.bg} overflow-hidden shadow-sm`}
+                    >
+                      <span className={`text-[10px] font-bold ${t.textM} pl-2 pr-1`}>分期</span>
+                      <select
+                        value={installment}
+                        onChange={(e) => setInstallment(Number(e.target.value))}
+                        className={`w-full bg-transparent outline-none text-xs font-bold cursor-pointer ${
+                          installment > 1 ? 'text-indigo-500' : t.textM
+                        } py-2`}
+                      >
+                        <option value="1">無</option>
+                        <option value="3">3 期</option>
+                        <option value="6">6 期</option>
+                        <option value="12">12 期</option>
+                        <option value="24">24 期</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {splitBill && data.type === 'expense' && (
+                <div className="p-3 rounded-[1rem] border border-rose-500/30 bg-rose-500/5 shadow-inner space-y-3 animate-in fade-in slide-in-from-top-2">
+                  <div
+                    className={`flex p-1 rounded-lg border border-rose-500/20 ${
+                      ui.isDark ? 'bg-black/20' : 'bg-white/50'
+                    }`}
+                  >
+                    <button
+                      onClick={() => setSplitType('ratio')}
+                      className={`flex-1 py-1.5 font-bold text-xs rounded-md transition-all ${
+                        splitType === 'ratio' ? 'bg-rose-500 text-white shadow-sm' : t.textM
+                      }`}
+                    >
+                      按比例 %
+                    </button>
+                    <button
+                      onClick={() => setSplitType('amount')}
+                      className={`flex-1 py-1.5 font-bold text-xs rounded-md transition-all ${
+                        splitType === 'amount' ? 'bg-rose-500 text-white shadow-sm' : t.textM
+                      }`}
+                    >
+                      按金額 $
+                    </button>
+                  </div>
+                  {splitType === 'ratio' ? (
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-xs font-black px-1">
+                        <span className={t.primaryText}>👨 老公 {splitRatio}%</span>
+                        <span className="text-rose-500">👩 老婆 {100 - splitRatio}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        step="5"
+                        value={splitRatio}
+                        onChange={(e) => setSplitRatio(Number(e.target.value))}
+                        className="w-full accent-rose-500 cursor-pointer"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <div
+                        className={`flex-1 flex flex-col justify-center items-center p-2 rounded-lg ${
+                          ui.isDark ? 'bg-black/20' : 'bg-white/50'
+                        } border border-rose-500/20`}
+                      >
+                        <span className={`font-bold text-[9px] ${t.textM} mb-0.5`}>👨 老公出</span>
+                        <div className="flex items-center gap-0.5 border-b border-rose-500/50">
+                          <span className={`text-[10px] ${t.textM}`}>$</span>
+                          <input
+                            type="number"
+                            placeholder="0"
+                            value={splitExactH}
+                            onChange={(e) => setSplitExactH(e.target.value)}
+                            className={`w-14 text-center bg-transparent outline-none font-black text-sm ${t.primaryText}`}
+                          />
+                        </div>
+                      </div>
+                      <div
+                        className={`flex-1 flex flex-col justify-center items-center p-2 rounded-lg ${
+                          ui.isDark ? 'bg-black/20' : 'bg-white/50'
+                        } border border-rose-500/20 opacity-80`}
+                      >
+                        <span className={`font-bold text-[9px] ${t.textM} mb-0.5`}>👩 老婆出</span>
+                        <div className="flex items-center gap-0.5">
+                          <span className={`text-[10px] ${t.textM}`}>$</span>
+                          <span className="w-14 text-center font-black text-sm text-rose-500">
+                            {Math.max(0, currentTotalAmount - (Number(splitExactH) || 0))}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div
+                className={`space-y-2 ${
+                  data.type === 'expense'
+                    ? 'pt-2 border-t border-dashed border-stone-200 dark:border-stone-700'
+                    : ''
+                }`}
+              >
+                <div className="flex gap-2">
+                  <div
+                    className={`flex items-center flex-1 p-2 rounded-xl border ${t.border} ${t.bg} shadow-inner focus-within:ring-1 ${t.ring} transition-all relative`}
+                  >
+                    <Calendar className={`w-3.5 h-3.5 ${t.textM} mr-1.5`} />
+                    <span className={`font-bold text-xs ${displayDate ? t.text : t.textM}`}>
+                      {displayDate || 'DD/MM/YYYY'}
+                    </span>
+                    <input
+                      type="date"
+                      value={data.recordDate}
+                      onChange={handleDateSelect}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                  </div>
+                  <div
+                    className={`flex items-center w-24 p-2 rounded-xl border ${t.border} ${t.bg} shadow-inner focus-within:ring-1 ${t.ring} transition-all relative justify-center`}
+                  >
+                    <CalendarClock className={`w-3.5 h-3.5 ${t.textM} mr-1.5`} />
+                    <span className={`font-bold text-xs ${data.recordTime ? t.text : t.textM}`}>
+                      {data.recordTime || 'HH:mm'}
+                    </span>
+                    <input
+                      type="time"
+                      value={data.recordTime}
+                      onChange={(e) => setData({ ...data, recordTime: e.target.value })}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  className={`flex items-center p-1.5 rounded-xl ${t.bg} border ${t.border} shadow-inner focus-within:ring-1 ${t.ring} transition-all`}
+                >
+                  <input
+                    placeholder="這筆錢花在哪了..."
+                    value={data.note}
+                    onChange={(e) => setData({ ...data, note: e.target.value })}
+                    className={`flex-1 bg-transparent px-2 py-1 outline-none font-bold text-sm ${t.text}`}
+                  />
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isOCR}
+                    title="拍照或上傳收據自動辨識"
+                    className={`p-1.5 rounded-lg ${
+                      isOCR
+                        ? 'bg-indigo-50 text-indigo-500'
+                        : `${t.cardInner} ${t.textM} hover:text-indigo-500 hover:shadow-sm`
+                    } border ${t.border} transition-all active:scale-95`}
+                  >
+                    {isOCR ? <Loader2 className="animate-spin w-4 h-4" /> : <Camera className="w-4 h-4" />}
+                  </button>
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    className="hidden"
+                    accept="image/*"
+                    onChange={handlePhotoUpload}
+                  />
+                </div>
+
+                {/* Tags */}
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <div
+                    className={`flex items-center gap-1 px-2 py-1 rounded-md ${t.bg} border ${t.border} shadow-inner shrink-0 focus-within:ring-1 ${t.ring} transition-all`}
+                  >
+                    <input
+                      value={newTag}
+                      onChange={(e) => setNewTag(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddNewTag();
+                        }
+                      }}
+                      placeholder="新標籤"
+                      className={`bg-transparent w-12 outline-none text-[10px] font-bold ${t.text}`}
+                    />
+                    <button
+                      onClick={handleAddNewTag}
+                      disabled={!newTag.trim()}
+                      className="text-white bg-indigo-500 rounded p-0.5 shadow-sm disabled:opacity-50 active:scale-95 transition-all"
+                    >
+                      <Plus size={10} />
+                    </button>
+                  </div>
+                  {tags.map((tg) => (
+                    <button
+                      key={tg}
+                      onClick={() =>
+                        setData((prev) => ({
+                          ...prev,
+                          tags: prev.tags.includes(tg)
+                            ? prev.tags.filter((x) => x !== tg)
+                            : [...prev.tags, tg]
+                        }))
+                      }
+                      className={`shrink-0 px-2 py-1 rounded-md text-[10px] font-bold transition-all ${
+                        data.tags.includes(tg)
+                          ? `${t.primary} ${t.primaryBtnText} shadow-md border-transparent`
+                          : `${t.bg} border ${t.border} ${t.textM} hover:shadow-md`
+                      }`}
+                    >
+                      #{tg}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {initialData && (
+            <div className="pt-2">
+              <button
+                onClick={(e) => {
+                  e.preventDefault();
+                  onDeleteTx(initialData.id);
+                }}
+                className={`w-full py-3 rounded-2xl font-bold text-sm text-rose-500 ${
+                  ui.isDark
+                    ? 'bg-red-950/30 border border-red-900/50 hover:bg-red-900/50'
+                    : 'bg-red-50 border border-red-100 hover:bg-red-100'
+                } active:scale-95 transition-all flex items-center justify-center gap-1.5 shadow-sm`}
+              >
+                <Trash2 className="w-4 h-4" /> 刪除紀錄
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* 底部沉浸式面板：無縫計算機與金額顯示 */}
+        <div
+          className={`shrink-0 ${t.cardInner} shadow-[0_-10px_40px_rgba(0,0,0,0.06)] border-t ${t.border} z-20 pb-safe transition-all duration-300 rounded-t-[2.5rem] mt-2`}
+        >
+          <div className="w-full flex justify-center pt-3 pb-1 cursor-pointer" onClick={() => setShowK(!showK)}>
+            <div className={`w-12 h-1.5 rounded-full transition-colors ${ui.isDark ? 'bg-white/10' : 'bg-[#D4D4D8]'}`} />
+          </div>
+
+          {settings.travelMode && data.type === 'expense' && safeTravelCurrencies.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto hide-scrollbar px-6 pt-2">
+              <button
+                onClick={() => setCurrency('TWD')}
+                className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                  currency === 'TWD'
+                    ? `${t.primary} ${t.primaryBtnText} shadow-sm`
+                    : `${t.bg} ${t.textM} border ${t.border}`
+                }`}
+              >
+                台灣 (TWD)
+              </button>
+              {safeTravelCurrencies.map((c) => (
+                <button
+                  key={c.code}
+                  onClick={() => setCurrency(c.code)}
+                  className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                    currency === c.code
+                      ? `${t.primary} ${t.primaryBtnText} shadow-sm`
+                      : `${t.bg} ${t.textM} border ${t.border}`
+                  }`}
+                >
+                  {getCurrencyName(c.code)} ({c.code})
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* 金額橫幅 */}
+          <div
+            className={`p-5 sm:p-6 flex items-center justify-between cursor-pointer transition-colors border-b border-dashed ${
+              ui.isDark ? 'border-white/5 hover:bg-white/5' : 'border-[#E4E4E7] hover:bg-stone-50/50'
+            }`}
+            onClick={() => setShowK((v) => !v)}
+          >
+            <div className="flex items-center gap-3">
+              <div
+                className={`p-2.5 rounded-xl ${t.bg} shadow-inner border ${t.border} ${
+                  showK ? 'text-indigo-500' : t.textM
+                } transition-colors`}
+              >
+                <Keyboard className="w-5 h-5" />
+              </div>
+              <span className={`font-bold text-sm ${currency !== 'TWD' ? t.primaryText : t.textM}`}>
+                {currency !== 'TWD' ? `${getCurrencyName(currency)} (${currency})` : '台灣 (TWD)'}
+              </span>
+            </div>
+            <span
+              className={`text-[2.25rem] sm:text-[2.5rem] leading-none font-black tracking-tighter ${
+                currency !== 'TWD' ? t.primaryText : t.text
+              } truncate max-w-[200px] text-right drop-shadow-sm`}
+            >
+              {data.amount || '0'}
+            </span>
+          </div>
+
+          {/* 沉浸式無縫鍵盤區 */}
+          <div
+            className={`transition-all duration-300 ease-in-out ${
+              showK
+                ? 'max-h-[360px] opacity-100 px-4 pb-4 pt-3'
+                : 'max-h-0 opacity-0 overflow-hidden py-0 px-4 pt-0'
+            }`}
+          >
+            <div className="grid grid-cols-4 gap-2">
+              {['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '-', 'C', '0', '.', '+', '⌫', '00', '=', 'OK'].map(
+                (k, i) => {
+                  const isOp = ['÷', '×', '-', '+', '='].includes(k);
+                  const isC = k === 'C' || k === '⌫';
+                  let btnClass;
+                  if (ui.isDark) {
+                    if (isOp) btnClass = 'bg-black/20 text-rose-400 border border-white/5 hover:bg-black/40 shadow-sm';
+                    else if (isC) btnClass = 'bg-black/20 text-[#A1A1AA] border border-white/5 hover:bg-black/40 shadow-sm';
+                    else btnClass = 'bg-white/5 text-white shadow-sm hover:bg-white/10 border border-white/5';
+                  } else {
+                    if (isOp) btnClass = 'bg-stone-50 text-rose-500 border border-[#E4E4E7] hover:bg-stone-100 shadow-sm';
+                    else if (isC) btnClass = 'bg-stone-100 text-[#71717A] border border-[#E4E4E7] hover:bg-stone-200 shadow-sm';
+                    else btnClass = 'bg-white text-[#09090B] shadow-md border border-[#E4E4E7] hover:bg-stone-50';
+                  }
+                  return (
+                    <button
+                      key={i}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        k === 'OK' ? submit() : handleKey(k);
+                      }}
+                      className={`h-[52px] sm:h-[60px] rounded-[1rem] font-black text-[20px] sm:text-[22px] active:scale-95 transition-all duration-150 ${
+                        k === 'OK'
+                          ? `col-span-1 ${t.primary} ${t.primaryBtnText} shadow-lg hover:brightness-110`
+                          : btnClass
+                      }`}
+                    >
+                      {k}
+                    </button>
+                  );
+                }
+              )}
+            </div>
+          </div>
+
+          {/* 鍵盤收合時顯示確認按鈕 */}
+          <div
+            className={`px-5 transition-all duration-300 ease-in-out ${
+              !showK ? 'max-h-[100px] opacity-100 pb-6 pt-3' : 'max-h-0 opacity-0 overflow-hidden py-0'
+            }`}
+          >
+            <button
+              onClick={submit}
+              className={`w-full py-4 rounded-[1.25rem] font-black text-xl ${t.primaryBtnText} shadow-lg active:scale-95 transition-all hover:brightness-110 ${t.primary}`}
+            >
+              確認{initialData ? '修改' : '記帳'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+);
+
+export default TxForm;

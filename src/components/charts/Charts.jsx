@@ -1,0 +1,445 @@
+import React, { useState, useMemo } from 'react';
+import { TrendingUp, BarChart3, Users, Landmark } from 'lucide-react';
+import { getLocalYYYYMM } from '../../utils/formatters';
+
+// 互動式年度收支趨勢折線圖（支援滑鼠懸停與觸控點擊 Tooltip）
+export const LineChart = React.memo(({ data, t }) => {
+  const [activeIdx, setActiveIdx] = useState(null);
+
+  if (!data || data.length === 0) return null;
+  const maxVal = Math.max(...data.map((d) => Math.max(d.inc, d.exp, 1)));
+  const h = 190;
+  const w = 340;
+  const padX = 26;
+  const padY = 24;
+  const plotW = w - 2 * padX;
+  const plotH = h - 2 * padY;
+
+  const getX = (i) => padX + (i * plotW) / Math.max(1, data.length - 1);
+  const getY = (val) => h - padY - (val / maxVal) * plotH;
+
+  const pointsInc = data.map((d, i) => `${getX(i)},${getY(d.inc)}`).join(' ');
+  const pointsExp = data.map((d, i) => `${getX(i)},${getY(d.exp)}`).join(' ');
+  const activeItem = activeIdx !== null ? data[activeIdx] : null;
+
+  return (
+    <div className={`w-full ${t.cardInner} rounded-[2rem] p-5 border ${t.border} shadow-sm space-y-3`}>
+      <div className="flex justify-between items-center">
+        <h4 className={`font-black text-sm flex items-center gap-2 ${t.text}`}>
+          <TrendingUp className="w-5 h-5 text-emerald-500" /> 年度收支趨勢
+        </h4>
+        <div className="flex gap-3 text-xs font-bold">
+          <span className="flex items-center gap-1 text-emerald-500">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> 收入
+          </span>
+          <span className="flex items-center gap-1 text-rose-500">
+            <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> 支出
+          </span>
+        </div>
+      </div>
+
+      {/* 互動式數值提示列 */}
+      <div
+        className={`flex justify-between items-center px-3.5 py-2 rounded-xl text-xs font-bold ${t.bg} border ${t.border} min-h-[38px]`}
+      >
+        {activeItem ? (
+          <>
+            <span className={t.text}>{activeItem.month} 月明細</span>
+            <div className="flex gap-3">
+              <span className="text-emerald-500">收 ${activeItem.inc.toLocaleString()}</span>
+              <span className="text-rose-500">支 ${activeItem.exp.toLocaleString()}</span>
+              <span className={activeItem.inc - activeItem.exp >= 0 ? 'text-sky-500' : 'text-amber-500'}>
+                結餘 ${(activeItem.inc - activeItem.exp).toLocaleString()}
+              </span>
+            </div>
+          </>
+        ) : (
+          <span className={`${t.textM} mx-auto`}>點擊或滑過各月份節點查看詳細金額</span>
+        )}
+      </div>
+
+      <div className="w-full overflow-x-auto hide-scrollbar">
+        <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto overflow-visible">
+          {[0, 0.5, 1].map((ratio) => {
+            const y = h - padY - ratio * plotH;
+            return (
+              <line
+                key={ratio}
+                x1={padX}
+                y1={y}
+                x2={w - padX}
+                y2={y}
+                stroke="currentColor"
+                strokeOpacity="0.08"
+                strokeDasharray={ratio > 0 ? '3 3' : undefined}
+              />
+            );
+          })}
+
+          {activeIdx !== null && (
+            <line
+              x1={getX(activeIdx)}
+              y1={padY}
+              x2={getX(activeIdx)}
+              y2={h - padY}
+              stroke="currentColor"
+              strokeOpacity="0.2"
+              strokeDasharray="3 3"
+            />
+          )}
+
+          <polyline
+            points={pointsInc}
+            fill="none"
+            stroke="#10B981"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <polyline
+            points={pointsExp}
+            fill="none"
+            stroke="#F43F5E"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+
+          {data.map((d, i) => {
+            const cx = getX(i);
+            const isSelected = activeIdx === i;
+            return (
+              <g
+                key={i}
+                className="cursor-pointer"
+                onMouseEnter={() => setActiveIdx(i)}
+                onClick={() => setActiveIdx(isSelected ? null : i)}
+              >
+                <rect x={cx - 12} y={padY - 10} width="24" height={plotH + 26} fill="transparent" />
+                <circle
+                  cx={cx}
+                  cy={getY(d.inc)}
+                  r={isSelected ? 5.5 : 3.5}
+                  fill="#10B981"
+                  stroke={t.isDark ? '#202536' : '#FFF'}
+                  strokeWidth="2"
+                />
+                <circle
+                  cx={cx}
+                  cy={getY(d.exp)}
+                  r={isSelected ? 5.5 : 3.5}
+                  fill="#F43F5E"
+                  stroke={t.isDark ? '#202536' : '#FFF'}
+                  strokeWidth="2"
+                />
+                <text
+                  x={cx}
+                  y={h - 5}
+                  fontSize="10"
+                  fill="currentColor"
+                  opacity={isSelected ? 1 : 0.55}
+                  textAnchor="middle"
+                  fontWeight="bold"
+                >
+                  {d.month}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+    </div>
+  );
+});
+
+// 互動式近 6 個月收支長條對比圖
+export const MonthlyBarChart = React.memo(({ allTxs, baseDate, t }) => {
+  const [selectedIdx, setSelectedIdx] = useState(5);
+
+  const months = useMemo(() => {
+    const list = [];
+    for (let offset = 5; offset >= 0; offset--) {
+      const d = new Date(baseDate.getFullYear(), baseDate.getMonth() - offset, 1);
+      const ym = getLocalYYYYMM(d);
+      let inc = 0;
+      let exp = 0;
+      allTxs.forEach((tx) => {
+        if (tx.month === ym) {
+          if (tx.type === 'income') inc += Number(tx.amount) || 0;
+          else if (tx.type === 'expense') exp += Number(tx.amount) || 0;
+        }
+      });
+      list.push({ ym, label: `${d.getMonth() + 1}月`, inc, exp, net: inc - exp });
+    }
+    return list;
+  }, [allTxs, baseDate]);
+
+  const maxVal = Math.max(...months.map((m) => Math.max(m.inc, m.exp)), 1);
+  const current = months[selectedIdx] || months[months.length - 1];
+
+  return (
+    <div className={`${t.cardInner} rounded-[2rem] p-5 border ${t.border} shadow-sm space-y-4`}>
+      <div className="flex justify-between items-center">
+        <h4 className={`font-black text-sm flex items-center gap-2 ${t.text}`}>
+          <BarChart3 className="w-5 h-5 text-indigo-500" /> 近 6 個月收支對比
+        </h4>
+        <div className="flex gap-3 text-[11px] font-bold">
+          <span className="text-emerald-500">● 收入</span>
+          <span className="text-rose-500">● 支出</span>
+        </div>
+      </div>
+
+      {current && (
+        <div className={`flex justify-between items-center p-3 rounded-xl ${t.bg} border ${t.border} text-xs font-bold`}>
+          <span className={t.text}>{current.ym}</span>
+          <div className="flex gap-3">
+            <span className="text-emerald-500">+${current.inc.toLocaleString()}</span>
+            <span className="text-rose-500">-${current.exp.toLocaleString()}</span>
+            <span className={current.net >= 0 ? 'text-indigo-500' : 'text-amber-500'}>
+              淨額 {current.net >= 0 ? '+' : ''}${current.net.toLocaleString()}
+            </span>
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-6 gap-2 items-end h-36 pt-2">
+        {months.map((m, idx) => {
+          const incH = Math.max(4, Math.round((m.inc / maxVal) * 100));
+          const expH = Math.max(4, Math.round((m.exp / maxVal) * 100));
+          const isSelected = idx === selectedIdx;
+          return (
+            <button
+              key={m.ym}
+              type="button"
+              onClick={() => setSelectedIdx(idx)}
+              className={`flex flex-col items-center gap-2 h-full justify-end p-1.5 rounded-xl transition-all ${
+                isSelected ? `${t.bg} ring-1 ring-indigo-500/40 shadow-sm` : 'hover:bg-black/5 dark:hover:bg-white/5'
+              }`}
+            >
+              <div className="flex items-end gap-1 h-24 w-full justify-center">
+                <div
+                  className="w-3 rounded-t-md bg-emerald-500/85 transition-all duration-500"
+                  style={{ height: `${m.inc > 0 ? incH : 3}%` }}
+                />
+                <div
+                  className="w-3 rounded-t-md bg-rose-500/85 transition-all duration-500"
+                  style={{ height: `${m.exp > 0 ? expH : 3}%` }}
+                />
+              </div>
+              <span className={`text-[11px] font-black ${isSelected ? t.primaryText : t.textM}`}>
+                {m.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+});
+
+// 資產淨值近 6 個月成長曲線（由目前總資產反推各月底淨值）
+export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, t }) => {
+  const [hoverIdx, setHoverIdx] = useState(null);
+
+  const series = useMemo(() => {
+    const nowYm = getLocalYYYYMM(baseDate);
+    // 計算各月份淨收支（收入 - 支出）
+    const monthlyNet = {};
+    allTxs.forEach((tx) => {
+      if (!tx.month || tx.type === 'transfer') return;
+      const amt = Number(tx.amount) || 0;
+      monthlyNet[tx.month] = (monthlyNet[tx.month] || 0) + (tx.type === 'income' ? amt : -amt);
+    });
+
+    // 建構近 6 個月清單（由最新往回推）
+    const months = [];
+    for (let offset = 0; offset < 6; offset++) {
+      const d = new Date(baseDate.getFullYear(), baseDate.getMonth() - offset, 1);
+      months.push({ ym: getLocalYYYYMM(d), label: `${d.getMonth() + 1}月` });
+    }
+
+    // 扣掉 baseDate 之後的淨收支，得到 baseDate 當月底的近似資產
+    let running = totalAssets;
+    Object.entries(monthlyNet).forEach(([ym, net]) => {
+      if (ym > nowYm) running -= net;
+    });
+
+    const points = [];
+    months.forEach((m) => {
+      points.push({ ...m, value: Math.round(running) });
+      running -= monthlyNet[m.ym] || 0;
+    });
+
+    return points.reverse();
+  }, [allTxs, totalAssets, baseDate]);
+
+  if (series.length === 0) return null;
+
+  const minVal = Math.min(...series.map((s) => s.value));
+  const maxVal = Math.max(...series.map((s) => s.value));
+  const range = Math.max(1, maxVal - minVal);
+
+  const w = 320;
+  const h = 130;
+  const padX = 24;
+  const padY = 20;
+  const getX = (i) => padX + (i * (w - 2 * padX)) / Math.max(1, series.length - 1);
+  const getY = (val) => h - padY - ((val - minVal) / range) * (h - 2 * padY);
+
+  const linePts = series.map((s, i) => `${getX(i)},${getY(s.value)}`).join(' ');
+  const areaPts = `${getX(0)},${h - padY} ${linePts} ${getX(series.length - 1)},${h - padY}`;
+  const active = hoverIdx !== null ? series[hoverIdx] : series[series.length - 1];
+  const delta = series[series.length - 1].value - series[0].value;
+
+  return (
+    <div className={`${t.cardInner} rounded-[2rem] p-5 border ${t.border} shadow-sm space-y-3`}>
+      <div className="flex justify-between items-center">
+        <h4 className={`font-black text-sm flex items-center gap-2 ${t.text}`}>
+          <Landmark className="w-5 h-5 text-sky-500" /> 資產淨值趨勢
+        </h4>
+        <span
+          className={`text-xs font-black px-2.5 py-1 rounded-full ${
+            delta >= 0 ? 'bg-emerald-500/10 text-emerald-500' : 'bg-rose-500/10 text-rose-500'
+          }`}
+        >
+          6個月 {delta >= 0 ? '+' : ''}${delta.toLocaleString()}
+        </span>
+      </div>
+
+      <div className="flex justify-between items-baseline px-1">
+        <span className={`text-xs font-bold ${t.textM}`}>{active.ym} 淨值</span>
+        <span className={`text-2xl font-black ${t.text}`}>${active.value.toLocaleString()}</span>
+      </div>
+
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto overflow-visible">
+        <defs>
+          <linearGradient id="netWorthGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#0EA5E9" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#0EA5E9" stopOpacity="0.0" />
+          </linearGradient>
+        </defs>
+        <polygon points={areaPts} fill="url(#netWorthGrad)" />
+        <polyline
+          points={linePts}
+          fill="none"
+          stroke="#0EA5E9"
+          strokeWidth="2.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {series.map((s, i) => {
+          const cx = getX(i);
+          const cy = getY(s.value);
+          const isAct = hoverIdx === i || (hoverIdx === null && i === series.length - 1);
+          return (
+            <g
+              key={s.ym}
+              className="cursor-pointer"
+              onMouseEnter={() => setHoverIdx(i)}
+              onClick={() => setHoverIdx(i)}
+            >
+              <rect x={cx - 18} y={0} width="36" height={h} fill="transparent" />
+              <circle
+                cx={cx}
+                cy={cy}
+                r={isAct ? 5 : 3.5}
+                fill="#0EA5E9"
+                stroke={t.isDark ? '#202536' : '#FFF'}
+                strokeWidth="2"
+              />
+              <text
+                x={cx}
+                y={h - 3}
+                fontSize="10"
+                fill="currentColor"
+                opacity={isAct ? 1 : 0.55}
+                textAnchor="middle"
+                fontWeight="bold"
+              >
+                {s.label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+});
+
+// 家庭成員付款統計卡片（老公 / 老婆 / 共同）
+export const PayerStatsCard = React.memo(({ payerStats, t }) => {
+  const total = payerStats.total || 1;
+  const members = [
+    {
+      key: 'joint',
+      label: '共同帳戶',
+      icon: '🏠',
+      color: 'bg-indigo-500',
+      textColor: 'text-indigo-500',
+      data: payerStats.joint
+    },
+    {
+      key: 'husband',
+      label: '老公付款',
+      icon: '👨',
+      color: 'bg-sky-500',
+      textColor: 'text-sky-500',
+      data: payerStats.husband
+    },
+    {
+      key: 'wife',
+      label: '老婆付款',
+      icon: '👩',
+      color: 'bg-rose-500',
+      textColor: 'text-rose-500',
+      data: payerStats.wife
+    }
+  ];
+
+  return (
+    <div className={`${t.cardInner} rounded-[2rem] p-6 border ${t.border} shadow-sm space-y-4`}>
+      <div className="flex justify-between items-center">
+        <h3 className="font-black text-base flex items-center gap-2">
+          <Users className="w-5 h-5 text-indigo-500" /> 家庭成員支出統計
+        </h3>
+        <span className={`text-xs font-bold ${t.textM}`}>
+          總計 ${payerStats.total.toLocaleString()}
+        </span>
+      </div>
+
+      {/* 堆疊比例條 */}
+      <div className={`h-3.5 w-full rounded-full overflow-hidden flex ${t.bg}`}>
+        {members.map((m) => {
+          const pct = payerStats.total > 0 ? (m.data.amount / total) * 100 : 0;
+          if (pct <= 0) return null;
+          return (
+            <div
+              key={m.key}
+              className={`${m.color} h-full transition-all duration-700`}
+              style={{ width: `${pct}%` }}
+              title={`${m.label}: $${m.data.amount.toLocaleString()}`}
+            />
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-3 gap-2.5">
+        {members.map((m) => {
+          const pct = payerStats.total > 0 ? Math.round((m.data.amount / total) * 100) : 0;
+          return (
+            <div key={m.key} className={`p-3 rounded-2xl border ${t.border} ${t.bg} text-center space-y-1`}>
+              <div className="text-xl">{m.icon}</div>
+              <p className={`text-[11px] font-bold ${t.textM}`}>{m.label}</p>
+              <p className={`font-black text-sm ${m.textColor} truncate`}>
+                ${m.data.amount.toLocaleString()}
+              </p>
+              <p className={`text-[10px] font-bold ${t.textM}`}>
+                {pct}% · {m.data.count} 筆
+              </p>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+});

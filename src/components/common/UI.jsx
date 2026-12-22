@@ -1,0 +1,164 @@
+import React from 'react';
+import { AlertTriangle, CheckCircle2, Lock, Wifi, WifiOff, Cloud } from 'lucide-react';
+
+export const ToggleSwitch = React.memo(
+  ({ checked, onChange, isDark, activeClass = 'bg-[#0EA5E9]' }) => (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={`w-14 h-8 rounded-full cursor-pointer relative transition-all duration-300 ease-in-out shadow-inner shrink-0 ${
+        checked ? activeClass : isDark ? 'bg-black/40' : 'bg-stone-300'
+      }`}
+    >
+      <div
+        className={`absolute top-1 left-1 w-6 h-6 rounded-full bg-white shadow-md transition-transform duration-300 ease-in-out ${
+          checked ? 'translate-x-6' : 'translate-x-0'
+        }`}
+      />
+    </button>
+  )
+);
+
+export const NetworkStatusBadge = React.memo(({ isOnline, hasPendingWrites, isDark }) => {
+  if (!isOnline) {
+    return (
+      <span
+        title="目前處於離線模式，記帳資料將自動暫存並於連線後同步"
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/15 text-amber-500 border border-amber-500/30 animate-pulse"
+      >
+        <WifiOff className="w-3 h-3" /> 離線記帳中
+      </span>
+    );
+  }
+  if (hasPendingWrites) {
+    return (
+      <span
+        title="正在同步資料至雲端"
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-500/15 text-sky-500 border border-sky-500/30"
+      >
+        <Cloud className="w-3 h-3 animate-bounce" /> 同步中
+      </span>
+    );
+  }
+  return (
+    <span
+      title="雲端即時同步正常"
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+        isDark ? 'bg-emerald-500/10 text-emerald-400' : 'bg-emerald-500/10 text-emerald-600'
+      }`}
+    >
+      <Wifi className="w-3 h-3" /> 已同步
+    </span>
+  );
+});
+
+export const Toast = React.memo(({ toast, t }) => {
+  if (!toast) return null;
+  const isError = toast.type === 'error';
+  return (
+    <div className="fixed top-6 left-0 right-0 z-[100] flex justify-center px-4 animate-in slide-in-from-top-4 duration-300 pointer-events-none">
+      <div
+        className={`flex items-center gap-3 px-6 py-4 rounded-full shadow-2xl border ${t.cardInner} ${t.border} ${t.text} backdrop-blur-md bg-opacity-95`}
+      >
+        {isError ? (
+          <AlertTriangle className="w-6 h-6 text-rose-500 shrink-0" />
+        ) : (
+          <CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0" />
+        )}
+        <span className="font-bold text-sm sm:text-base truncate max-w-xs sm:max-w-md">
+          {toast.msg}
+        </span>
+      </div>
+    </div>
+  );
+});
+
+export const ConfirmModal = React.memo(({ confirm, updateUi, t }) => {
+  if (!confirm) return null;
+  const handleConfirm = () => {
+    const currentVal = confirm.inputText;
+    if (confirm.isPrompt) {
+      const handler = confirm.onPromptSubmit;
+      updateUi({ confirm: null });
+      if (handler) handler(currentVal);
+    } else {
+      confirm.onConfirm();
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+      <div
+        className={`${t.cardInner} rounded-[2rem] p-8 w-full max-w-sm shadow-[0_20px_50px_rgba(0,0,0,0.3)] text-center border ${t.border} relative overflow-hidden`}
+      >
+        <div
+          className={`absolute inset-0 bg-gradient-to-b ${
+            confirm.requireText ? 'from-rose-500/10' : 'from-red-500/10'
+          } to-transparent opacity-50 pointer-events-none`}
+        />
+        <div className="relative z-10">
+          {confirm.requireText ? (
+            <Lock className="w-16 h-16 text-rose-500 mx-auto mb-5 bg-rose-500/10 p-3 rounded-full" />
+          ) : (
+            <AlertTriangle className="w-16 h-16 text-red-500 mx-auto mb-5 bg-red-500/10 p-3 rounded-full" />
+          )}
+          <h3 className={`text-xl font-bold ${t.text} mb-4`}>{confirm.message}</h3>
+
+          {confirm.requireText && (
+            <div className="mb-6 text-left">
+              <p className={`text-sm ${t.textM} mb-2`}>
+                請輸入 <span className="font-bold text-red-500">{confirm.requireText}</span> 以解鎖執行：
+              </p>
+              <input
+                name="confirmLockInput"
+                type="text"
+                autoFocus
+                value={confirm.inputText || ''}
+                onChange={(e) => updateUi({ confirm: { ...confirm, inputText: e.target.value } })}
+                className={`w-full p-4 rounded-xl border ${t.border} ${t.bg} focus:ring-2 focus:ring-red-500 outline-none font-bold text-center tracking-widest transition-all`}
+                placeholder={confirm.requireText}
+              />
+            </div>
+          )}
+
+          {confirm.isPrompt && (
+            <div className="mb-6">
+              <input
+                name="customPromptInput"
+                type={confirm.inputType || 'text'}
+                inputMode={confirm.inputType === 'number' ? 'decimal' : 'text'}
+                autoFocus
+                value={confirm.inputText ?? ''}
+                onChange={(e) => updateUi({ confirm: { ...confirm, inputText: e.target.value } })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleConfirm();
+                }}
+                className={`w-full p-4 rounded-xl border ${t.border} ${t.bg} focus:ring-2 ${t.ring} outline-none font-black text-2xl text-center transition-all`}
+              />
+            </div>
+          )}
+
+          <div className="flex gap-4 mt-6">
+            <button
+              onClick={() => updateUi({ confirm: null })}
+              className={`flex-1 py-4 rounded-xl font-bold text-base ${t.textM} ${t.bg} active:scale-95 transition-all hover:brightness-95`}
+            >
+              取消
+            </button>
+            <button
+              onClick={handleConfirm}
+              disabled={confirm.requireText && confirm.inputText !== confirm.requireText}
+              className={`flex-1 py-4 rounded-xl font-bold text-base text-white ${
+                confirm.isPrompt ? t.primary : 'bg-red-500 hover:bg-red-600'
+              } shadow-md active:scale-95 disabled:opacity-50 disabled:grayscale transition-all`}
+            >
+              確認執行
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+});

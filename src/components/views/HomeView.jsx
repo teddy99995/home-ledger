@@ -1,0 +1,976 @@
+import React, { useState, useMemo } from 'react';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  TrendingUp,
+  TrendingDown,
+  Plane,
+  Home,
+  Wallet,
+  Mic,
+  Plus,
+  Search,
+  Filter,
+  Calendar,
+  X,
+  Target,
+  Edit3,
+  Trash2,
+  CheckSquare,
+  Square,
+  SlidersHorizontal,
+  AlertTriangle,
+  Tag
+} from 'lucide-react';
+import { CURRENCY_COUNTRY_CODE, getCurrencyName } from '../../config/constants';
+
+const HomeView = React.memo(
+  ({
+    ui,
+    updateUi,
+    settings,
+    data,
+    activeAccounts,
+    mTx,
+    hStats,
+    fourSteps,
+    paginatedTx,
+    totalFilteredCount,
+    currentPage,
+    totalPages,
+    setCurrentPage,
+    handleOpenTx,
+    confirmDel,
+    onDeleteTx,
+    onBatchDelete,
+    onBatchUpdateCategory,
+    onBatchAddTag,
+    t
+  }) => {
+    const [showAdvFilter, setShowAdvFilter] = useState(false);
+    const [batchMode, setBatchMode] = useState(false);
+    const [selectedIds, setSelectedIds] = useState([]);
+    const [batchCat, setBatchCat] = useState('');
+    const [batchTag, setBatchTag] = useState('');
+
+    const hasActiveAdvFilter = Boolean(
+      (ui.filterType && ui.filterType !== 'all') ||
+        (ui.filterPayer && ui.filterPayer !== 'all') ||
+        ui.filterMinAmount ||
+        ui.filterMaxAmount
+    );
+
+    // 計算分類預算進度（優先顯示已設定預算的分類）
+    const categoryBudgetItems = useMemo(() => {
+      const budgets = settings.categoryBudgets || {};
+      return Object.entries(budgets)
+        .filter(([, limit]) => Number(limit) > 0)
+        .map(([catName, limit]) => {
+          const spent = Number(hStats.expCat?.[catName] || 0);
+          const pct = Math.round((spent / Number(limit)) * 100);
+          const catObj = data.categories.expense?.find((c) => c.name === catName);
+          return {
+            name: catName,
+            icon: catObj?.icon || '📌',
+            limit: Number(limit),
+            spent,
+            pct
+          };
+        })
+        .sort((a, b) => b.pct - a.pct);
+    }, [settings.categoryBudgets, hStats.expCat, data.categories.expense]);
+
+    const toggleSelectId = (id) => {
+      setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    };
+
+    const toggleSelectAllPage = () => {
+      const pageIds = paginatedTx.map((tx) => tx.id);
+      const allSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+      if (allSelected) {
+        setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+      } else {
+        setSelectedIds((prev) => [...new Set([...prev, ...pageIds])]);
+      }
+    };
+
+    const exitBatchMode = () => {
+      setBatchMode(false);
+      setSelectedIds([]);
+      setBatchCat('');
+      setBatchTag('');
+    };
+
+    return (
+      <div className="flex flex-col md:flex-row gap-6 animate-in fade-in duration-300">
+        {/* 左欄 (控制台與預算分配) */}
+        <div className="w-full md:w-[35%] flex flex-col gap-6 shrink-0">
+          {/* 日期標題 */}
+          <div
+            className={`flex justify-between items-center p-6 rounded-[2rem] border ${t.border} ${t.cardInner} shadow-sm relative overflow-hidden`}
+          >
+            <div
+              className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${
+                ui.isDark ? 'from-indigo-500/10' : 'from-[#E3B59B]/20'
+              } to-transparent rounded-full blur-[40px] pointer-events-none`}
+            />
+            <button
+              onClick={() => !settings.travelMode && updateUi({ modal: 'date' })}
+              className={`flex items-center gap-2 font-black text-2xl ${t.text} active:scale-95 transition-all z-10`}
+            >
+              {settings.travelMode
+                ? `${settings.travelStartDate?.substring(5) || '起'} ~ ${settings.travelEndDate?.substring(5) || '迄'}`
+                : `${ui.date.getFullYear()}年${ui.date.getMonth() + 1}月`}
+              {!settings.travelMode && <ChevronDown className="w-6 h-6" />}
+            </button>
+          </div>
+
+          {/* 總收入與總支出 */}
+          <div className="grid grid-cols-2 gap-3 relative z-10 px-1">
+            <div
+              className={`p-4 sm:p-5 rounded-[2rem] border ${
+                ui.isDark
+                  ? 'border-[#10B981]/20 bg-gradient-to-br from-[#10B981]/10 to-transparent'
+                  : 'border-[#10B981]/30 bg-gradient-to-br from-[#10B981]/5 to-transparent'
+              } shadow-sm relative overflow-hidden flex flex-col justify-center items-center transition-all hover:shadow-md`}
+            >
+              <div
+                className={`absolute -right-4 -bottom-4 w-24 h-24 ${
+                  ui.isDark ? 'bg-[#10B981]/20' : 'bg-[#10B981]/10'
+                } rounded-full blur-[20px] pointer-events-none`}
+              />
+              <p
+                className={`text-xs font-bold ${
+                  ui.isDark ? 'text-[#10B981]/90' : 'text-[#10B981]/80'
+                } mb-2 flex items-center gap-1.5 z-10`}
+              >
+                <TrendingUp className="w-4 h-4" /> 總收入
+              </p>
+              <h2
+                className={`text-[1.6rem] sm:text-[1.75rem] leading-none font-extrabold ${
+                  ui.isDark ? 'text-[#10B981]' : 'text-[#22C55E]'
+                } drop-shadow-sm tracking-tight z-10`}
+              >
+                ${hStats.inc.toLocaleString()}
+              </h2>
+            </div>
+
+            <div
+              className={`p-4 sm:p-5 rounded-[2rem] border ${
+                ui.isDark
+                  ? 'border-[#F43F5E]/20 bg-gradient-to-br from-[#F43F5E]/10 to-transparent'
+                  : 'border-[#F43F5E]/20 bg-gradient-to-br from-[#F43F5E]/5 to-transparent'
+              } shadow-sm relative overflow-hidden flex flex-col justify-center items-center transition-all hover:shadow-md`}
+            >
+              <div
+                className={`absolute -right-4 -bottom-4 w-24 h-24 ${
+                  ui.isDark ? 'bg-[#F43F5E]/20' : 'bg-[#F43F5E]/10'
+                } rounded-full blur-[20px] pointer-events-none`}
+              />
+              <p
+                className={`text-xs font-bold ${
+                  ui.isDark ? 'text-[#F43F5E]/90' : 'text-[#F43F5E]/70'
+                } mb-2 flex items-center gap-1.5 z-10`}
+              >
+                <TrendingDown className="w-4 h-4" /> 總支出
+              </p>
+              <h2
+                className={`text-[1.6rem] sm:text-[1.75rem] leading-none font-extrabold ${
+                  ui.isDark ? 'text-[#F43F5E]' : 'text-[#FB7185]'
+                } drop-shadow-sm tracking-tight z-10`}
+              >
+                ${hStats.exp.toLocaleString()}
+              </h2>
+            </div>
+          </div>
+
+          {/* 實際結餘 */}
+          <div className="flex flex-col px-2 relative z-10">
+            <span className={`text-[11px] font-extrabold ${t.textM} mb-1 opacity-70`}>實際餘額</span>
+            <h2
+              className={`text-[3.25rem] sm:text-[3.75rem] leading-none font-black tracking-tighter drop-shadow-sm ${
+                hStats.inc - hStats.exp >= 0 ? t.text : 'text-[#F43F5E]'
+              }`}
+            >
+              ${(hStats.inc - hStats.exp).toLocaleString()}
+            </h2>
+          </div>
+
+          {/* 旅程專屬外幣儀表板 */}
+          {settings.travelMode && (
+            <div
+              className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} shadow-sm relative overflow-hidden bg-gradient-to-br ${
+                ui.isDark ? 'from-[#0EA5E9]/10' : 'from-[#E0F2FE]'
+              } to-transparent`}
+            >
+              <div className="flex justify-between items-center mb-5 relative z-10">
+                <h3 className="font-extrabold text-sm flex items-center gap-2 tracking-wider text-[#0EA5E9]">
+                  <Plane className="w-4 h-4" /> 旅程外幣儀表板
+                </h3>
+                <button
+                  onClick={() => updateUi({ modal: 'settings' })}
+                  className="text-[10px] font-bold px-2 py-1 rounded bg-[#0EA5E9]/10 text-[#0EA5E9] border border-[#0EA5E9]/20 active:scale-95 transition-all"
+                >
+                  設定匯率
+                </button>
+              </div>
+              <div className="space-y-4 relative z-10">
+                <div className="flex justify-between items-end border-b border-dashed border-[#0EA5E9]/30 pb-4">
+                  <span className={`text-xs font-bold ${t.textM}`}>旅程總支出 (TWD)</span>
+                  <span className="font-black text-3xl text-[#0EA5E9] drop-shadow-sm">
+                    ${hStats.exp.toLocaleString()}
+                  </span>
+                </div>
+                {(() => {
+                  const fxStats = {};
+                  (mTx || []).forEach((tx) => {
+                    if (tx.type === 'expense') {
+                      if (tx.foreignCurrency?.code && tx.foreignCurrency?.amount) {
+                        fxStats[tx.foreignCurrency.code] =
+                          (fxStats[tx.foreignCurrency.code] || 0) + Number(tx.foreignCurrency.amount);
+                      } else if (tx.note) {
+                        const m = tx.note.match(/\[.*? ([A-Z]{3}) ([\d.]+)\]/);
+                        if (m) fxStats[m[1]] = (fxStats[m[1]] || 0) + Number(m[2]);
+                      }
+                    }
+                  });
+                  if (Object.keys(fxStats).length === 0) {
+                    return <div className={`text-center text-xs font-bold ${t.textM} py-4`}>尚無外幣消費紀錄</div>;
+                  }
+                  return Object.entries(fxStats).map(([code, amt]) => {
+                    const countryName = getCurrencyName(code);
+                    const countryCode = CURRENCY_COUNTRY_CODE[code] || 'un';
+                    const flagUrl = `https://flagcdn.com/w80/${countryCode}.png`;
+                    return (
+                      <div
+                        key={code}
+                        className={`relative p-4 rounded-[1.5rem] ${
+                          ui.isDark ? 'bg-[#172033]/80 border-white/5' : 'bg-white/70 border-white/80'
+                        } shadow-sm backdrop-blur-xl overflow-hidden flex items-center mb-3 last:mb-0`}
+                      >
+                        <div className="flex items-center gap-3 flex-1 relative z-10">
+                          <div
+                            className={`w-12 h-12 rounded-full ${
+                              ui.isDark ? 'bg-[#0B101E]' : 'bg-white'
+                            } flex items-center justify-center shadow-md border ${
+                              ui.isDark ? 'border-white/10' : 'border-[#E0F2FE]'
+                            } shrink-0 overflow-hidden p-0.5`}
+                          >
+                            <img src={flagUrl} alt={code} className="w-full h-full object-cover rounded-full" />
+                          </div>
+                          <div>
+                            <div className="text-[10px] font-black text-[#0EA5E9]">{countryName}</div>
+                            <span className={`font-black text-lg leading-none ${t.text}`}>{code}</span>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0 relative z-10">
+                          <span className="font-black text-2xl text-[#0EA5E9]">
+                            $ {amt.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+          )}
+
+          {/* 四步驟預算面板 */}
+          {!settings.travelMode && (
+            <div className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} shadow-sm relative overflow-hidden`}>
+              {!ui.filterAccount || ui.filterAccount === 'all' ? (
+                <div className="space-y-4 relative z-10">
+                  <div
+                    className={`relative p-5 rounded-[1.5rem] border ${
+                      ui.isDark
+                        ? 'border-indigo-500/20 bg-indigo-500/5'
+                        : 'border-indigo-100 bg-gradient-to-br from-indigo-50 to-white'
+                    } overflow-hidden shadow-sm`}
+                  >
+                    <div className="flex justify-between items-center mb-3">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-indigo-500/10 rounded-[0.85rem] text-indigo-600 dark:text-indigo-400">
+                          <Home className="w-4 h-4" />
+                        </div>
+                        <span className={`text-[15px] font-extrabold ${t.text}`}>共同家用</span>
+                      </div>
+                      <div className="text-right">
+                        <span className={`text-[9px] font-bold ${t.textM} block mb-0.5`}>總可用分配</span>
+                        <span className="font-black text-sm text-indigo-600 dark:text-indigo-400">
+                          ${fourSteps.joint.usable.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                    <div
+                      className={`flex justify-between items-end pt-3 border-t border-dashed ${
+                        ui.isDark ? 'border-indigo-500/20' : 'border-indigo-200'
+                      }`}
+                    >
+                      <span className={`text-[11px] font-bold ${t.textM}`}>剩餘可運用</span>
+                      <span
+                        className={`font-black text-[1.75rem] leading-none tracking-tight ${
+                          fourSteps.joint.remain < 0 ? 'text-rose-500' : t.text
+                        }`}
+                      >
+                        ${fourSteps.joint.remain.toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`relative p-5 rounded-[1.5rem] border ${
+                      ui.isDark
+                        ? 'border-emerald-500/20 bg-emerald-500/5'
+                        : 'border-emerald-100 bg-gradient-to-br from-emerald-50 to-white'
+                    } overflow-hidden shadow-sm`}
+                  >
+                    <div className="flex justify-between items-center mb-3">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-emerald-500/10 rounded-[0.85rem] text-emerald-600 dark:text-emerald-400">
+                          <Wallet className="w-4 h-4" />
+                        </div>
+                        <span className={`text-[15px] font-extrabold ${t.text}`}>個人零用</span>
+                      </div>
+                      <div className="text-right">
+                        <span className={`text-[9px] font-bold ${t.textM} block mb-0.5`}>總可用分配</span>
+                        <span className="font-black text-sm text-emerald-600 dark:text-emerald-400">
+                          ${fourSteps.personal.usable.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                    <div
+                      className={`flex justify-between items-end pt-3 border-t border-dashed ${
+                        ui.isDark ? 'border-emerald-500/20' : 'border-emerald-200'
+                      }`}
+                    >
+                      <span className={`text-[11px] font-bold ${t.textM}`}>剩餘可運用</span>
+                      <span
+                        className={`font-black text-[1.75rem] leading-none tracking-tight ${
+                          fourSteps.personal.remain < 0 ? 'text-rose-500' : t.text
+                        }`}
+                      >
+                        ${fourSteps.personal.remain.toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4 relative z-10">
+                  <div className="flex justify-between items-end">
+                    <span className={`text-xs font-bold ${t.textM}`}>帳戶總預算</span>
+                    <span className="font-black text-lg">${fourSteps.current.total.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between items-end text-rose-500">
+                    <span className="text-xs font-bold">已扣固定帳單</span>
+                    <span className="font-black text-lg">-${fourSteps.current.bills.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between items-end text-emerald-500 border-b border-dashed border-stone-200 dark:border-stone-700 pb-4">
+                    <span className="text-xs font-bold">已扣目標存款</span>
+                    <span className="font-black text-lg">-${fourSteps.current.savings.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between items-end pt-2">
+                    <span className={`text-sm font-bold ${t.text}`}>分配日常可用</span>
+                    <span className="font-black text-3xl text-indigo-500">
+                      ${fourSteps.current.usable.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className={`mt-4 p-5 rounded-2xl ${t.bg} border ${t.border} shadow-inner relative z-10`}>
+                <div className="flex justify-between items-center mb-3">
+                  <span className={`text-xs font-bold ${t.textM}`}>目前帳戶總剩餘</span>
+                  <span
+                    className={`font-black text-2xl ${
+                      fourSteps.current.remain < 0 ? 'text-rose-500' : t.text
+                    }`}
+                  >
+                    ${fourSteps.current.remain.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className={`text-xs font-bold ${t.textM}`}>建議每日安全額度</span>
+                  <span className="font-black text-xl text-emerald-500">
+                    ${fourSteps.safeDailySpend.toLocaleString()}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 分類預算進度卡片（有設定時顯示） */}
+          {!settings.travelMode && categoryBudgetItems.length > 0 && (
+            <div className={`p-5 rounded-[2rem] border ${t.border} ${t.cardInner} shadow-sm space-y-3`}>
+              <div className="flex justify-between items-center">
+                <h3 className={`font-black text-sm flex items-center gap-1.5 ${t.text}`}>
+                  <Target className="w-4 h-4 text-rose-500" /> 分類預算監控
+                </h3>
+                <button
+                  onClick={() => updateUi({ modal: 'category_budgets' })}
+                  className={`text-[11px] font-bold ${t.primaryText} hover:underline`}
+                >
+                  調整
+                </button>
+              </div>
+              <div className="space-y-3">
+                {categoryBudgetItems.slice(0, 4).map((item) => {
+                  const isOver = item.spent > item.limit;
+                  const isWarn = item.pct >= 80 && !isOver;
+                  return (
+                    <div key={item.name} className="space-y-1">
+                      <div className="flex justify-between items-center text-xs font-bold">
+                        <span className="flex items-center gap-1.5">
+                          <span>{item.icon}</span> {item.name}
+                          {isOver && <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />}
+                        </span>
+                        <span className={isOver ? 'text-rose-500' : isWarn ? 'text-amber-500' : t.textM}>
+                          ${item.spent.toLocaleString()} / ${item.limit.toLocaleString()} ({item.pct}%)
+                        </span>
+                      </div>
+                      <div className={`h-2 w-full rounded-full ${t.bg} overflow-hidden`}>
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            isOver ? 'bg-rose-500' : isWarn ? 'bg-amber-500' : 'bg-emerald-500'
+                          }`}
+                          style={{ width: `${Math.min(100, item.pct)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* 帳戶與幣別篩選器 */}
+          <div className="flex flex-col gap-2">
+            <div
+              className={`flex p-1.5 rounded-2xl border ${t.border} ${t.cardInner} overflow-x-auto hide-scrollbar gap-1 shadow-sm`}
+            >
+              <button
+                onClick={() => updateUi({ filterAccount: 'all' })}
+                className={`shrink-0 px-4 py-2 font-bold text-sm rounded-xl transition-all ${
+                  !ui.filterAccount || ui.filterAccount === 'all'
+                    ? `${t.bg} shadow-md ${t.primaryText}`
+                    : t.textM
+                }`}
+              >
+                全部帳戶
+              </button>
+              {activeAccounts.map((a) => (
+                <button
+                  key={a.id}
+                  onClick={() => updateUi({ filterAccount: a.id })}
+                  className={`shrink-0 px-4 py-2 font-bold text-sm rounded-xl transition-all ${
+                    ui.filterAccount === a.id ? `${t.bg} shadow-md ${t.primaryText}` : t.textM
+                  }`}
+                >
+                  {a.name}
+                </button>
+              ))}
+            </div>
+            {settings.travelMode && (
+              <div className={`flex p-1.5 rounded-2xl border ${t.border} ${t.cardInner} shadow-sm`}>
+                <button
+                  onClick={() => updateUi({ filterCurrency: 'all' })}
+                  className={`flex-1 py-2 font-bold text-sm rounded-xl transition-all ${
+                    !ui.filterCurrency || ui.filterCurrency === 'all'
+                      ? `${t.bg} shadow-md ${t.primaryText}`
+                      : t.textM
+                  }`}
+                >
+                  全幣別
+                </button>
+                <button
+                  onClick={() => updateUi({ filterCurrency: 'twd' })}
+                  className={`flex-1 py-2 font-bold text-sm rounded-xl transition-all ${
+                    ui.filterCurrency === 'twd' ? `${t.bg} shadow-md ${t.primaryText}` : t.textM
+                  }`}
+                >
+                  台幣明細
+                </button>
+                <button
+                  onClick={() => updateUi({ filterCurrency: 'foreign' })}
+                  className={`flex-1 py-2 font-bold text-sm rounded-xl transition-all ${
+                    ui.filterCurrency === 'foreign' ? `${t.bg} shadow-md ${t.primaryText}` : t.textM
+                  }`}
+                >
+                  外幣明細
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 右欄 (交易明細與操作區) */}
+        <div className="w-full md:w-[65%] flex flex-col gap-5">
+          {/* 快速記帳列 */}
+          <div className={`p-2 rounded-[1.5rem] border ${t.border} ${t.cardInner} shadow-sm flex gap-2 items-center`}>
+            <button
+              onClick={() => updateUi({ modal: 'ai' })}
+              className={`flex-1 py-4 rounded-xl font-bold text-sm ${t.primary} ${t.primaryBtnText} flex items-center justify-center gap-2 active:scale-95 shadow-md transition-all hover:brightness-110`}
+            >
+              <Mic className="w-5 h-5" /> 語音隨手記 (推薦)
+            </button>
+            <button
+              onClick={() => handleOpenTx(null)}
+              className={`flex-1 py-4 rounded-xl font-bold text-sm ${t.bg} border ${t.border} flex items-center justify-center gap-2 active:scale-95 shadow-sm transition-all hover:text-indigo-500`}
+            >
+              <Plus className="w-5 h-5" /> 手動精細輸入
+            </button>
+          </div>
+
+          {/* 搜尋與進階篩選 */}
+          <div className="flex flex-col gap-3">
+            <div className="flex gap-2">
+              <div className="relative flex-1 group">
+                <Search className={`w-5 h-5 ${t.textM} absolute left-4 top-1/2 -translate-y-1/2`} />
+                <input
+                  type="text"
+                  value={ui.search}
+                  onChange={(e) => updateUi({ search: e.target.value })}
+                  placeholder="搜尋對帳明細、分類、備註..."
+                  className={`w-full ${t.cardInner} font-bold py-3.5 pl-12 pr-10 text-sm sm:text-base rounded-2xl border ${t.border} shadow-sm focus:outline-none focus:ring-2 ${t.ring} transition-all`}
+                />
+                {ui.search && (
+                  <button
+                    onClick={() => updateUi({ search: '' })}
+                    className={`absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full ${t.textM} hover:text-rose-500`}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+              <button
+                onClick={() => setShowAdvFilter((v) => !v)}
+                title="進階篩選（收支類型、付款人、金額區間）"
+                className={`p-3.5 rounded-2xl border ${
+                  showAdvFilter || hasActiveAdvFilter
+                    ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-md`
+                    : `${t.cardInner} ${t.textM} ${t.border}`
+                } shadow-sm active:scale-95 transition-all`}
+              >
+                <SlidersHorizontal className="w-5 h-5" />
+              </button>
+              <button
+                onClick={() => updateUi({ modal: 'tags' })}
+                title="標籤篩選"
+                className={`p-3.5 rounded-2xl border ${
+                  ui.filterTags.length > 0
+                    ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-md`
+                    : `${t.cardInner} ${t.textM} ${t.border}`
+                } shadow-sm active:scale-95 transition-all`}
+              >
+                <Filter className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* 展開進階篩選面板 */}
+            {showAdvFilter && (
+              <div
+                className={`p-4 rounded-2xl border ${t.border} ${t.cardInner} shadow-sm space-y-3 animate-in fade-in slide-in-from-top-2`}
+              >
+                <div className="flex flex-wrap gap-2 items-center justify-between">
+                  <div className="flex gap-1.5 flex-wrap">
+                    {[
+                      { id: 'all', label: '全類型' },
+                      { id: 'expense', label: '支出' },
+                      { id: 'income', label: '收入' },
+                      { id: 'transfer', label: '轉帳' }
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        onClick={() => updateUi({ filterType: opt.id })}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                          (ui.filterType || 'all') === opt.id
+                            ? `${t.primary} ${t.primaryBtnText} shadow-sm`
+                            : `${t.bg} ${t.textM} border ${t.border}`
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex gap-1.5 flex-wrap">
+                    {[
+                      { id: 'all', label: '全成員' },
+                      { id: 'husband', label: '👨 老公' },
+                      { id: 'wife', label: '👩 老婆' },
+                      { id: 'joint', label: '🏠 共同' }
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        onClick={() => updateUi({ filterPayer: opt.id })}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                          (ui.filterPayer || 'all') === opt.id
+                            ? 'bg-indigo-500 text-white shadow-sm'
+                            : `${t.bg} ${t.textM} border ${t.border}`
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    placeholder="最低金額 $"
+                    value={ui.filterMinAmount || ''}
+                    onChange={(e) => updateUi({ filterMinAmount: e.target.value })}
+                    className={`flex-1 px-3 py-2 rounded-xl border ${t.border} ${t.bg} text-xs font-bold outline-none focus:ring-1 ${t.ring}`}
+                  />
+                  <span className={`text-xs font-bold ${t.textM}`}>~</span>
+                  <input
+                    type="number"
+                    placeholder="最高金額 $"
+                    value={ui.filterMaxAmount || ''}
+                    onChange={(e) => updateUi({ filterMaxAmount: e.target.value })}
+                    className={`flex-1 px-3 py-2 rounded-xl border ${t.border} ${t.bg} text-xs font-bold outline-none focus:ring-1 ${t.ring}`}
+                  />
+                  {hasActiveAdvFilter && (
+                    <button
+                      onClick={() =>
+                        updateUi({
+                          filterType: 'all',
+                          filterPayer: 'all',
+                          filterMinAmount: '',
+                          filterMaxAmount: ''
+                        })
+                      }
+                      className="px-3 py-2 rounded-xl text-xs font-bold text-rose-500 bg-rose-500/10 hover:bg-rose-500/20"
+                    >
+                      重設
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* 日期區間搜尋 */}
+            <div className="flex items-center gap-2">
+              <div
+                className={`relative flex items-center flex-1 p-3 rounded-2xl border ${t.border} ${t.cardInner} shadow-sm focus-within:ring-2 ${t.ring} transition-all`}
+              >
+                <Calendar className={`w-4 h-4 ${t.textM} mr-2 shrink-0`} />
+                <span className={`w-full font-bold text-sm ${ui.searchDateStart ? t.text : t.textM}`}>
+                  {ui.searchDateStart ? ui.searchDateStart.replace(/-/g, '/') : '開始日期'}
+                </span>
+                <input
+                  type="date"
+                  value={ui.searchDateStart || ''}
+                  onChange={(e) => updateUi({ searchDateStart: e.target.value })}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
+              </div>
+              <span className={`font-bold text-sm ${t.textM}`}>至</span>
+              <div
+                className={`relative flex items-center flex-1 p-3 rounded-2xl border ${t.border} ${t.cardInner} shadow-sm focus-within:ring-2 ${t.ring} transition-all`}
+              >
+                <Calendar className={`w-4 h-4 ${t.textM} mr-2 shrink-0`} />
+                <span className={`w-full font-bold text-sm ${ui.searchDateEnd ? t.text : t.textM}`}>
+                  {ui.searchDateEnd ? ui.searchDateEnd.replace(/-/g, '/') : '結束日期'}
+                </span>
+                <input
+                  type="date"
+                  value={ui.searchDateEnd || ''}
+                  onChange={(e) => updateUi({ searchDateEnd: e.target.value })}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
+              </div>
+              {(ui.searchDateStart || ui.searchDateEnd) && (
+                <button
+                  onClick={() => updateUi({ searchDateStart: '', searchDateEnd: '' })}
+                  className={`relative z-10 p-3 rounded-2xl ${t.cardInner} border ${t.border} shadow-sm active:scale-95 text-rose-500 hover:bg-rose-500/10 transition-all`}
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* 週與月非必要開銷 */}
+          {!settings.travelMode && (
+            <div className="p-5 flex flex-col gap-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-500">
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-sm flex items-center gap-2">
+                  <Target className="w-5 h-5" /> 本月非必要開銷
+                </span>
+                <div className="text-right">
+                  <span className="font-black text-xl">
+                    ${(fourSteps.monthlyNonEssential || 0).toLocaleString()}
+                  </span>
+                  <span className="text-xs font-bold opacity-70 ml-1">
+                    / 月可用 ${(fourSteps.current?.usable || 0).toLocaleString()}
+                  </span>
+                </div>
+              </div>
+              <div className="border-t border-indigo-500/20" />
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-sm flex items-center gap-2">
+                  <Calendar className="w-5 h-5" /> 本週非必要開銷
+                </span>
+                <div className="text-right">
+                  <span className="font-black text-xl">
+                    ${(fourSteps.weeklyNonEssential || 0).toLocaleString()}
+                  </span>
+                  <span className="text-xs font-bold opacity-70 ml-1">
+                    / 週限額 ${(fourSteps.weeklyBudget || 0).toLocaleString()}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 交易明細列表（升級：支援多選批次操作） */}
+          <div className={`p-5 rounded-[2rem] border ${t.border} ${t.cardInner} shadow-sm flex-1 space-y-4`}>
+            <div className="flex justify-between items-center px-1 border-b border-dashed border-stone-200 dark:border-stone-700 pb-3 gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <h3 className="text-lg font-black tracking-wider">交易明細核實</h3>
+                <span className={`text-xs font-bold ${t.textM}`}>({totalFilteredCount} 筆)</span>
+              </div>
+              <div className="flex gap-2 items-center">
+                <button
+                  onClick={() => (batchMode ? exitBatchMode() : setBatchMode(true))}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                    batchMode
+                      ? 'bg-indigo-500 text-white border-transparent shadow-sm'
+                      : `${t.bg} ${t.border} ${t.textM} hover:text-indigo-500`
+                  }`}
+                >
+                  {batchMode ? '完成批次' : '批次管理'}
+                </button>
+                <span className={`text-xs font-bold ${t.textM}`}>
+                  {currentPage} / {totalPages}
+                </span>
+                <button
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className={`p-1.5 rounded-full ${t.bg} border ${t.border} shadow-sm active:scale-95 disabled:opacity-30`}
+                >
+                  <ChevronLeft className={`w-4 h-4 ${t.textM}`} />
+                </button>
+                <button
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages || totalPages === 0}
+                  className={`p-1.5 rounded-full ${t.bg} border ${t.border} shadow-sm active:scale-95 disabled:opacity-30`}
+                >
+                  <ChevronRight className={`w-4 h-4 ${t.textM}`} />
+                </button>
+              </div>
+            </div>
+
+            {/* 批次操作工具列 */}
+            {batchMode && (
+              <div className={`p-3 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 space-y-2.5`}>
+                <div className="flex justify-between items-center text-xs font-bold">
+                  <button
+                    onClick={toggleSelectAllPage}
+                    className="flex items-center gap-1.5 text-indigo-500 hover:underline"
+                  >
+                    <CheckSquare className="w-4 h-4" /> 全選 / 取消本頁
+                  </button>
+                  <span className={t.text}>已選擇 {selectedIds.length} 筆</span>
+                </div>
+
+                {selectedIds.length > 0 && (
+                  <div className="flex flex-wrap gap-2 items-center pt-1">
+                    <div className="flex items-center gap-1 flex-1 min-w-[140px]">
+                      <select
+                        value={batchCat}
+                        onChange={(e) => setBatchCat(e.target.value)}
+                        className={`flex-1 px-2.5 py-2 rounded-xl border ${t.border} ${t.cardInner} text-xs font-bold outline-none`}
+                      >
+                        <option value="">批次改分類...</option>
+                        {(data.categories.expense || []).map((c) => (
+                          <option key={`e-${c.name}`} value={c.name}>
+                            {c.icon} {c.name}
+                          </option>
+                        ))}
+                        {(data.categories.income || []).map((c) => (
+                          <option key={`i-${c.name}`} value={c.name}>
+                            {c.icon} {c.name} (收入)
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        disabled={!batchCat}
+                        onClick={async () => {
+                          await onBatchUpdateCategory(selectedIds, batchCat);
+                          exitBatchMode();
+                        }}
+                        className="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-500 text-white disabled:opacity-40"
+                      >
+                        套用
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1 flex-1 min-w-[140px]">
+                      <div className={`flex items-center flex-1 px-2.5 py-2 rounded-xl border ${t.border} ${t.cardInner}`}>
+                        <Tag className={`w-3.5 h-3.5 ${t.textM} mr-1`} />
+                        <input
+                          value={batchTag}
+                          onChange={(e) => setBatchTag(e.target.value)}
+                          placeholder="批次加標籤..."
+                          className="w-full bg-transparent text-xs font-bold outline-none"
+                        />
+                      </div>
+                      <button
+                        disabled={!batchTag.trim()}
+                        onClick={async () => {
+                          await onBatchAddTag(selectedIds, batchTag.trim());
+                          exitBatchMode();
+                        }}
+                        className="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white disabled:opacity-40"
+                      >
+                        加上
+                      </button>
+                    </div>
+
+                    <button
+                      onClick={() =>
+                        confirmDel(`確定將選取的 ${selectedIds.length} 筆紀錄移至垃圾桶？`, async () => {
+                          await onBatchDelete(selectedIds);
+                          exitBatchMode();
+                        })
+                      }
+                      className="px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-500 text-white flex items-center gap-1 active:scale-95"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> 刪除 ({selectedIds.length})
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {paginatedTx.length === 0 ? (
+              <div
+                className={`text-center py-16 font-bold text-lg ${t.textM} bg-black/5 dark:bg-white/5 rounded-3xl border border-dashed ${t.border}`}
+              >
+                目前尚無符合條件的交易紀錄
+              </div>
+            ) : (
+              paginatedTx.map((tx) => {
+                const catObj =
+                  data.categories.expense.find((c) => c.name === tx.category) ||
+                  data.categories.income.find((c) => c.name === tx.category);
+                const icon = catObj ? catObj.icon : '📝';
+                const isSelected = selectedIds.includes(tx.id);
+
+                return (
+                  <div
+                    key={tx.id}
+                    onClick={() => (batchMode ? toggleSelectId(tx.id) : handleOpenTx(tx))}
+                    className={`p-4 rounded-2xl flex items-center gap-3 sm:gap-4 border cursor-pointer active:scale-[0.99] ${
+                      isSelected
+                        ? 'border-indigo-500 bg-indigo-500/10'
+                        : ui.isDark
+                          ? 'border-transparent bg-[#1C2130] hover:border-[#2D3348]'
+                          : 'border-transparent bg-stone-50 hover:bg-white hover:border-[#F0EBE1] hover:shadow-md'
+                    } relative overflow-hidden transition-all group`}
+                  >
+                    {batchMode && (
+                      <div className="shrink-0 text-indigo-500">
+                        {isSelected ? <CheckSquare className="w-5 h-5" /> : <Square className="w-5 h-5 opacity-40" />}
+                      </div>
+                    )}
+
+                    <div
+                      className={`flex flex-col items-center justify-center shrink-0 w-12 h-12 rounded-xl ${t.bg} border ${t.border} shadow-inner`}
+                    >
+                      <span className={`text-[9px] font-black ${t.primaryText} uppercase`}>
+                        {new Date(tx.date).toLocaleDateString('en-US', { month: 'short' })}
+                      </span>
+                      <span className="text-lg font-black leading-none">{tx.date?.split('-')[2]}</span>
+                    </div>
+
+                    <div className="flex-1 truncate pr-2">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-lg">{icon}</span>
+                        <p className="font-extrabold text-base truncate">
+                          {tx.type === 'transfer' ? '轉帳' : tx.category}
+                        </p>
+                      </div>
+                      <div className="flex gap-1.5 flex-wrap items-center">
+                        {tx.recordTime && (
+                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${t.bg} border ${t.border} ${t.textM}`}>
+                            {tx.recordTime}
+                          </span>
+                        )}
+                        {tx.isNonEssential && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-500">
+                            非必要
+                          </span>
+                        )}
+                        {tx.note && (
+                          <span className={`text-[11px] font-bold ${t.textM} truncate max-w-[140px]`}>
+                            {tx.note}
+                          </span>
+                        )}
+                        {tx.tags?.map((tg) => (
+                          <span
+                            key={tg}
+                            className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold bg-[#E3B59B]/10 ${t.primaryText}`}
+                          >
+                            #{tg}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-1 pl-2 border-l border-dashed border-stone-200 dark:border-stone-700">
+                      <span
+                        className={`font-black text-lg drop-shadow-sm ${
+                          tx.type === 'expense' ? t.text : tx.type === 'income' ? 'text-emerald-500' : t.textM
+                        }`}
+                      >
+                        {tx.type === 'expense' ? '-' : tx.type === 'income' ? '+' : ''}${tx.amount.toLocaleString()}
+                      </span>
+                      <span className={`text-[9px] font-bold px-2 py-0.5 rounded-lg ${t.bg} border ${t.border} ${t.textM}`}>
+                        {tx.type === 'transfer'
+                          ? `${data.accounts.find((a) => a.id === tx.fromAccountId)?.name || ''}➔`
+                          : data.accounts.find((a) => a.id === tx.accountId)?.name || ''}
+                      </span>
+                    </div>
+
+                    {!batchMode && (
+                      <div
+                        className={`hidden sm:flex absolute right-0 inset-y-0 items-center justify-center gap-1.5 pl-6 pr-3 bg-gradient-to-l ${
+                          ui.isDark ? 'from-[#1C2130] via-[#1C2130]' : 'from-white via-white'
+                        } to-transparent translate-x-full group-hover:translate-x-0 transition-transform duration-300`}
+                      >
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenTx(tx);
+                          }}
+                          className={`p-2 rounded-full ${t.bg} border ${t.border} text-stone-500 hover:${t.primaryText} shadow-sm active:scale-95`}
+                        >
+                          <Edit3 size={14} />
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            confirmDel('確定刪除？', () => onDeleteTx(tx.id));
+                          }}
+                          className="p-2 rounded-full bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/50 text-red-500 shadow-sm active:scale-95"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+);
+
+export default HomeView;
