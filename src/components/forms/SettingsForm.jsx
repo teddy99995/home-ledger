@@ -8,7 +8,8 @@ import {
   Repeat,
   ArchiveRestore,
   Target,
-  Database
+  Database,
+  RefreshCw
 } from 'lucide-react';
 import { DEFAULT_SETTINGS } from '../../config/constants';
 import { ToggleSwitch } from '../common/UI';
@@ -22,6 +23,7 @@ const SettingsForm = React.memo(
     onCategoryBudgets,
     onBackup,
     onTrash,
+    autoUpdate,
     t
   }) => {
     const [s, setS] = useState(() => ({
@@ -300,6 +302,53 @@ const SettingsForm = React.memo(
             <ArchiveRestore className="w-5 h-5 text-amber-500" /> 垃圾桶
           </button>
         </div>
+
+        {/* 系統版本與自動更新狀態 */}
+        {autoUpdate && (
+          <div className={`rounded-[1.5rem] border ${t.border} ${t.cardInner} shadow-sm p-4 space-y-3`}>
+            <div className="flex justify-between items-center">
+              <div>
+                <p className={`font-bold text-sm ${t.text} flex items-center gap-1.5`}>
+                  <RefreshCw className={`w-4 h-4 text-sky-500 ${autoUpdate.isChecking ? 'animate-spin' : ''}`} />
+                  系統自動更新
+                </p>
+                <p className={`text-[11px] font-bold ${t.textM} mt-0.5`}>
+                  目前版本：{autoUpdate.currentBuildId}
+                  {autoUpdate.lastCheckedAt
+                    ? ` · 上次檢查 ${autoUpdate.lastCheckedAt.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })}`
+                    : ''}
+                </p>
+              </div>
+              {autoUpdate.hasPendingUpdate && (
+                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-500">
+                  有新版本
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={autoUpdate.isChecking}
+                onClick={() => autoUpdate.checkForUpdates({ manual: true })}
+                className={`py-2.5 rounded-xl border ${t.border} ${t.bg} font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all disabled:opacity-50`}
+              >
+                {autoUpdate.isChecking ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-3.5 h-3.5 text-sky-500" />
+                )}
+                檢查更新
+              </button>
+              <button
+                type="button"
+                onClick={() => autoUpdate.applyUpdate()}
+                className="py-2.5 rounded-xl bg-sky-500/10 text-sky-500 border border-sky-500/20 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all hover:bg-sky-500/20"
+              >
+                {autoUpdate.hasPendingUpdate ? '立即套用新版' : '強制清除快取更新'}
+              </button>
+            </div>
+          </div>
+        )}
 
         <button
           onClick={() => onSave(s)}

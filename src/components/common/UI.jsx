@@ -1,5 +1,39 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, Lock, Wifi, WifiOff, Cloud } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Lock, Wifi, WifiOff, Cloud, RefreshCw, X } from 'lucide-react';
+
+export const UpdateBanner = React.memo(({ visible, countdown, onUpdate, onDismiss, t }) => {
+  if (!visible) return null;
+  return (
+    <div className="fixed top-20 left-0 right-0 z-[90] flex justify-center px-4 animate-in slide-in-from-top-4 duration-300 pointer-events-none">
+      <div
+        className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl border border-sky-500/30 ${t.cardInner} ${t.text} backdrop-blur-xl max-w-md w-full`}
+      >
+        <div className="p-2 rounded-xl bg-sky-500/15 text-sky-500 shrink-0">
+          <RefreshCw className="w-4 h-4 animate-spin" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="font-black text-xs sm:text-sm truncate">發現新版本！</p>
+          <p className={`text-[11px] font-bold ${t.textM}`}>
+            {countdown !== null ? `${countdown} 秒後自動套用更新...` : '關閉視窗後即可套用更新'}
+          </p>
+        </div>
+        <button
+          onClick={onUpdate}
+          className="px-3 py-1.5 rounded-xl bg-sky-500 text-white font-black text-xs shadow-sm active:scale-95 transition-all shrink-0"
+        >
+          立即更新
+        </button>
+        <button
+          onClick={onDismiss}
+          aria-label="稍後更新"
+          className={`p-1.5 rounded-lg ${t.textM} hover:text-rose-500 transition-colors shrink-0`}
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+});
 
 export const ToggleSwitch = React.memo(
   ({ checked, onChange, isDark, activeClass = 'bg-[#0EA5E9]' }) => (

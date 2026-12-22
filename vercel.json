@@ -13,9 +13,9 @@
       ]
     },
     {
-      "source": "/(sw\\.js|registerSW\\.js)",
+      "source": "/(sw\\.js|registerSW\\.js|version\\.json)",
       "headers": [
-        { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
       ]
     }
   ]

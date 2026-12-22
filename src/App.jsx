@@ -59,8 +59,10 @@ import {
   ToggleSwitch,
   NetworkStatusBadge,
   Toast,
-  ConfirmModal
+  ConfirmModal,
+  UpdateBanner
 } from './components/common/UI';
+import { useAutoUpdate } from './hooks/useAutoUpdate';
 import TxForm from './components/forms/TxForm';
 import AIForm from './components/forms/AIForm';
 import SettingsForm from './components/forms/SettingsForm';
@@ -228,81 +230,11 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [ui.confirm, ui.modal, updateUi]);
 
-  // PWA 背景更新偵測與安全自動重整
-  const [hasPendingUpdate, setHasPendingUpdate] = useState(false);
-  const activeModalRef = useRef(ui.modal);
-
-  useEffect(() => {
-    if (hasPendingUpdate && !ui.modal && !ui.confirm) {
-      localStorage.setItem('app_updated_flag', 'true');
-      window.location.reload();
-    }
-  }, [hasPendingUpdate, ui.modal, ui.confirm]);
-
-  useEffect(() => {
-    activeModalRef.current = ui.modal;
-  }, [ui.modal]);
-
-  useEffect(() => {
-    if (localStorage.getItem('app_updated_flag')) {
-      setTimeout(() => showToast('🎉 系統已成功更新至最新版本！'), 800);
-      localStorage.removeItem('app_updated_flag');
-    }
-    if (!('serviceWorker' in navigator)) return;
-
-    let isReloading = false;
-    const executeReload = () => {
-      if (isReloading) return;
-      isReloading = true;
-      localStorage.setItem('app_updated_flag', 'true');
-      window.location.reload();
-    };
-    const triggerSafeReload = () => {
-      if (activeModalRef.current) setHasPendingUpdate(true);
-      else executeReload();
-    };
-    const activateWaitingWorker = (reg) => {
-      if (reg?.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-    };
-
-    navigator.serviceWorker.addEventListener('controllerchange', triggerSafeReload);
-
-    const checkUpdate = async () => {
-      try {
-        const reg = await navigator.serviceWorker.getRegistration();
-        if (!reg) return;
-        activateWaitingWorker(reg);
-        reg.addEventListener('updatefound', () => {
-          const installingWorker = reg.installing;
-          if (!installingWorker) return;
-          installingWorker.addEventListener('statechange', () => {
-            if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-              activateWaitingWorker(reg);
-            }
-          });
-        });
-        await reg.update();
-        activateWaitingWorker(reg);
-      } catch (e) {
-        console.warn('自動更新檢查失敗:', e);
-      }
-    };
-
-    checkUpdate();
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') checkUpdate();
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    const interval = setInterval(() => {
-      if (document.visibilityState === 'hidden') checkUpdate();
-    }, 15 * 60 * 1000);
-
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      navigator.serviceWorker.removeEventListener('controllerchange', triggerSafeReload);
-    };
-  }, [showToast]);
+  // 雙引擎自動更新系統（version.json 版本比對 + Service Worker）
+  const autoUpdate = useAutoUpdate({
+    isBusy: Boolean(ui.modal || ui.confirm),
+    showToast
+  });
 
   // Firebase 匿名登入
   useEffect(() => {
@@ -1607,6 +1539,13 @@ export default function App() {
         >
           <ConfirmModal confirm={ui.confirm} updateUi={updateUi} t={t} />
           <Toast toast={ui.toast} t={t} />
+          <UpdateBanner
+            visible={autoUpdate.updateAvailable}
+            countdown={autoUpdate.countdown}
+            onUpdate={autoUpdate.applyUpdate}
+            onDismiss={autoUpdate.dismissUpdate}
+            t={t}
+          />
 
           {/* 頂部 Header */}
           <header
@@ -2042,6 +1981,7 @@ export default function App() {
                           onCategoryBudgets={() => updateUi({ modal: 'category_budgets' })}
                           onBackup={() => updateUi({ modal: 'backup' })}
                           onTrash={() => updateUi({ modal: 'trash' })}
+                          autoUpdate={autoUpdate}
                           t={t}
                         />
                       )}
