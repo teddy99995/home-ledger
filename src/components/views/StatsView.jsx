@@ -14,14 +14,15 @@ const StatsView = React.memo(
     ui,
     updateUi,
     settings,
-    data,
     activeAccounts,
     filteredBaseTxs,
+    filteredAllTxs,
     tStats,
     chartData,
     yearTrendData,
     payerStats,
-    totalAssets,
+    scopedTotalAssets,
+    selectedAccountName,
     settlement,
     isAiLoading,
     aiAnalysis,
@@ -174,13 +175,27 @@ const StatsView = React.memo(
         </div>
 
         {/* 互動式年度折線圖 */}
-        {ui.statsView === 'year' && <LineChart data={yearTrendData} t={t} />}
+        {ui.statsView === 'year' && (
+          <LineChart data={yearTrendData} scopeLabel={selectedAccountName} t={t} />
+        )}
 
-        {/* 近 6 個月收支長條對比 & 資產淨值趨勢（桌機雙欄） */}
+        {/* 近 6 個月收支長條對比 & 資產淨值/餘額趨勢（桌機雙欄） */}
         {ui.statsView !== 'calendar' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <MonthlyBarChart allTxs={data.tx} baseDate={ui.date} t={t} />
-            <NetWorthChart allTxs={data.tx} totalAssets={totalAssets} baseDate={ui.date} t={t} />
+            <MonthlyBarChart
+              allTxs={filteredAllTxs}
+              baseDate={ui.date}
+              scopeLabel={selectedAccountName}
+              t={t}
+            />
+            <NetWorthChart
+              allTxs={filteredAllTxs}
+              totalAssets={scopedTotalAssets}
+              baseDate={ui.date}
+              filterAccount={ui.filterAccount}
+              scopeLabel={selectedAccountName}
+              t={t}
+            />
           </div>
         )}
 

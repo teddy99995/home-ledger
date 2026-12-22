@@ -3,7 +3,7 @@ import { TrendingUp, BarChart3, Users, Landmark } from 'lucide-react';
 import { getLocalYYYYMM } from '../../utils/formatters';
 
 // 互動式年度收支趨勢折線圖（支援滑鼠懸停與觸控點擊 Tooltip）
-export const LineChart = React.memo(({ data, t }) => {
+export const LineChart = React.memo(({ data, scopeLabel, t }) => {
   const [activeIdx, setActiveIdx] = useState(null);
 
   if (!data || data.length === 0) return null;
@@ -27,6 +27,7 @@ export const LineChart = React.memo(({ data, t }) => {
       <div className="flex justify-between items-center">
         <h4 className={`font-black text-sm flex items-center gap-2 ${t.text}`}>
           <TrendingUp className="w-5 h-5 text-emerald-500" /> 年度收支趨勢
+          {scopeLabel && <span className={`text-xs font-bold ${t.primaryText}`}>· {scopeLabel}</span>}
         </h4>
         <div className="flex gap-3 text-xs font-bold">
           <span className="flex items-center gap-1 text-emerald-500">
@@ -153,7 +154,7 @@ export const LineChart = React.memo(({ data, t }) => {
 });
 
 // 互動式近 6 個月收支長條對比圖
-export const MonthlyBarChart = React.memo(({ allTxs, baseDate, t }) => {
+export const MonthlyBarChart = React.memo(({ allTxs, baseDate, scopeLabel, t }) => {
   const [selectedIdx, setSelectedIdx] = useState(5);
 
   const months = useMemo(() => {
@@ -179,11 +180,14 @@ export const MonthlyBarChart = React.memo(({ allTxs, baseDate, t }) => {
 
   return (
     <div className={`${t.cardInner} rounded-[2rem] p-5 border ${t.border} shadow-sm space-y-4`}>
-      <div className="flex justify-between items-center">
-        <h4 className={`font-black text-sm flex items-center gap-2 ${t.text}`}>
-          <BarChart3 className="w-5 h-5 text-indigo-500" /> 近 6 個月收支對比
+      <div className="flex justify-between items-center gap-2">
+        <h4 className={`font-black text-sm flex items-center gap-1.5 ${t.text} truncate`}>
+          <BarChart3 className="w-5 h-5 text-indigo-500 shrink-0" />
+          <span className="truncate">
+            近 6 個月收支對比{scopeLabel ? ` · ${scopeLabel}` : ''}
+          </span>
         </h4>
-        <div className="flex gap-3 text-[11px] font-bold">
+        <div className="flex gap-3 text-[11px] font-bold shrink-0">
           <span className="text-emerald-500">● 收入</span>
           <span className="text-rose-500">● 支出</span>
         </div>
@@ -237,28 +241,34 @@ export const MonthlyBarChart = React.memo(({ allTxs, baseDate, t }) => {
   );
 });
 
-// 資產淨值近 6 個月成長曲線（由目前總資產反推各月底淨值）
-export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, t }) => {
+// 資產淨值 / 單一帳戶餘額近 6 個月成長曲線（由目前餘額反推各月底數值）
+export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filterAccount, scopeLabel, t }) => {
   const [hoverIdx, setHoverIdx] = useState(null);
+  const isSingleAccount = Boolean(filterAccount && filterAccount !== 'all');
 
   const series = useMemo(() => {
     const nowYm = getLocalYYYYMM(baseDate);
-    // 計算各月份淨收支（收入 - 支出）
     const monthlyNet = {};
     allTxs.forEach((tx) => {
-      if (!tx.month || tx.type === 'transfer') return;
+      if (!tx.month) return;
       const amt = Number(tx.amount) || 0;
+      if (tx.type === 'transfer') {
+        if (!isSingleAccount) return;
+        let delta = 0;
+        if (tx.fromAccountId === filterAccount) delta -= amt;
+        if (tx.toAccountId === filterAccount) delta += amt;
+        if (delta !== 0) monthlyNet[tx.month] = (monthlyNet[tx.month] || 0) + delta;
+        return;
+      }
       monthlyNet[tx.month] = (monthlyNet[tx.month] || 0) + (tx.type === 'income' ? amt : -amt);
     });
 
-    // 建構近 6 個月清單（由最新往回推）
     const months = [];
     for (let offset = 0; offset < 6; offset++) {
       const d = new Date(baseDate.getFullYear(), baseDate.getMonth() - offset, 1);
       months.push({ ym: getLocalYYYYMM(d), label: `${d.getMonth() + 1}月` });
     }
 
-    // 扣掉 baseDate 之後的淨收支，得到 baseDate 當月底的近似資產
     let running = totalAssets;
     Object.entries(monthlyNet).forEach(([ym, net]) => {
       if (ym > nowYm) running -= net;
@@ -271,7 +281,7 @@ export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, t }) =
     });
 
     return points.reverse();
-  }, [allTxs, totalAssets, baseDate]);
+  }, [allTxs, totalAssets, baseDate, isSingleAccount, filterAccount]);
 
   if (series.length === 0) return null;
 
@@ -293,12 +303,15 @@ export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, t }) =
 
   return (
     <div className={`${t.cardInner} rounded-[2rem] p-5 border ${t.border} shadow-sm space-y-3`}>
-      <div className="flex justify-between items-center">
-        <h4 className={`font-black text-sm flex items-center gap-2 ${t.text}`}>
-          <Landmark className="w-5 h-5 text-sky-500" /> 資產淨值趨勢
+      <div className="flex justify-between items-center gap-2">
+        <h4 className={`font-black text-sm flex items-center gap-1.5 ${t.text} truncate`}>
+          <Landmark className="w-5 h-5 text-sky-500 shrink-0" />
+          <span className="truncate">
+            {isSingleAccount ? `帳戶餘額趨勢${scopeLabel ? ` · ${scopeLabel}` : ''}` : '資產淨值趨勢'}
+          </span>
         </h4>
         <span
-          className={`text-xs font-black px-2.5 py-1 rounded-full ${
+          className={`text-xs font-black px-2.5 py-1 rounded-full shrink-0 ${
             delta >= 0 ? 'bg-emerald-500/10 text-emerald-500' : 'bg-rose-500/10 text-rose-500'
           }`}
         >
@@ -307,7 +320,9 @@ export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, t }) =
       </div>
 
       <div className="flex justify-between items-baseline px-1">
-        <span className={`text-xs font-bold ${t.textM}`}>{active.ym} 淨值</span>
+        <span className={`text-xs font-bold ${t.textM}`}>
+          {active.ym} {isSingleAccount ? '餘額' : '淨值'}
+        </span>
         <span className={`text-2xl font-black ${t.text}`}>${active.value.toLocaleString()}</span>
       </div>
 

@@ -711,16 +711,34 @@ export default function App() {
       .sort((a, b) => b.value - a.value);
   }, [tStats, ui.chartView, data.categories]);
 
+  const filteredAllTxs = useMemo(() => {
+    let result = data.tx;
+    if (ui.filterAccount && ui.filterAccount !== 'all') {
+      result = result.filter(
+        (tx) =>
+          tx.accountId === ui.filterAccount ||
+          tx.fromAccountId === ui.filterAccount ||
+          tx.toAccountId === ui.filterAccount
+      );
+    }
+    if (ui.filterCurrency === 'twd') {
+      result = result.filter((tx) => !isForeignTx(tx));
+    } else if (ui.filterCurrency === 'foreign') {
+      result = result.filter((tx) => isForeignTx(tx));
+    }
+    return result;
+  }, [data.tx, ui.filterAccount, ui.filterCurrency]);
+
   const yearTrendData = useMemo(() => {
     if (ui.statsView !== 'year') return [];
     return Array.from({ length: 12 }).map((_, i) => {
       const m = `${cYear}-${String(i + 1).padStart(2, '0')}`;
-      const mmTx = yTx.filter((tx) => tx.month === m);
+      const mmTx = filteredBaseTxs.filter((tx) => tx.month === m);
       const inc = mmTx.filter((tx) => tx.type === 'income').reduce((s, tx) => s + tx.amount, 0);
       const exp = mmTx.filter((tx) => tx.type === 'expense').reduce((s, tx) => s + tx.amount, 0);
       return { month: i + 1, inc, exp };
     });
-  }, [yTx, cYear, ui.statsView]);
+  }, [filteredBaseTxs, cYear, ui.statsView]);
 
   const rollover = useMemo(() => {
     if (!settings.enableRollover) return { enabled: false, amt: 0, budget: settings.monthlyBudget };
@@ -1565,14 +1583,23 @@ export default function App() {
                 ui={ui}
                 updateUi={updateUi}
                 settings={settings}
-                data={data}
                 activeAccounts={activeAccounts}
                 filteredBaseTxs={filteredBaseTxs}
+                filteredAllTxs={filteredAllTxs}
                 tStats={tStats}
                 chartData={chartData}
                 yearTrendData={yearTrendData}
                 payerStats={payerStats}
-                totalAssets={totalAssets}
+                scopedTotalAssets={
+                  !ui.filterAccount || ui.filterAccount === 'all'
+                    ? totalAssets
+                    : accBal[ui.filterAccount] || 0
+                }
+                selectedAccountName={
+                  !ui.filterAccount || ui.filterAccount === 'all'
+                    ? null
+                    : data.accounts.find((a) => a.id === ui.filterAccount)?.name || null
+                }
                 settlement={settlement}
                 isAiLoading={isAiLoading}
                 aiAnalysis={aiAnalysis}
