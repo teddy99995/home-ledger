@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Sparkles,
   AlertTriangle,
@@ -8,8 +8,10 @@ import {
   ArchiveRestore,
   Trash2,
   Plus,
-  CreditCard
+  CreditCard,
+  CalendarClock
 } from 'lucide-react';
+import { calcCreditCardSummary } from '../../utils/formatters';
 
 const WalletsView = React.memo(
   ({
@@ -37,6 +39,15 @@ const WalletsView = React.memo(
     const liquidCash = usableBal - unpaidBillsTotal - unpaidSavingsTotal;
 
     const archivedAccounts = data.accounts.filter((a) => a.isArchived);
+
+    const creditCards = useMemo(() => {
+      return activeAccounts
+        .filter((a) => a.isCredit)
+        .map((card) => ({
+          ...card,
+          summary: calcCreditCardSummary(card, data.tx)
+        }));
+    }, [activeAccounts, data.tx]);
 
     return (
       <div className="space-y-6 animate-in fade-in duration-300">
@@ -75,6 +86,105 @@ const WalletsView = React.memo(
             } to-transparent rounded-full blur-[30px] pointer-events-none`}
           />
         </div>
+
+        {/* 信用卡帳單週期儀表板 */}
+        {creditCards.length > 0 && (
+          <div className="space-y-3">
+            <h3 className={`font-bold text-xs ${t.textM} px-2 flex items-center gap-1.5`}>
+              <CreditCard className="w-4 h-4 text-indigo-500" /> 信用卡帳單週期與分期總覽
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {creditCards.map((card) => {
+                const { summary } = card;
+                const totalCycleSpend = summary.billedAmount + summary.unbilledAmount;
+                const limitPct =
+                  card.monthlyLimit > 0
+                    ? Math.min(100, Math.round((totalCycleSpend / card.monthlyLimit) * 100))
+                    : 0;
+                const isDueSoon =
+                  summary.daysUntilPayment !== null && summary.daysUntilPayment <= 5;
+
+                return (
+                  <div
+                    key={card.id}
+                    className={`p-5 rounded-[1.75rem] border ${t.border} ${t.cardInner} shadow-sm space-y-3`}
+                  >
+                    <div className="flex justify-between items-center">
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-2xl">{card.icon}</span>
+                        <div>
+                          <h4 className="font-black text-sm">{card.name}</h4>
+                          <p className={`text-[10px] font-bold ${t.textM}`}>
+                            結帳日每月 {card.billingDay || '-'} 號 · 繳款日每月 {card.paymentDay || '-'} 號
+                          </p>
+                        </div>
+                      </div>
+                      {summary.daysUntilPayment !== null && (
+                        <span
+                          className={`text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 ${
+                            isDueSoon
+                              ? 'bg-rose-500/15 text-rose-500'
+                              : 'bg-indigo-500/10 text-indigo-500'
+                          }`}
+                        >
+                          <CalendarClock className="w-3 h-3" />
+                          {summary.daysUntilPayment === 0
+                            ? '今天繳款'
+                            : `${summary.daysUntilPayment} 天後繳款`}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className={`p-3 rounded-2xl ${t.bg} border ${t.border}`}>
+                        <p className={`text-[10px] font-bold ${t.textM}`}>
+                          本期已出帳 ({summary.billedRange})
+                        </p>
+                        <p className="font-black text-lg text-rose-500 mt-0.5">
+                          ${summary.billedAmount.toLocaleString()}
+                        </p>
+                      </div>
+                      <div className={`p-3 rounded-2xl ${t.bg} border ${t.border}`}>
+                        <p className={`text-[10px] font-bold ${t.textM}`}>
+                          未出帳消費 ({summary.unbilledRange})
+                        </p>
+                        <p className={`font-black text-lg ${t.text} mt-0.5`}>
+                          ${summary.unbilledAmount.toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+
+                    {card.monthlyLimit > 0 && (
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[10px] font-bold">
+                          <span className={t.textM}>額度使用率</span>
+                          <span className={limitPct >= 80 ? 'text-rose-500' : t.textM}>
+                            ${totalCycleSpend.toLocaleString()} / ${card.monthlyLimit.toLocaleString()} ({limitPct}%)
+                          </span>
+                        </div>
+                        <div className={`h-1.5 w-full rounded-full ${t.bg} overflow-hidden`}>
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${
+                              limitPct >= 80 ? 'bg-rose-500' : 'bg-indigo-500'
+                            }`}
+                            style={{ width: `${limitPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {summary.futureInstallmentCount > 0 && (
+                      <div className="flex justify-between items-center text-[11px] font-bold px-3 py-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                        <span>剩餘分期帳單：{summary.futureInstallmentCount} 期</span>
+                        <span>待繳總額 ${summary.futureInstallmentAmount.toLocaleString()}</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* 待處理快捷清單 */}
         {(unpaidBills.length > 0 || unpaidSavings.length > 0) && (

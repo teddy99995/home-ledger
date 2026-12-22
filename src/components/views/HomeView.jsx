@@ -24,6 +24,7 @@ import {
   Tag
 } from 'lucide-react';
 import { CURRENCY_COUNTRY_CODE, getCurrencyName } from '../../config/constants';
+import { calcPercentChange } from '../../utils/formatters';
 
 const HomeView = React.memo(
   ({
@@ -34,6 +35,7 @@ const HomeView = React.memo(
     activeAccounts,
     mTx,
     hStats,
+    prevMonthStats,
     fourSteps,
     paginatedTx,
     totalFilteredCount,
@@ -126,64 +128,88 @@ const HomeView = React.memo(
             </button>
           </div>
 
-          {/* 總收入與總支出 */}
-          <div className="grid grid-cols-2 gap-3 relative z-10 px-1">
-            <div
-              className={`p-4 sm:p-5 rounded-[2rem] border ${
-                ui.isDark
-                  ? 'border-[#10B981]/20 bg-gradient-to-br from-[#10B981]/10 to-transparent'
-                  : 'border-[#10B981]/30 bg-gradient-to-br from-[#10B981]/5 to-transparent'
-              } shadow-sm relative overflow-hidden flex flex-col justify-center items-center transition-all hover:shadow-md`}
-            >
-              <div
-                className={`absolute -right-4 -bottom-4 w-24 h-24 ${
-                  ui.isDark ? 'bg-[#10B981]/20' : 'bg-[#10B981]/10'
-                } rounded-full blur-[20px] pointer-events-none`}
-              />
-              <p
-                className={`text-xs font-bold ${
-                  ui.isDark ? 'text-[#10B981]/90' : 'text-[#10B981]/80'
-                } mb-2 flex items-center gap-1.5 z-10`}
-              >
-                <TrendingUp className="w-4 h-4" /> 總收入
-              </p>
-              <h2
-                className={`text-[1.6rem] sm:text-[1.75rem] leading-none font-extrabold ${
-                  ui.isDark ? 'text-[#10B981]' : 'text-[#22C55E]'
-                } drop-shadow-sm tracking-tight z-10`}
-              >
-                ${hStats.inc.toLocaleString()}
-              </h2>
-            </div>
+          {/* 總收入與總支出（含本月 vs 上月對比） */}
+          {(() => {
+            const incMom = !settings.travelMode && prevMonthStats ? calcPercentChange(hStats.inc, prevMonthStats.inc) : null;
+            const expMom = !settings.travelMode && prevMonthStats ? calcPercentChange(hStats.exp, prevMonthStats.exp) : null;
+            return (
+              <div className="grid grid-cols-2 gap-3 relative z-10 px-1">
+                <div
+                  className={`p-4 sm:p-5 rounded-[2rem] border ${
+                    ui.isDark
+                      ? 'border-[#10B981]/20 bg-gradient-to-br from-[#10B981]/10 to-transparent'
+                      : 'border-[#10B981]/30 bg-gradient-to-br from-[#10B981]/5 to-transparent'
+                  } shadow-sm relative overflow-hidden flex flex-col justify-center items-center transition-all hover:shadow-md`}
+                >
+                  <div
+                    className={`absolute -right-4 -bottom-4 w-24 h-24 ${
+                      ui.isDark ? 'bg-[#10B981]/20' : 'bg-[#10B981]/10'
+                    } rounded-full blur-[20px] pointer-events-none`}
+                  />
+                  <p
+                    className={`text-xs font-bold ${
+                      ui.isDark ? 'text-[#10B981]/90' : 'text-[#10B981]/80'
+                    } mb-2 flex items-center gap-1.5 z-10`}
+                  >
+                    <TrendingUp className="w-4 h-4" /> 總收入
+                  </p>
+                  <h2
+                    className={`text-[1.6rem] sm:text-[1.75rem] leading-none font-extrabold ${
+                      ui.isDark ? 'text-[#10B981]' : 'text-[#22C55E]'
+                    } drop-shadow-sm tracking-tight z-10`}
+                  >
+                    ${hStats.inc.toLocaleString()}
+                  </h2>
+                  {incMom !== null && (
+                    <span
+                      className={`mt-2 text-[10px] font-black px-2 py-0.5 rounded-full z-10 ${
+                        incMom >= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
+                      }`}
+                    >
+                      較上月 {incMom >= 0 ? `+${incMom}%` : `${incMom}%`}
+                    </span>
+                  )}
+                </div>
 
-            <div
-              className={`p-4 sm:p-5 rounded-[2rem] border ${
-                ui.isDark
-                  ? 'border-[#F43F5E]/20 bg-gradient-to-br from-[#F43F5E]/10 to-transparent'
-                  : 'border-[#F43F5E]/20 bg-gradient-to-br from-[#F43F5E]/5 to-transparent'
-              } shadow-sm relative overflow-hidden flex flex-col justify-center items-center transition-all hover:shadow-md`}
-            >
-              <div
-                className={`absolute -right-4 -bottom-4 w-24 h-24 ${
-                  ui.isDark ? 'bg-[#F43F5E]/20' : 'bg-[#F43F5E]/10'
-                } rounded-full blur-[20px] pointer-events-none`}
-              />
-              <p
-                className={`text-xs font-bold ${
-                  ui.isDark ? 'text-[#F43F5E]/90' : 'text-[#F43F5E]/70'
-                } mb-2 flex items-center gap-1.5 z-10`}
-              >
-                <TrendingDown className="w-4 h-4" /> 總支出
-              </p>
-              <h2
-                className={`text-[1.6rem] sm:text-[1.75rem] leading-none font-extrabold ${
-                  ui.isDark ? 'text-[#F43F5E]' : 'text-[#FB7185]'
-                } drop-shadow-sm tracking-tight z-10`}
-              >
-                ${hStats.exp.toLocaleString()}
-              </h2>
-            </div>
-          </div>
+                <div
+                  className={`p-4 sm:p-5 rounded-[2rem] border ${
+                    ui.isDark
+                      ? 'border-[#F43F5E]/20 bg-gradient-to-br from-[#F43F5E]/10 to-transparent'
+                      : 'border-[#F43F5E]/20 bg-gradient-to-br from-[#F43F5E]/5 to-transparent'
+                  } shadow-sm relative overflow-hidden flex flex-col justify-center items-center transition-all hover:shadow-md`}
+                >
+                  <div
+                    className={`absolute -right-4 -bottom-4 w-24 h-24 ${
+                      ui.isDark ? 'bg-[#F43F5E]/20' : 'bg-[#F43F5E]/10'
+                    } rounded-full blur-[20px] pointer-events-none`}
+                  />
+                  <p
+                    className={`text-xs font-bold ${
+                      ui.isDark ? 'text-[#F43F5E]/90' : 'text-[#F43F5E]/70'
+                    } mb-2 flex items-center gap-1.5 z-10`}
+                  >
+                    <TrendingDown className="w-4 h-4" /> 總支出
+                  </p>
+                  <h2
+                    className={`text-[1.6rem] sm:text-[1.75rem] leading-none font-extrabold ${
+                      ui.isDark ? 'text-[#F43F5E]' : 'text-[#FB7185]'
+                    } drop-shadow-sm tracking-tight z-10`}
+                  >
+                    ${hStats.exp.toLocaleString()}
+                  </h2>
+                  {expMom !== null && (
+                    <span
+                      className={`mt-2 text-[10px] font-black px-2 py-0.5 rounded-full z-10 ${
+                        expMom <= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
+                      }`}
+                    >
+                      較上月 {expMom >= 0 ? `+${expMom}%` : `${expMom}%`}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* 實際結餘 */}
           <div className="flex flex-col px-2 relative z-10">

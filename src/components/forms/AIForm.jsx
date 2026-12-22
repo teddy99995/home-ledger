@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronLeft, Mic, MicOff, Loader2, Sparkles } from 'lucide-react';
+import { ChevronLeft, Mic, MicOff, Loader2, Sparkles, Check, Trash2 } from 'lucide-react';
 import { getLocalYYYYMMDD, getLocalHHmm } from '../../utils/formatters';
 import { hasGeminiKey, parseNaturalLanguageTx } from '../../services/ai';
 
-const AIForm = React.memo(({ cats, accounts, onBack, onSave, showToast, t }) => {
+const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showToast, t }) => {
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [parsedItems, setParsedItems] = useState([]);
   const recognitionRef = useRef(null);
 
   useEffect(() => {
@@ -49,23 +50,55 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, showToast, t }) => 
     if (!text.trim()) return;
     setLoading(true);
     try {
-      const result = await parseNaturalLanguageTx({ text, cats, accounts });
-      const acc = accounts.find((a) => a.id === result.accountId) || accounts[0];
-      const autoPayer = acc ? acc.type : 'joint';
+      const items = await parseNaturalLanguageTx({ text, cats, accounts });
+      if (!items || items.length === 0) {
+        showToast('無法辨識出有效消費項目，請再描述清楚一點', 'error');
+        return;
+      }
 
-      onSave({
-        amount: result.amount || 0,
-        category: result.category || cats?.expense?.[0]?.name || '其他',
-        type: result.type || 'expense',
-        accountId: acc?.id || '',
-        payer: autoPayer,
-        split: 'none',
-        splitRatio: null,
-        note: result.note || '',
-        tags: ['AI記帳'],
-        recordDate: getLocalYYYYMMDD(new Date()),
-        recordTime: getLocalHHmm(new Date())
-      });
+      const todayStr = getLocalYYYYMMDD(new Date());
+      const nowTime = getLocalHHmm(new Date());
+
+      const normalized = items
+        .filter((r) => Number(r.amount) > 0)
+        .map((r, idx) => {
+          const acc = accounts.find((a) => a.id === r.accountId) || accounts[0];
+          const type = ['expense', 'income', 'transfer'].includes(r.type) ? r.type : 'expense';
+          const fallbackCat =
+            type === 'income'
+              ? cats?.income?.[0]?.name || '薪資'
+              : cats?.expense?.[0]?.name || '其他';
+          return {
+            _key: `${Date.now()}_${idx}`,
+            amount: Number(r.amount),
+            category: r.category || fallbackCat,
+            type,
+            accountId: acc?.id || '',
+            accountName: acc?.name || '預設帳戶',
+            payer: acc ? acc.type : 'joint',
+            split: 'none',
+            splitRatio: null,
+            note: r.note || '',
+            tags: ['AI記帳'],
+            recordDate: r.date && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : todayStr,
+            recordTime: nowTime
+          };
+        });
+
+      if (normalized.length === 0) {
+        showToast('未解析到有效金額，請確認輸入內容', 'error');
+        return;
+      }
+
+      if (normalized.length === 1) {
+        const single = { ...normalized[0] };
+        delete single._key;
+        delete single.accountName;
+        onSave(single);
+      } else {
+        setParsedItems(normalized);
+        showToast(`已解析出 ${normalized.length} 筆紀錄，請確認後一鍵入帳！`);
+      }
     } catch (e) {
       showToast(`AI 解析失敗: ${e.message}`, 'error');
     } finally {
@@ -73,39 +106,117 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, showToast, t }) => 
     }
   };
 
+  const handleConfirmBatch = async () => {
+    if (parsedItems.length === 0) return;
+    const cleaned = parsedItems.map((item) => {
+      const copy = { ...item };
+      delete copy._key;
+      delete copy.accountName;
+      return copy;
+    });
+    if (onBatchSave) {
+      await onBatchSave(cleaned);
+    } else {
+      for (const item of cleaned) {
+        await onSave(item);
+      }
+    }
+    setParsedItems([]);
+  };
+
   return (
     <div className="space-y-4 flex flex-col h-full pb-8">
       <button
         onClick={onBack}
-        className={`text-sm font-bold ${t.textM} mb-2 flex items-center gap-1.5 shrink-0 hover:text-indigo-500 transition-colors`}
+        className={`text-sm font-bold ${t.textM} mb-1 flex items-center gap-1.5 shrink-0 hover:text-indigo-500 transition-colors`}
       >
         <ChevronLeft className="w-4 h-4" /> 返回手動記帳
       </button>
-      <div className="relative flex-1 min-h-[220px]">
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="點擊右下角麥克風說話，例如：「昨天去全聯買便當花了 200，老婆付的...」"
-          className={`w-full h-full min-h-[220px] p-6 rounded-[2rem] font-bold text-xl resize-none focus:ring-2 ${t.ring} ${t.bg} border ${t.border} outline-none shadow-inner transition-all`}
-        />
-        <button
-          onClick={toggleListening}
-          className={`absolute bottom-6 right-6 p-5 rounded-full shadow-[0_10px_25px_rgba(0,0,0,0.15)] transition-all ${
-            isListening
-              ? 'bg-rose-500 text-white animate-pulse scale-110'
-              : `${t.primary} ${t.primaryBtnText} hover:scale-105 active:scale-95`
-          }`}
-        >
-          {isListening ? <MicOff className="w-7 h-7" /> : <Mic className="w-7 h-7" />}
-        </button>
-      </div>
-      <button
-        onClick={handleParse}
-        disabled={loading || !text.trim()}
-        className={`w-full py-5 rounded-2xl font-black text-xl ${t.primary} ${t.primaryBtnText} flex justify-center items-center gap-2 mt-3 shrink-0 shadow-lg disabled:opacity-50 active:scale-95 transition-all hover:brightness-110`}
-      >
-        {loading ? <Loader2 className="animate-spin w-6 h-6" /> : <Sparkles className="w-6 h-6" />} 交給 AI 自動解析
-      </button>
+
+      {parsedItems.length > 0 ? (
+        <div className="space-y-3 flex-1 flex flex-col">
+          <div className="flex justify-between items-center px-1">
+            <span className={`font-black text-sm ${t.text}`}>
+              ✨ AI 解析結果（共 {parsedItems.length} 筆）
+            </span>
+            <button
+              onClick={() => setParsedItems([])}
+              className="text-xs font-bold text-rose-500 hover:underline"
+            >
+              重新輸入
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto space-y-2.5 hide-scrollbar">
+            {parsedItems.map((item) => (
+              <div
+                key={item._key}
+                className={`p-4 rounded-2xl border ${t.border} ${t.bg} flex justify-between items-center gap-3 shadow-sm`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-extrabold text-sm">{item.category}</span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${t.cardInner} border ${t.border} ${t.textM}`}>
+                      {item.accountName}
+                    </span>
+                  </div>
+                  <p className={`text-xs font-bold ${t.textM} truncate mt-1`}>
+                    {item.recordDate} {item.note && `· ${item.note}`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <span
+                    className={`font-black text-lg ${
+                      item.type === 'income' ? 'text-emerald-500' : 'text-rose-500'
+                    }`}
+                  >
+                    {item.type === 'income' ? '+' : '-'}${item.amount.toLocaleString()}
+                  </span>
+                  <button
+                    onClick={() => setParsedItems((prev) => prev.filter((x) => x._key !== item._key))}
+                    className="p-1.5 rounded-full text-stone-400 hover:text-rose-500"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <button
+            onClick={handleConfirmBatch}
+            className={`w-full py-5 rounded-2xl font-black text-lg ${t.primary} ${t.primaryBtnText} flex justify-center items-center gap-2 shadow-lg active:scale-95 transition-all hover:brightness-110`}
+          >
+            <Check className="w-6 h-6" /> 一鍵全部入帳（{parsedItems.length} 筆）
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="relative flex-1 min-h-[220px]">
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="支援一次說多筆！例如：「早餐 80、加油 1000，還有昨天全聯買菜 450 老婆付的」"
+              className={`w-full h-full min-h-[220px] p-6 rounded-[2rem] font-bold text-lg sm:text-xl resize-none focus:ring-2 ${t.ring} ${t.bg} border ${t.border} outline-none shadow-inner transition-all`}
+            />
+            <button
+              onClick={toggleListening}
+              className={`absolute bottom-6 right-6 p-5 rounded-full shadow-[0_10px_25px_rgba(0,0,0,0.15)] transition-all ${
+                isListening
+                  ? 'bg-rose-500 text-white animate-pulse scale-110'
+                  : `${t.primary} ${t.primaryBtnText} hover:scale-105 active:scale-95`
+              }`}
+            >
+              {isListening ? <MicOff className="w-7 h-7" /> : <Mic className="w-7 h-7" />}
+            </button>
+          </div>
+          <button
+            onClick={handleParse}
+            disabled={loading || !text.trim()}
+            className={`w-full py-5 rounded-2xl font-black text-xl ${t.primary} ${t.primaryBtnText} flex justify-center items-center gap-2 mt-3 shrink-0 shadow-lg disabled:opacity-50 active:scale-95 transition-all hover:brightness-110`}
+          >
+            {loading ? <Loader2 className="animate-spin w-6 h-6" /> : <Sparkles className="w-6 h-6" />} 交給 AI 自動解析（支援多筆）
+          </button>
+        </>
+      )}
     </div>
   );
 });

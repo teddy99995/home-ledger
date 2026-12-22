@@ -10,7 +10,8 @@ import {
   Edit3,
   Trash2,
   Plus,
-  CheckCircle2
+  CheckCircle2,
+  ReceiptText
 } from 'lucide-react';
 import { getLocalYYYYMM, calculateDaysDiff } from '../../utils/formatters';
 
@@ -25,6 +26,7 @@ const LifeView = React.memo(
     onResetAllBillsAndSavings,
     onAddShoppingItem,
     onToggleShoppingItem,
+    onShoppingToTx,
     onDeleteItem,
     confirmAction,
     confirmDel,
@@ -240,10 +242,22 @@ const LifeView = React.memo(
                       {s.text}
                     </span>
                   </div>
-                  <Trash2
-                    onClick={() => confirmDel('刪除物品？', () => onDeleteItem('shared_shopping', s.id))}
-                    className={`w-5 h-5 ${t.textM} hover:text-red-500 cursor-pointer transition-colors`}
-                  />
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => onShoppingToTx(s)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 ${
+                        s.completed
+                          ? `${t.bg} border ${t.border} ${t.textM} hover:${t.primaryText}`
+                          : `${t.primary} ${t.primaryBtnText} shadow-sm`
+                      } active:scale-95 transition-all`}
+                    >
+                      <ReceiptText className="w-3.5 h-3.5" /> 記帳
+                    </button>
+                    <Trash2
+                      onClick={() => confirmDel('刪除物品？', () => onDeleteItem('shared_shopping', s.id))}
+                      className={`w-5 h-5 ${t.textM} hover:text-red-500 cursor-pointer transition-colors`}
+                    />
+                  </div>
                 </div>
               ))
             )}

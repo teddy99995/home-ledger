@@ -36,14 +36,16 @@ const TxForm = React.memo(
     ui,
     mTx
   }) => {
+    const isEdit = Boolean(initialData?.id);
     const [data, setData] = useState({
       id: initialData?.id,
+      _shoppingId: initialData?._shoppingId,
       type: initialData?.type || 'expense',
       category: initialData?.category || (cats.expense?.[0]?.name || '餐飲'),
       accountId: initialData?.accountId || (accounts[0]?.id || ''),
       fromAccountId: initialData?.fromAccountId || (accounts[0]?.id || ''),
       toAccountId: initialData?.toAccountId || (accounts[1]?.id || ''),
-      amount: initialData ? String(initialData.amount) : '',
+      amount: initialData?.amount ? String(initialData.amount) : '',
       note: initialData?.note || '',
       tags: initialData?.tags || [],
       isNonEssential: initialData?.isNonEssential || false,
@@ -66,7 +68,9 @@ const TxForm = React.memo(
       }
     };
 
-    const [splitBill, setSplitBill] = useState(initialData ? initialData.split !== 'none' : false);
+    const [splitBill, setSplitBill] = useState(
+      initialData?.split ? initialData.split !== 'none' : false
+    );
     const [splitType, setSplitType] = useState(initialData?.splitMode || 'ratio');
     const [splitRatio, setSplitRatio] = useState(initialData?.splitRatio?.h ?? 50);
     const [splitExactH, setSplitExactH] = useState(initialData?.splitExact?.h ?? '');
@@ -278,7 +282,7 @@ const TxForm = React.memo(
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 space-y-3 pb-6 hide-scrollbar relative">
           {/* 1. 頂部微縮列：AI & 範本 */}
           <div className="flex items-center gap-3 pt-3">
-            {!initialData && (
+            {!isEdit && (
               <button
                 onClick={onAI}
                 className={`shrink-0 py-2.5 px-4 rounded-[1rem] text-xs font-bold flex justify-center items-center gap-1.5 ${t.primary} ${t.primaryBtnText} shadow-md active:scale-95 transition-all hover:brightness-110`}
@@ -674,7 +678,7 @@ const TxForm = React.memo(
             </div>
           )}
 
-          {initialData && (
+          {isEdit && (
             <div className="pt-2">
               <button
                 onClick={(e) => {
@@ -811,7 +815,7 @@ const TxForm = React.memo(
               onClick={submit}
               className={`w-full py-4 rounded-[1.25rem] font-black text-xl ${t.primaryBtnText} shadow-lg active:scale-95 transition-all hover:brightness-110 ${t.primary}`}
             >
-              確認{initialData ? '修改' : '記帳'}
+              確認{isEdit ? '修改' : '記帳'}
             </button>
           </div>
         </div>

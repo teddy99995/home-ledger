@@ -34,7 +34,8 @@ import {
   calculateDaysDiff,
   isForeignTx,
   calcStats,
-  calcPayerStats
+  calcPayerStats,
+  calcCreditCardSummary
 } from './utils/formatters';
 import { deserializeValue } from './utils/backup';
 import {
@@ -52,7 +53,7 @@ import {
   arrayUnion,
   commitInBatches
 } from './services/firebase';
-import { hasGeminiKey, generateFinancialAdvice } from './services/ai';
+import { hasGeminiKey, generateFinancialAdvice, askFinancialAssistant } from './services/ai';
 
 import {
   ToggleSwitch,
@@ -65,6 +66,7 @@ import AIForm from './components/forms/AIForm';
 import SettingsForm from './components/forms/SettingsForm';
 import CategoryBudgetModal from './components/forms/CategoryBudgetModal';
 import BackupRestoreModal from './components/forms/BackupRestoreModal';
+import MonthlySummaryCardModal from './components/forms/MonthlySummaryCardModal';
 import {
   CategoryForm,
   DatePickerModal,
@@ -147,6 +149,8 @@ export default function App() {
   const [dismissedAlerts, setDismissedAlerts] = useState([]);
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [aiAnalysis, setAiAnalysis] = useState('');
+  const [isAiQaLoading, setIsAiQaLoading] = useState(false);
+  const [aiQaAnswer, setAiQaAnswer] = useState('');
   const processedRecurring = useRef(false);
 
   const updateUi = useCallback((updates) => {
@@ -772,12 +776,20 @@ export default function App() {
     [accBal]
   );
 
+  const prevMonthStats = useMemo(() => {
+    const prevDate = new Date(ui.date.getFullYear(), ui.date.getMonth() - 1, 1);
+    const pYm = getLocalYYYYMM(prevDate);
+    const pTxs = filteredAllTxs.filter((tx) => tx.month === pYm);
+    return calcStats(pTxs);
+  }, [filteredAllTxs, ui.date]);
+
   const settlement = useMemo(() => {
     let hOwesW = 0;
     let wOwesH = 0;
+    const txIds = [];
 
     baseTxs.forEach((tx) => {
-      if (tx.type !== 'expense' || tx.split === 'none') return;
+      if (tx.type !== 'expense' || tx.split === 'none' || tx.isSettled) return;
       let ratioH = 0.5;
       let ratioW = 0.5;
       let exactH = null;
@@ -793,18 +805,29 @@ export default function App() {
         }
       }
 
-      if (tx.payer === 'husband') wOwesH += exactW !== null ? exactW : tx.amount * ratioW;
-      else if (tx.payer === 'wife') hOwesW += exactH !== null ? exactH : tx.amount * ratioH;
+      if (tx.payer === 'husband') {
+        wOwesH += exactW !== null ? exactW : tx.amount * ratioW;
+        txIds.push(tx.id);
+      } else if (tx.payer === 'wife') {
+        hOwesW += exactH !== null ? exactH : tx.amount * ratioH;
+        txIds.push(tx.id);
+      }
     });
 
     const netWifeOwesHusband = wOwesH - hOwesW;
     if (netWifeOwesHusband > 0.01) {
-      return { status: 'unsettled', who: 'wife', to: 'husband', amt: netWifeOwesHusband };
+      return { status: 'unsettled', who: 'wife', to: 'husband', amt: netWifeOwesHusband, txIds };
     }
     if (netWifeOwesHusband < -0.01) {
-      return { status: 'unsettled', who: 'husband', to: 'wife', amt: Math.abs(netWifeOwesHusband) };
+      return {
+        status: 'unsettled',
+        who: 'husband',
+        to: 'wife',
+        amt: Math.abs(netWifeOwesHusband),
+        txIds
+      };
     }
-    return { status: 'settled' };
+    return { status: 'settled', txIds: [] };
   }, [baseTxs]);
 
   const rawAlerts = useMemo(() => {
@@ -843,6 +866,28 @@ export default function App() {
           });
         }
       });
+      // 信用卡繳款日到期提醒
+      activeAccounts
+        .filter((acc) => acc.isCredit && acc.paymentDay)
+        .forEach((card) => {
+          const summary = calcCreditCardSummary(card, data.tx);
+          if (
+            summary.daysUntilPayment !== null &&
+            summary.daysUntilPayment >= 0 &&
+            summary.daysUntilPayment <= notifyDays &&
+            summary.billedAmount > 0
+          ) {
+            a.push({
+              id: `cc_${card.id}`,
+              icon: card.icon || '💳',
+              title: '信用卡繳款日提醒',
+              desc: `${card.name} 本期已出帳 $${summary.billedAmount.toLocaleString()}，將在 ${
+                summary.daysUntilPayment === 0 ? '今天' : `${summary.daysUntilPayment} 天後`
+              } 繳款截止`,
+              targetTab: 'wallets'
+            });
+          }
+        });
     }
 
     if (settings.notifyEvents) {
@@ -893,7 +938,7 @@ export default function App() {
     });
 
     return a;
-  }, [data.bills, data.savings, data.events, settings, mTx, hStats.expCat]);
+  }, [data.bills, data.savings, data.events, data.tx, activeAccounts, settings, mTx, hStats.expCat]);
 
   const activeAlerts = useMemo(
     () => rawAlerts.filter((a) => !dismissedAlerts.includes(a.id)),
@@ -1146,14 +1191,86 @@ export default function App() {
     setIsAiLoading(true);
     setAiAnalysis('');
     try {
-      const advice = await generateFinancialAdvice({ tStats, settlement });
+      const advice = await generateFinancialAdvice({ tStats, settlement, prevStats: prevMonthStats });
       setAiAnalysis(advice);
     } catch (err) {
       setAiAnalysis(`AI 服務連線異常：${err.message}`);
     } finally {
       setIsAiLoading(false);
     }
-  }, [showToast, tStats, settlement]);
+  }, [showToast, tStats, settlement, prevMonthStats]);
+
+  const handleAskAI = useCallback(
+    async (question) => {
+      if (!hasGeminiKey()) return showToast('尚未設定 VITE_GEMINI_API_KEY 環境變數', 'error');
+      setIsAiQaLoading(true);
+      setAiQaAnswer('');
+      try {
+        const answer = await askFinancialAssistant({
+          question,
+          allTxs: filteredAllTxs,
+          accounts: activeAccounts,
+          settings
+        });
+        setAiQaAnswer(answer);
+      } catch (err) {
+        setAiQaAnswer(`AI 助理回覆失敗：${err.message}`);
+      } finally {
+        setIsAiQaLoading(false);
+      }
+    },
+    [showToast, filteredAllTxs, activeAccounts, settings]
+  );
+
+  // 代墊一鍵結清並自動建立轉帳紀錄
+  const handleSettleNow = useCallback(() => {
+    if (settlement.status !== 'unsettled') return;
+    const amt = Math.round(settlement.amt);
+    const fromLabel = settlement.who === 'husband' ? '老公' : '老婆';
+    const toLabel = settlement.to === 'husband' ? '老公' : '老婆';
+    confirmAction(
+      `確定執行「${fromLabel} 轉給 ${toLabel} $${amt.toLocaleString()}」並將本期 ${settlement.txIds?.length || 0} 筆代墊標記為已結清嗎？`,
+      async () => {
+        const fromAcc =
+          activeAccounts.find((a) => a.type === settlement.who) || activeAccounts[0];
+        const toAcc =
+          activeAccounts.find((a) => a.type === settlement.to && a.id !== fromAcc?.id) ||
+          activeAccounts.find((a) => a.id !== fromAcc?.id) ||
+          fromAcc;
+
+        const today = new Date();
+        if (fromAcc && toAcc && fromAcc.id !== toAcc.id) {
+          await addDoc(getCol('shared_ledger'), {
+            type: 'transfer',
+            category: '',
+            fromAccountId: fromAcc.id,
+            toAccountId: toAcc.id,
+            accountId: fromAcc.id,
+            amount: amt,
+            note: `代墊結清 (${fromLabel}➔${toLabel})`,
+            date: getLocalYYYYMMDD(today),
+            month: getLocalYYYYMM(today),
+            recordTime: getLocalHHmm(today),
+            payer: settlement.who,
+            split: 'none',
+            tags: ['代墊結清'],
+            createdAt: serverTimestamp(),
+            createdBy: user ? user.uid : 'unknown'
+          });
+        }
+
+        if (settlement.txIds && settlement.txIds.length > 0) {
+          const ops = settlement.txIds.map((id) => ({
+            type: 'update',
+            ref: getDocRef('shared_ledger', id),
+            data: { isSettled: true, settledAt: serverTimestamp() }
+          }));
+          await commitInBatches(ops);
+        }
+        showToast('🎉 已完成代墊結清並建立轉帳紀錄！');
+      }
+    );
+  }, [settlement, confirmAction, activeAccounts, user, showToast]);
 
   const handleOpenTx = useCallback(
     (tx = null) => {
@@ -1162,9 +1279,56 @@ export default function App() {
     [updateUi]
   );
 
+  // 購物清單一鍵轉記帳
+  const handleShoppingToTx = useCallback(
+    (item) => {
+      const shopCat =
+        data.categories.expense?.find((c) => c.name === '購物')?.name ||
+        data.categories.expense?.[0]?.name ||
+        '購物';
+      updateUi({
+        modal: 'tx',
+        selectedTx: {
+          _shoppingId: item.id,
+          type: 'expense',
+          category: shopCat,
+          note: item.text,
+          tags: ['採買清單']
+        }
+      });
+    },
+    [data.categories.expense, updateUi]
+  );
+
+  // AI 語音多筆批次入帳
+  const handleBatchAiSave = useCallback(
+    async (items) => {
+      try {
+        for (const item of items) {
+          const { recordDate, recordTime, ...payload } = item;
+          const dStr = recordDate || getLocalYYYYMMDD(new Date());
+          await addDoc(getCol('shared_ledger'), {
+            ...payload,
+            date: dStr,
+            month: dStr.substring(0, 7),
+            recordTime: recordTime || getLocalHHmm(new Date()),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+            createdBy: user ? user.uid : 'unknown'
+          });
+        }
+        showToast(`✨ 已批次寫入 ${items.length} 筆 AI 記帳！`);
+        updateUi({ modal: null, selectedTx: null });
+      } catch (err) {
+        showToast(`批次入帳失敗: ${err.message}`, 'error');
+      }
+    },
+    [user, showToast, updateUi]
+  );
+
   const handleTxSave = useCallback(
     async (txData) => {
-      const { id, recordDate, recordTime, installment = 1, ...payload } = txData;
+      const { id, _shoppingId, recordDate, recordTime, installment = 1, ...payload } = txData;
       payload.updatedAt = serverTimestamp();
       const baseDateStr = recordDate || getLocalYYYYMMDD(ui.date);
       payload.recordTime = recordTime || getLocalHHmm(new Date());
@@ -1193,6 +1357,9 @@ export default function App() {
                 createdAt: serverTimestamp(),
                 createdBy: user ? user.uid : 'unknown'
               });
+            }
+            if (_shoppingId) {
+              await updateDoc(getDocRef('shared_shopping', _shoppingId), { completed: true }).catch(() => {});
             }
             showToast(`記帳成功${installment > 1 ? ` (已分 ${installment} 期自動入帳)` : ''}`);
           } catch {
@@ -1343,54 +1510,56 @@ export default function App() {
 
   const modalTitle =
     ui.modal === 'tx'
-      ? ui.selectedTx
+      ? ui.selectedTx?.id
         ? '修改紀錄'
         : '新增紀錄'
       : ui.modal === 'ai'
         ? 'AI 語音與智慧記帳'
-        : ui.modal === 'date'
-          ? '選擇年份與月份'
-          : ui.modal === 'fx_calc'
-            ? '外匯計算機'
-            : ui.modal === 'saving'
-              ? '新增存錢計畫'
-              : ui.modal === 'bill'
-                ? ui.selectedItem
-                  ? '修改固定帳單'
-                  : '新增固定帳單'
-                : ui.modal === 'account'
+        : ui.modal === 'summary_card'
+          ? '家庭財務小結分享卡'
+          : ui.modal === 'date'
+            ? '選擇年份與月份'
+            : ui.modal === 'fx_calc'
+              ? '外匯計算機'
+              : ui.modal === 'saving'
+                ? '新增存錢計畫'
+                : ui.modal === 'bill'
                   ? ui.selectedItem
-                    ? '修改帳戶'
-                    : '新增帳戶'
-                  : ui.modal === 'note'
+                    ? '修改固定帳單'
+                    : '新增固定帳單'
+                  : ui.modal === 'account'
                     ? ui.selectedItem
-                      ? '編輯記事'
-                      : '新增記事'
-                    : ui.modal === 'event'
-                      ? '新增重要日子'
-                      : ui.modal === 'goal'
-                        ? '新增夢想目標'
-                        : ui.modal === 'fund'
-                          ? '存入夢想資金'
-                          : ui.modal === 'tags'
-                            ? '標籤篩選與管理'
-                            : ui.modal === 'recurring'
-                              ? '週期性自動記帳'
-                              : ui.modal === 'settings'
-                                ? '設定與管理'
-                                : ui.modal === 'barcode'
-                                  ? '發票載具'
-                                  : ui.modal === 'notify'
-                                    ? '推播與通知'
-                                    : ui.modal === 'categories'
-                                      ? '自訂分類管理'
-                                      : ui.modal === 'category_budgets'
-                                        ? '分類預算上限'
-                                        : ui.modal === 'backup'
-                                          ? '資料備份與匯入'
-                                          : ui.modal === 'trash'
-                                            ? '垃圾桶與還原'
-                                            : '選單';
+                      ? '修改帳戶'
+                      : '新增帳戶'
+                    : ui.modal === 'note'
+                      ? ui.selectedItem
+                        ? '編輯記事'
+                        : '新增記事'
+                      : ui.modal === 'event'
+                        ? '新增重要日子'
+                        : ui.modal === 'goal'
+                          ? '新增夢想目標'
+                          : ui.modal === 'fund'
+                            ? '存入夢想資金'
+                            : ui.modal === 'tags'
+                              ? '標籤篩選與管理'
+                              : ui.modal === 'recurring'
+                                ? '週期性自動記帳'
+                                : ui.modal === 'settings'
+                                  ? '設定與管理'
+                                  : ui.modal === 'barcode'
+                                    ? '發票載具'
+                                    : ui.modal === 'notify'
+                                      ? '推播與通知'
+                                      : ui.modal === 'categories'
+                                        ? '自訂分類管理'
+                                        : ui.modal === 'category_budgets'
+                                          ? '分類預算上限'
+                                          : ui.modal === 'backup'
+                                            ? '資料備份與匯入'
+                                            : ui.modal === 'trash'
+                                              ? '垃圾桶與還原'
+                                              : '選單';
 
   return (
     <React.Fragment>
@@ -1537,6 +1706,7 @@ export default function App() {
                 activeAccounts={activeAccounts}
                 mTx={mTx}
                 hStats={hStats}
+                prevMonthStats={prevMonthStats}
                 fourSteps={fourSteps}
                 paginatedTx={paginatedTx}
                 totalFilteredCount={displayTx.length}
@@ -1587,6 +1757,7 @@ export default function App() {
                 filteredBaseTxs={filteredBaseTxs}
                 filteredAllTxs={filteredAllTxs}
                 tStats={tStats}
+                prevMonthStats={prevMonthStats}
                 chartData={chartData}
                 yearTrendData={yearTrendData}
                 payerStats={payerStats}
@@ -1601,9 +1772,13 @@ export default function App() {
                     : data.accounts.find((a) => a.id === ui.filterAccount)?.name || null
                 }
                 settlement={settlement}
+                onSettleNow={handleSettleNow}
                 isAiLoading={isAiLoading}
                 aiAnalysis={aiAnalysis}
                 handleCallAI={handleCallAI}
+                onAskAI={handleAskAI}
+                aiQaAnswer={aiQaAnswer}
+                isAiQaLoading={isAiQaLoading}
                 handleOpenTx={handleOpenTx}
                 t={t}
               />
@@ -1657,6 +1832,7 @@ export default function App() {
                 onToggleShoppingItem={(id, completed) =>
                   updateDoc(getDocRef('shared_shopping', id), { completed })
                 }
+                onShoppingToTx={handleShoppingToTx}
                 onDeleteItem={(col, id) => deleteDoc(getDocRef(col, id))}
                 confirmAction={confirmAction}
                 confirmDel={confirmDel}
@@ -1818,6 +1994,29 @@ export default function App() {
                           accounts={activeAccounts}
                           onBack={() => updateUi({ modal: 'tx' })}
                           onSave={handleTxSave}
+                          onBatchSave={handleBatchAiSave}
+                          showToast={showToast}
+                          t={t}
+                        />
+                      )}
+                      {ui.modal === 'summary_card' && (
+                        <MonthlySummaryCardModal
+                          periodLabel={
+                            ui.statsView === 'year'
+                              ? `${ui.date.getFullYear()}年 全年度`
+                              : ui.statsView === 'custom'
+                                ? `${ui.dateRange.start || '起'} ~ ${ui.dateRange.end || '迄'}`
+                                : `${ui.date.getFullYear()}年${ui.date.getMonth() + 1}月`
+                          }
+                          scopeLabel={
+                            !ui.filterAccount || ui.filterAccount === 'all'
+                              ? null
+                              : data.accounts.find((a) => a.id === ui.filterAccount)?.name || null
+                          }
+                          tStats={tStats}
+                          prevStats={ui.statsView === 'month' ? prevMonthStats : null}
+                          chartData={chartData}
+                          settlement={settlement}
                           showToast={showToast}
                           t={t}
                         />

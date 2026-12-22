@@ -1,13 +1,24 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Calendar,
   ChevronDown,
   ArrowRightLeft,
   ArrowRight,
   Loader2,
-  Sparkles
+  Sparkles,
+  Share2,
+  CheckCircle2,
+  Send,
+  MessageSquare
 } from 'lucide-react';
 import { LineChart, MonthlyBarChart, NetWorthChart, PayerStatsCard } from '../charts/Charts';
+import { calcPercentChange } from '../../utils/formatters';
+
+const QUICK_AI_QUESTIONS = [
+  '近三個月哪個分類花最多？',
+  '本月飲料和餐飲一共花了多少？',
+  '我們的儲蓄率健康嗎？有什麼省錢建議？'
+];
 
 const StatsView = React.memo(
   ({
@@ -18,19 +29,32 @@ const StatsView = React.memo(
     filteredBaseTxs,
     filteredAllTxs,
     tStats,
+    prevMonthStats,
     chartData,
     yearTrendData,
     payerStats,
     scopedTotalAssets,
     selectedAccountName,
     settlement,
+    onSettleNow,
     isAiLoading,
     aiAnalysis,
     handleCallAI,
+    onAskAI,
+    aiQaAnswer,
+    isAiQaLoading,
     handleOpenTx,
     t
   }) => {
+    const [aiQuestion, setAiQuestion] = useState('');
     const categoryBudgets = settings.categoryBudgets || {};
+
+    const handleSubmitQuestion = async (q) => {
+      const trimmed = (q ?? aiQuestion).trim();
+      if (!trimmed || isAiQaLoading) return;
+      setAiQuestion(trimmed);
+      await onAskAI(trimmed);
+    };
 
     return (
       <div className="space-y-6 animate-in fade-in duration-300">
@@ -116,8 +140,8 @@ const StatsView = React.memo(
           ))}
         </div>
 
-        {/* 日期選取列 */}
-        <div className="flex justify-between items-center px-2">
+        {/* 日期選取列 + 月報分享卡按鈕 */}
+        <div className="flex justify-between items-center gap-2 px-1 flex-wrap">
           {ui.statsView === 'custom' ? (
             <div className="flex gap-2 w-full items-center">
               <div className="relative flex-1 group">
@@ -172,6 +196,15 @@ const StatsView = React.memo(
               <ChevronDown className="w-5 h-5 ml-1" />
             </button>
           )}
+
+          {ui.statsView !== 'calendar' && (
+            <button
+              onClick={() => updateUi({ modal: 'summary_card' })}
+              className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 ${t.primary} ${t.primaryBtnText} shadow-md active:scale-95 transition-all hover:brightness-110`}
+            >
+              <Share2 className="w-4 h-4" /> 產生小結分享卡
+            </button>
+          )}
         </div>
 
         {/* 互動式年度折線圖 */}
@@ -179,7 +212,7 @@ const StatsView = React.memo(
           <LineChart data={yearTrendData} scopeLabel={selectedAccountName} t={t} />
         )}
 
-        {/* 近 6 個月收支長條對比 & 資產淨值/餘額趨勢（桌機雙欄） */}
+        {/* 近 6 個月收支長條對比 & 資產淨值/餘額趨勢 */}
         {ui.statsView !== 'calendar' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <MonthlyBarChart
@@ -299,7 +332,7 @@ const StatsView = React.memo(
           </button>
         </div>
 
-        {/* 雙同心圓環儀表板 + 分類明細 */}
+        {/* 雙同心圓環儀表板 + 分類明細（含 MoM 漲跌幅） */}
         <div
           className={`${t.cardInner} rounded-[2.5rem] p-6 sm:p-8 border ${t.border} shadow-sm flex flex-col items-center relative overflow-hidden`}
         >
@@ -380,6 +413,16 @@ const StatsView = React.memo(
                     : 0;
                 const isOverBudget = catBudget > 0 && item.value > catBudget;
 
+                // MoM 分類漲跌幅（僅當月分析顯示）
+                const prevCatVal =
+                  ui.statsView === 'month' && prevMonthStats
+                    ? ui.chartView === 'expense'
+                      ? prevMonthStats.expCat?.[item.name] || 0
+                      : prevMonthStats.incCat?.[item.name] || 0
+                    : 0;
+                const momPct =
+                  ui.statsView === 'month' ? calcPercentChange(item.value, prevCatVal) : null;
+
                 return (
                   <React.Fragment key={item.name}>
                     <div
@@ -390,8 +433,8 @@ const StatsView = React.memo(
                         idx !== arr.length - 1 && ui.expandedCat !== item.name ? `border-b ${t.border}` : ''
                       } hover:bg-black/5 dark:hover:bg-white/5 transition-colors space-y-2`}
                     >
-                      <div className="flex justify-between items-center">
-                        <div className="flex gap-3 font-bold text-sm items-center">
+                      <div className="flex justify-between items-center gap-2">
+                        <div className="flex gap-2 font-bold text-sm items-center flex-wrap">
                           <span className="text-xl drop-shadow-sm">{item.icon}</span>
                           <span>{item.name}</span>
                           {catBudget > 0 && (
@@ -405,19 +448,33 @@ const StatsView = React.memo(
                               預算 ${catBudget.toLocaleString()}
                             </span>
                           )}
+                          {momPct !== null && (
+                            <span
+                              className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                                ui.chartView === 'expense'
+                                  ? momPct > 0
+                                    ? 'bg-rose-500/10 text-rose-500'
+                                    : 'bg-emerald-500/10 text-emerald-500'
+                                  : momPct >= 0
+                                    ? 'bg-emerald-500/10 text-emerald-500'
+                                    : 'bg-rose-500/10 text-rose-500'
+                              }`}
+                            >
+                              較上月 {momPct >= 0 ? `+${momPct}%` : `${momPct}%`}
+                            </span>
+                          )}
                           <ChevronDown
                             className={`w-4 h-4 text-stone-400 transition-transform ${
                               ui.expandedCat === item.name ? 'rotate-180' : ''
                             }`}
                           />
                         </div>
-                        <div className="font-black text-base">
+                        <div className="font-black text-base shrink-0">
                           ${item.value.toLocaleString()}{' '}
                           <span className={`text-xs font-bold ${t.textM} ml-1`}>({item.percentage}%)</span>
                         </div>
                       </div>
 
-                      {/* 佔比進度條 */}
                       <div className={`h-1.5 w-full rounded-full ${t.bg} overflow-hidden`}>
                         <div
                           className={`h-full rounded-full transition-all duration-500 ${
@@ -475,75 +532,138 @@ const StatsView = React.memo(
         {/* 家庭成員支出統計 */}
         <PayerStatsCard payerStats={payerStats} t={t} />
 
-        {/* 代墊結算 */}
-        <div className={`${t.cardInner} rounded-[2.5rem] p-7 border ${t.border} shadow-sm`}>
-          <h3 className="font-extrabold text-lg mb-6 flex items-center gap-2">
-            <ArrowRightLeft className="w-6 h-6 text-indigo-500" />{' '}
-            {ui.statsView === 'month' ? '本月' : ui.statsView === 'year' ? '年度' : '區間'}代墊結算
-          </h3>
-          <p className={`text-xs ${t.textM} font-bold mb-5 -mt-4 bg-black/5 dark:bg-white/5 p-2 rounded-lg`}>
-            💡 結算為當前區間內之整體資料
-          </p>
+        {/* 代墊結算（升級：一鍵結清轉帳） */}
+        <div className={`${t.cardInner} rounded-[2.5rem] p-7 border ${t.border} shadow-sm space-y-5`}>
+          <div>
+            <h3 className="font-extrabold text-lg mb-2 flex items-center gap-2">
+              <ArrowRightLeft className="w-6 h-6 text-indigo-500" />{' '}
+              {ui.statsView === 'month' ? '本月' : ui.statsView === 'year' ? '年度' : '區間'}代墊結算
+            </h3>
+            <p className={`text-xs ${t.textM} font-bold bg-black/5 dark:bg-white/5 p-2 rounded-lg`}>
+              💡 結算為當前區間內尚未結清之整體平分/分攤紀錄
+            </p>
+          </div>
+
           {settlement.status === 'settled' ? (
             <div className="p-5 text-center font-bold text-emerald-500 bg-emerald-500/10 rounded-2xl text-base flex items-center justify-center gap-2">
               🎉 帳目完全算清！
             </div>
           ) : (
-            <div className={`flex items-center justify-between ${t.bg} rounded-2xl p-5 border ${t.border} shadow-inner`}>
-              <div className="flex flex-col items-center">
-                <div
-                  className={`w-14 h-14 rounded-full flex items-center justify-center text-2xl shadow-sm ${
-                    settlement.who === 'husband' ? 'bg-[#EAE0D5]' : 'bg-[#FEF0C7]'
-                  }`}
-                >
-                  {settlement.who === 'husband' ? '👨' : '👩'}
-                </div>
-                <span className={`text-xs font-bold mt-2 ${t.textM}`}>
-                  {settlement.who === 'husband' ? '老公' : '老婆'} (欠款)
-                </span>
-              </div>
-
-              <div className="flex flex-col items-center flex-1 px-2 relative">
-                <div className="flex items-center justify-center w-full text-rose-500">
-                  <ArrowRight className="w-5 h-5 mr-1 animate-pulse" strokeWidth={3} />
-                  <span className="text-3xl font-black mx-1 drop-shadow-sm">
-                    ${Math.round(settlement.amt).toLocaleString()}
+            <div className="space-y-4">
+              <div className={`flex items-center justify-between ${t.bg} rounded-2xl p-5 border ${t.border} shadow-inner`}>
+                <div className="flex flex-col items-center">
+                  <div
+                    className={`w-14 h-14 rounded-full flex items-center justify-center text-2xl shadow-sm ${
+                      settlement.who === 'husband' ? 'bg-[#EAE0D5]' : 'bg-[#FEF0C7]'
+                    }`}
+                  >
+                    {settlement.who === 'husband' ? '👨' : '👩'}
+                  </div>
+                  <span className={`text-xs font-bold mt-2 ${t.textM}`}>
+                    {settlement.who === 'husband' ? '老公' : '老婆'} (欠款)
                   </span>
-                  <ArrowRight className="w-5 h-5 ml-1 animate-pulse" strokeWidth={3} />
+                </div>
+
+                <div className="flex flex-col items-center flex-1 px-2 relative">
+                  <div className="flex items-center justify-center w-full text-rose-500">
+                    <ArrowRight className="w-5 h-5 mr-1 animate-pulse" strokeWidth={3} />
+                    <span className="text-3xl font-black mx-1 drop-shadow-sm">
+                      ${Math.round(settlement.amt).toLocaleString()}
+                    </span>
+                    <ArrowRight className="w-5 h-5 ml-1 animate-pulse" strokeWidth={3} />
+                  </div>
+                  {settlement.txIds?.length > 0 && (
+                    <span className={`text-[10px] font-bold ${t.textM} mt-1`}>
+                      共 {settlement.txIds.length} 筆待結清
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-col items-center">
+                  <div
+                    className={`w-14 h-14 rounded-full flex items-center justify-center text-2xl shadow-sm ${
+                      settlement.to === 'husband' ? 'bg-[#EAE0D5]' : 'bg-[#FEF0C7]'
+                    }`}
+                  >
+                    {settlement.to === 'husband' ? '👨' : '👩'}
+                  </div>
+                  <span className={`text-xs font-bold mt-2 ${t.textM}`}>
+                    {settlement.to === 'husband' ? '老公' : '老婆'} (代墊)
+                  </span>
                 </div>
               </div>
 
-              <div className="flex flex-col items-center">
-                <div
-                  className={`w-14 h-14 rounded-full flex items-center justify-center text-2xl shadow-sm ${
-                    settlement.to === 'husband' ? 'bg-[#EAE0D5]' : 'bg-[#FEF0C7]'
-                  }`}
-                >
-                  {settlement.to === 'husband' ? '👨' : '👩'}
-                </div>
-                <span className={`text-xs font-bold mt-2 ${t.textM}`}>
-                  {settlement.to === 'husband' ? '老公' : '老婆'} (代墊)
-                </span>
-              </div>
+              <button
+                onClick={onSettleNow}
+                className="w-full py-4 rounded-2xl font-black text-sm bg-emerald-500 text-white shadow-md flex items-center justify-center gap-2 active:scale-95 transition-all hover:bg-emerald-600"
+              >
+                <CheckCircle2 className="w-5 h-5" /> 一鍵結清並自動建立轉帳紀錄
+              </button>
             </div>
           )}
         </div>
 
-        {/* AI 理財顧問 */}
-        <div className={`${t.cardInner} rounded-[2.5rem] p-6 border ${t.border} shadow-sm`}>
+        {/* AI 財務顧問 + 自然語言自由問答 */}
+        <div className={`${t.cardInner} rounded-[2.5rem] p-6 border ${t.border} shadow-sm space-y-5`}>
           <button
             onClick={handleCallAI}
             disabled={isAiLoading}
-            className={`w-full ${t.primary} ${t.primaryBtnText} py-5 rounded-2xl font-bold text-lg flex justify-center items-center gap-2 active:scale-95 shadow-lg disabled:opacity-50 transition-all`}
+            className={`w-full ${t.primary} ${t.primaryBtnText} py-4 rounded-2xl font-bold text-base flex justify-center items-center gap-2 active:scale-95 shadow-lg disabled:opacity-50 transition-all`}
           >
             {isAiLoading ? <Loader2 className="animate-spin w-5 h-5" /> : <Sparkles className="w-5 h-5" />}{' '}
-            產生理財顧問分析
+            產生理財顧問總評
           </button>
           {aiAnalysis && (
-            <p className={`mt-5 p-6 ${t.bg} rounded-3xl text-base font-bold leading-relaxed border ${t.border} shadow-inner`}>
+            <p className={`p-5 ${t.bg} rounded-3xl text-sm sm:text-base font-bold leading-relaxed border ${t.border} shadow-inner`}>
               {aiAnalysis}
             </p>
           )}
+
+          {/* 自由提問區 */}
+          <div className={`pt-4 border-t border-dashed ${t.border} space-y-3`}>
+            <h4 className={`font-black text-sm flex items-center gap-2 ${t.text}`}>
+              <MessageSquare className="w-4 h-4 text-indigo-500" /> 問問 AI 財務助理
+            </h4>
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_AI_QUESTIONS.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  disabled={isAiQaLoading}
+                  onClick={() => handleSubmitQuestion(q)}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold border ${t.border} ${t.bg} ${t.textM} hover:text-indigo-500 hover:border-indigo-500/40 transition-all active:scale-95`}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSubmitQuestion();
+              }}
+              className={`flex items-center gap-2 p-1.5 rounded-2xl border ${t.border} ${t.bg} shadow-inner focus-within:ring-2 ${t.ring}`}
+            >
+              <input
+                value={aiQuestion}
+                onChange={(e) => setAiQuestion(e.target.value)}
+                placeholder="例如：我們這三個月飲料花了多少？"
+                className={`flex-1 bg-transparent px-3 py-2 text-sm font-bold outline-none ${t.text}`}
+              />
+              <button
+                type="submit"
+                disabled={isAiQaLoading || !aiQuestion.trim()}
+                className={`p-2.5 rounded-xl ${t.primary} ${t.primaryBtnText} shadow-sm active:scale-95 disabled:opacity-40 transition-all`}
+              >
+                {isAiQaLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              </button>
+            </form>
+            {aiQaAnswer && (
+              <div className={`p-4 rounded-2xl border border-indigo-500/20 bg-indigo-500/5 text-sm font-bold leading-relaxed ${t.text}`}>
+                {aiQaAnswer}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     );

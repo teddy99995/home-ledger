@@ -113,3 +113,85 @@ export const calcPayerStats = (txs = []) => {
   });
   return result;
 };
+
+// 計算 MoM 漲跌幅百分比（回傳 null 表示上期無資料）
+export const calcPercentChange = (current, previous) => {
+  const cur = Number(current) || 0;
+  const prev = Number(previous) || 0;
+  if (prev <= 0) return null;
+  return Math.round(((cur - prev) / prev) * 100);
+};
+
+// 計算信用卡帳單週期（本期已出帳、未出帳、距繳款日天數、剩餘分期總覽）
+export const calcCreditCardSummary = (card, allTxs = [], today = new Date()) => {
+  const billingDay = Math.min(28, Math.max(1, Number(card.billingDay) || 1));
+  const paymentDay = Number(card.paymentDay) || null;
+  const y = today.getFullYear();
+  const m = today.getMonth();
+  const d = today.getDate();
+
+  // 最近一個已結帳日（若今天 >= billingDay，為本月 billingDay；否則為上月 billingDay）
+  const lastStatementDate =
+    d >= billingDay ? new Date(y, m, billingDay) : new Date(y, m - 1, billingDay);
+  const prevStatementDate = new Date(
+    lastStatementDate.getFullYear(),
+    lastStatementDate.getMonth() - 1,
+    billingDay
+  );
+  const billedStart = new Date(prevStatementDate);
+  billedStart.setDate(billedStart.getDate() + 1);
+
+  const unbilledStart = new Date(lastStatementDate);
+  unbilledStart.setDate(unbilledStart.getDate() + 1);
+  const nextStatementDate = new Date(
+    lastStatementDate.getFullYear(),
+    lastStatementDate.getMonth() + 1,
+    billingDay
+  );
+
+  const billedStartStr = getLocalYYYYMMDD(billedStart);
+  const lastStatementStr = getLocalYYYYMMDD(lastStatementDate);
+  const unbilledStartStr = getLocalYYYYMMDD(unbilledStart);
+  const nextStatementStr = getLocalYYYYMMDD(nextStatementDate);
+  const todayStr = getLocalYYYYMMDD(today);
+
+  let billedAmount = 0;
+  let unbilledAmount = 0;
+  let futureInstallmentCount = 0;
+  let futureInstallmentAmount = 0;
+
+  allTxs.forEach((tx) => {
+    if (tx.accountId !== card.id || tx.type !== 'expense' || !tx.date) return;
+    const amt = Number(tx.amount) || 0;
+    if (tx.date >= billedStartStr && tx.date <= lastStatementStr) {
+      billedAmount += amt;
+    } else if (tx.date >= unbilledStartStr && tx.date <= nextStatementStr) {
+      unbilledAmount += amt;
+    }
+    if (tx.date > todayStr && /\(\d+\/\d+期\)/.test(tx.note || '')) {
+      futureInstallmentCount += 1;
+      futureInstallmentAmount += amt;
+    }
+  });
+
+  // 計算距離下次繳款日的天數
+  let daysUntilPayment = null;
+  if (paymentDay) {
+    const thisMonthPay = new Date(y, m, Math.min(28, paymentDay));
+    const nextPay =
+      thisMonthPay >= new Date(y, m, d)
+        ? thisMonthPay
+        : new Date(y, m + 1, Math.min(28, paymentDay));
+    daysUntilPayment = Math.ceil((nextPay.setHours(0, 0, 0, 0) - new Date(y, m, d).setHours(0, 0, 0, 0)) / 86400000);
+  }
+
+  return {
+    billedRange: `${billedStartStr.substring(5).replace('-', '/')} ~ ${lastStatementStr.substring(5).replace('-', '/')}`,
+    unbilledRange: `${unbilledStartStr.substring(5).replace('-', '/')} ~ ${nextStatementStr.substring(5).replace('-', '/')}`,
+    billedAmount,
+    unbilledAmount,
+    futureInstallmentCount,
+    futureInstallmentAmount,
+    daysUntilPayment
+  };
+};
