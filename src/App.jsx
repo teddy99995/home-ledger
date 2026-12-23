@@ -188,6 +188,24 @@ export default function App() {
   const stats = useLedgerStats({ data, settings, ui, currentPage, dismissedAlerts });
   const autoUpdate = useAutoUpdate({ isBusy: Boolean(ui.modal || ui.confirm), showToast });
 
+  // 同步 HTML dark class 與手機瀏覽器狀態列 theme-color
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', ui.isDark);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute(
+        'content',
+        settings.travelMode
+          ? ui.isDark
+            ? '#0B101E'
+            : '#E0F2FE'
+          : ui.isDark
+            ? '#14171F'
+            : '#FBF8F3'
+      );
+    }
+  }, [ui.isDark, settings.travelMode]);
+
   const {
     activeAccounts,
     mTx,
@@ -697,8 +715,8 @@ export default function App() {
                 ? '#0B101E'
                 : '#E0F2FE'
               : ui.isDark
-                ? '#161925'
-                : '#FDFBF7'
+                ? '#14171F'
+                : '#FBF8F3'
           };
           ${
             !ui.isDark && !settings.travelMode
@@ -706,6 +724,37 @@ export default function App() {
               : ''
           }
           margin: 0; padding: 0; transition: background-color 0.5s ease;
+          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif;
+          -webkit-font-smoothing: antialiased;
+          -moz-osx-font-smoothing: grayscale;
+          -webkit-tap-highlight-color: transparent;
+          text-rendering: optimizeLegibility;
+        }
+        :root { color-scheme: ${ui.isDark ? 'dark' : 'light'}; }
+        h1, h2, h3, .font-black, .font-extrabold { font-feature-settings: "tnum" 1, "lnum" 1; }
+        ::selection { background: ${settings.travelMode ? 'rgba(14,165,233,0.3)' : 'rgba(227,181,155,0.4)'}; }
+        button, [role="button"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+        button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+          outline: 2px solid ${settings.travelMode ? '#0EA5E9' : ui.isDark ? '#E3B59B' : '#F5A623'};
+          outline-offset: 2px;
+        }
+        input::placeholder, textarea::placeholder { color: ${ui.isDark ? '#64748B' : '#B5ADA3'}; opacity: 1; }
+        input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+        input[type=date]::-webkit-calendar-picker-indicator, input[type=month]::-webkit-calendar-picker-indicator, input[type=time]::-webkit-calendar-picker-indicator {
+          cursor: pointer; opacity: 0.85; border-radius: 6px; padding: 2px;
+          ${ui.isDark ? 'filter: invert(0.85) sepia(0.2) saturate(2) hue-rotate(345deg);' : ''}
+        }
+        input[type=date]::-webkit-calendar-picker-indicator:hover { opacity: 1; background: ${ui.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)'}; }
+        @keyframes hl-sheet-up { from { transform: translateY(32px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes hl-fade-up { from { transform: translateY(8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes hl-glow { 0%, 100% { opacity: 0.35; transform: scale(1); } 50% { opacity: 0.6; transform: scale(1.12); } }
+        .hl-sheet { animation: hl-sheet-up 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .hl-fade-up { animation: hl-fade-up 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .hl-glow { animation: hl-glow 2.8s ease-in-out infinite; }
+        .hl-card { box-shadow: ${ui.isDark ? '0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px -12px rgba(0,0,0,0.6)' : '0 1px 2px rgba(63,51,40,0.04), 0 8px 24px -14px rgba(63,51,40,0.18)'}; }
+        @media (prefers-reduced-motion: reduce) {
+          *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
         }
         .donut-ring { stroke-linecap: round; transition: stroke-dashoffset 1s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.5s ease; }
         input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border-radius: 50%; background: white; box-shadow: 0 2px 6px rgba(0,0,0,0.2); cursor: pointer; border: 2px solid ${
@@ -738,7 +787,7 @@ export default function App() {
           <header
             className={`sticky top-0 px-4 sm:px-6 pt-safe pb-4 flex justify-between items-center z-30 transition-all ${
               ui.isDark
-                ? 'bg-gradient-to-b from-[#161925]/95 to-[#161925]/80 border-b border-white/5 shadow-[0_4px_30px_rgba(0,0,0,0.5)]'
+                ? 'bg-gradient-to-b from-[#14171F]/95 to-[#14171F]/80 border-b border-white/5 shadow-[0_4px_30px_rgba(0,0,0,0.5)]'
                 : 'bg-gradient-to-b from-white/95 to-white/80 border-b border-white/50 shadow-[0_4px_30px_rgba(0,0,0,0.03)]'
             } backdrop-blur-2xl`}
           >
@@ -751,8 +800,8 @@ export default function App() {
                 onClick={() => updateUi({ isDark: !ui.isDark })}
                 aria-label="切換深淺色主題"
                 className={`p-2.5 rounded-2xl border ${t.border} ${
-                  ui.isDark ? 'bg-[#202536] shadow-inner' : 'bg-white shadow-sm hover:shadow-md'
-                } active:scale-95 transition-all text-stone-500 hover:${t.primaryText}`}
+                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
+                } active:scale-90 transition-all duration-200`}
               >
                 {ui.isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
               </button>
@@ -760,8 +809,8 @@ export default function App() {
                 onClick={() => updateUi({ modal: 'settings' })}
                 aria-label="系統設定"
                 className={`p-2.5 rounded-2xl border ${t.border} ${
-                  ui.isDark ? 'bg-[#202536] shadow-inner' : 'bg-white shadow-sm hover:shadow-md'
-                } active:scale-95 transition-all text-stone-500 hover:${t.primaryText}`}
+                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
+                } active:scale-95 transition-all`}
               >
                 <Settings className="w-5 h-5" />
               </button>
@@ -797,8 +846,8 @@ export default function App() {
                 onClick={() => updateUi({ modal: 'barcode' })}
                 aria-label="發票載具"
                 className={`p-2.5 rounded-2xl border ${t.border} ${
-                  ui.isDark ? 'bg-[#202536] shadow-inner' : 'bg-white shadow-sm hover:shadow-md'
-                } active:scale-95 transition-all text-stone-500 hover:${t.primaryText}`}
+                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
+                } active:scale-95 transition-all`}
               >
                 <Barcode className="w-5 h-5" />
               </button>
@@ -806,14 +855,14 @@ export default function App() {
                 onClick={() => updateUi({ modal: 'notify' })}
                 aria-label="通知中心"
                 className={`p-2.5 rounded-2xl border ${t.border} ${
-                  ui.isDark ? 'bg-[#202536] shadow-inner' : 'bg-white shadow-sm hover:shadow-md'
-                } active:scale-95 transition-all relative text-stone-500 hover:${t.primaryText}`}
+                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
+                } active:scale-90 transition-all duration-200 relative`}
               >
                 <Bell className="w-5 h-5" />
                 {activeAlerts.length > 0 && (
                   <span
                     className={`absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 border-2 ${
-                      ui.isDark ? 'border-[#202536]' : 'border-white'
+                      ui.isDark ? 'border-[#1E2230]' : 'border-white'
                     } rounded-full animate-bounce shadow-sm`}
                   />
                 )}
@@ -967,77 +1016,85 @@ export default function App() {
           {/* 懸浮膠囊導覽列 */}
           <div className="fixed bottom-6 pb-safe left-0 right-0 z-40 flex justify-center pointer-events-none px-4">
             <div className="w-full max-w-md md:max-w-lg relative pointer-events-auto">
-              <div className="absolute -top-10 left-1/2 -translate-x-1/2 z-50 group">
+              <div className="absolute -top-9 left-1/2 -translate-x-1/2 z-50 group">
                 <div
-                  className={`absolute inset-0 rounded-full ${t.primary} opacity-30 blur-md group-hover:scale-125 transition-transform duration-500`}
-                />
-                <div
-                  className={`absolute inset-1 rounded-full ${t.primary} opacity-40 animate-ping group-hover:animate-none duration-1000`}
+                  className={`absolute -inset-1 rounded-full ${t.primary} blur-lg hl-glow pointer-events-none`}
                 />
                 <button
                   onClick={() => handleOpenTx(null)}
                   aria-label="新增記帳"
-                  className={`relative h-[76px] w-[76px] ${t.primary} ${t.primaryBtnText} rounded-full flex items-center justify-center shadow-[0_10px_30px_rgba(0,0,0,0.3)] active:scale-95 transition-all border-[6px] ${
-                    ui.isDark ? 'border-[#161925]' : 'border-[#FDFBF7]'
-                  } hover:scale-105 z-10 overflow-hidden`}
+                  className={`relative h-[70px] w-[70px] ${t.primary} ${t.primaryBtnText} rounded-full flex items-center justify-center shadow-[0_12px_28px_-6px_rgba(0,0,0,0.35)] active:scale-90 transition-all duration-200 border-[5px] ${
+                    ui.isDark ? 'border-[#14171F]' : 'border-[#FBF8F3]'
+                  } hover:scale-105 hover:rotate-90 z-10 overflow-hidden`}
                 >
-                  <div className="absolute top-0 left-0 w-full h-1/2 bg-white/20 rounded-full" />
-                  <Plus className="w-10 h-10 relative z-10" strokeWidth={3} />
+                  <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-white/30 to-transparent rounded-t-full" />
+                  <Plus className="w-9 h-9 relative z-10 transition-transform" strokeWidth={3} />
                 </button>
               </div>
 
               <nav
                 className={`w-full ${
-                  ui.isDark ? 'bg-[#202536]/85 border-white/5' : 'bg-white/80 border-white/60'
-                } backdrop-blur-2xl border px-6 py-4 flex justify-between items-center h-[76px] rounded-[2.5rem] shadow-[0_20px_40px_-10px_rgba(0,0,0,0.15)] transition-all duration-500 relative overflow-hidden`}
+                  ui.isDark
+                    ? 'bg-[#1E2230]/80 border-white/[0.06] shadow-[0_20px_40px_-12px_rgba(0,0,0,0.7)]'
+                    : 'bg-white/75 border-white/70 shadow-[0_20px_40px_-14px_rgba(63,51,40,0.25)]'
+                } backdrop-blur-2xl backdrop-saturate-150 border px-3 sm:px-5 flex justify-between items-center h-[72px] rounded-[2.25rem] transition-all duration-500 relative overflow-hidden`}
               >
-                {!ui.isDark && (
-                  <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white to-transparent opacity-80" />
+                <div
+                  className={`absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent ${
+                    ui.isDark ? 'via-white/15' : 'via-white'
+                  } to-transparent`}
+                />
+                {[
+                  [
+                    { key: 'home', label: '首頁', Icon: Home },
+                    { key: 'wallets', label: '帳戶', Icon: Wallet }
+                  ],
+                  null,
+                  [
+                    { key: 'stats', label: '統計', Icon: PieChartIcon },
+                    { key: 'life', label: '生活', Icon: ClipboardList }
+                  ]
+                ].map((group, gi) =>
+                  group === null ? (
+                    <div key="fab-gap" className="w-[76px] shrink-0" />
+                  ) : (
+                    <div key={`g-${gi}`} className="flex flex-1 justify-around relative z-10">
+                      {group.map(({ key, label, Icon }) => {
+                        const active = ui.tab === key;
+                        return (
+                          <button
+                            key={key}
+                            onClick={() => updateUi({ tab: key })}
+                            aria-label={label}
+                            aria-current={active ? 'page' : undefined}
+                            className={`relative flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-2xl transition-all duration-300 active:scale-90 ${
+                              active ? t.primaryText : `${t.textM} hover:opacity-80`
+                            }`}
+                          >
+                            <span
+                              className={`absolute inset-x-1 inset-y-1 rounded-2xl transition-all duration-300 ${
+                                active
+                                  ? `${t.primary} opacity-[0.14] scale-100`
+                                  : 'opacity-0 scale-75'
+                              }`}
+                            />
+                            <Icon
+                              className={`w-[22px] h-[22px] relative transition-transform duration-300 ${
+                                active ? '-translate-y-px' : ''
+                              }`}
+                              strokeWidth={active ? 2.6 : 2}
+                            />
+                            <span
+                              className={`text-[10px] relative tracking-wider ${active ? 'font-black' : 'font-bold'}`}
+                            >
+                              {label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )
                 )}
-
-                <div className="flex gap-7 sm:gap-10 relative z-10">
-                  <button
-                    onClick={() => updateUi({ tab: 'home' })}
-                    className={`flex flex-col items-center gap-1.5 transition-all ${
-                      ui.tab === 'home' ? `${t.primaryText} scale-110 drop-shadow-sm` : `${t.textM} hover:text-stone-400`
-                    }`}
-                  >
-                    <Home className={`w-6 h-6 ${ui.tab === 'home' ? 'fill-current' : ''}`} strokeWidth={ui.tab === 'home' ? 2.5 : 2} />
-                    <span className="text-[10px] font-black tracking-wider">首頁</span>
-                  </button>
-                  <button
-                    onClick={() => updateUi({ tab: 'wallets' })}
-                    className={`flex flex-col items-center gap-1.5 transition-all ${
-                      ui.tab === 'wallets' ? `${t.primaryText} scale-110 drop-shadow-sm` : `${t.textM} hover:text-stone-400`
-                    }`}
-                  >
-                    <Wallet className={`w-6 h-6 ${ui.tab === 'wallets' ? 'fill-current' : ''}`} strokeWidth={ui.tab === 'wallets' ? 2.5 : 2} />
-                    <span className="text-[10px] font-black tracking-wider">帳戶</span>
-                  </button>
-                </div>
-
-                <div className="w-20 shrink-0" />
-
-                <div className="flex gap-7 sm:gap-10 relative z-10">
-                  <button
-                    onClick={() => updateUi({ tab: 'stats' })}
-                    className={`flex flex-col items-center gap-1.5 transition-all ${
-                      ui.tab === 'stats' ? `${t.primaryText} scale-110 drop-shadow-sm` : `${t.textM} hover:text-stone-400`
-                    }`}
-                  >
-                    <PieChartIcon className={`w-6 h-6 ${ui.tab === 'stats' ? 'fill-current' : ''}`} strokeWidth={ui.tab === 'stats' ? 2.5 : 2} />
-                    <span className="text-[10px] font-black tracking-wider">統計</span>
-                  </button>
-                  <button
-                    onClick={() => updateUi({ tab: 'life' })}
-                    className={`flex flex-col items-center gap-1.5 transition-all ${
-                      ui.tab === 'life' ? `${t.primaryText} scale-110 drop-shadow-sm` : `${t.textM} hover:text-stone-400`
-                    }`}
-                  >
-                    <ClipboardList className={`w-6 h-6 ${ui.tab === 'life' ? 'fill-current' : ''}`} strokeWidth={ui.tab === 'life' ? 2.5 : 2} />
-                    <span className="text-[10px] font-black tracking-wider">生活</span>
-                  </button>
-                </div>
               </nav>
             </div>
           </div>

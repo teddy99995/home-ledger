@@ -113,7 +113,7 @@ const HomeView = React.memo(
         <div className="w-full md:w-[35%] flex flex-col gap-6 shrink-0">
           {/* 日期標題 */}
           <div
-            className={`flex justify-between items-center p-6 rounded-[2rem] border ${t.border} ${t.cardInner} shadow-sm relative overflow-hidden`}
+            className={`hl-card flex justify-between items-center px-6 py-5 rounded-[2rem] border ${t.border} ${t.cardInner} relative overflow-hidden`}
           >
             <div
               className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${
@@ -136,36 +136,45 @@ const HomeView = React.memo(
             const incMom = !settings.travelMode && prevMonthStats ? calcPercentChange(hStats.inc, prevMonthStats.inc) : null;
             const expMom = !settings.travelMode && prevMonthStats ? calcPercentChange(hStats.exp, prevMonthStats.exp) : null;
             return (
-              <div className="grid grid-cols-2 gap-3 relative z-10 px-1">
+              <div className="grid grid-cols-2 gap-3 relative z-10">
                 <div
-                  className={`p-4 sm:p-5 rounded-[2rem] border ${
+                  className={`hl-card p-4 sm:p-5 rounded-[1.85rem] border ${
                     ui.isDark
-                      ? 'border-[#10B981]/20 bg-gradient-to-br from-[#10B981]/10 to-transparent'
-                      : 'border-[#10B981]/30 bg-gradient-to-br from-[#10B981]/5 to-transparent'
-                  } shadow-sm relative overflow-hidden flex flex-col justify-center items-center transition-all hover:shadow-md`}
+                      ? 'border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.12] via-[#1E2230] to-[#1E2230]'
+                      : 'border-emerald-200/70 bg-gradient-to-br from-emerald-50/90 via-white to-white'
+                  } relative overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5`}
                 >
                   <div
-                    className={`absolute -right-4 -bottom-4 w-24 h-24 ${
-                      ui.isDark ? 'bg-[#10B981]/20' : 'bg-[#10B981]/10'
-                    } rounded-full blur-[20px] pointer-events-none`}
+                    className={`absolute -right-5 -bottom-5 w-24 h-24 ${
+                      ui.isDark ? 'bg-emerald-500/15' : 'bg-emerald-400/15'
+                    } rounded-full blur-[24px] pointer-events-none`}
                   />
-                  <p
-                    className={`text-xs font-bold ${
-                      ui.isDark ? 'text-[#10B981]/90' : 'text-[#10B981]/80'
-                    } mb-2 flex items-center gap-1.5 z-10`}
-                  >
-                    <TrendingUp className="w-4 h-4" /> 總收入
-                  </p>
+                  <div className="flex items-center justify-between mb-3 relative z-10">
+                    <span
+                      className={`text-[11px] font-extrabold tracking-wide ${
+                        ui.isDark ? 'text-emerald-400/90' : 'text-emerald-700/80'
+                      }`}
+                    >
+                      總收入
+                    </span>
+                    <span
+                      className={`p-1.5 rounded-xl ${
+                        ui.isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-500/10 text-emerald-600'
+                      }`}
+                    >
+                      <TrendingUp className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
                   <h2
-                    className={`text-[1.6rem] sm:text-[1.75rem] leading-none font-extrabold ${
-                      ui.isDark ? 'text-[#10B981]' : 'text-[#22C55E]'
-                    } drop-shadow-sm tracking-tight z-10`}
+                    className={`text-[1.5rem] sm:text-[1.7rem] leading-none font-black ${
+                      ui.isDark ? 'text-emerald-400' : 'text-emerald-600'
+                    } tracking-tight relative z-10 truncate`}
                   >
                     ${hStats.inc.toLocaleString()}
                   </h2>
                   {incMom !== null && (
                     <span
-                      className={`mt-2 text-[10px] font-black px-2 py-0.5 rounded-full z-10 ${
+                      className={`mt-2.5 self-start text-[10px] font-black px-2 py-0.5 rounded-full relative z-10 ${
                         incMom >= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
                       }`}
                     >
@@ -175,34 +184,43 @@ const HomeView = React.memo(
                 </div>
 
                 <div
-                  className={`p-4 sm:p-5 rounded-[2rem] border ${
+                  className={`hl-card p-4 sm:p-5 rounded-[1.85rem] border ${
                     ui.isDark
-                      ? 'border-[#F43F5E]/20 bg-gradient-to-br from-[#F43F5E]/10 to-transparent'
-                      : 'border-[#F43F5E]/20 bg-gradient-to-br from-[#F43F5E]/5 to-transparent'
-                  } shadow-sm relative overflow-hidden flex flex-col justify-center items-center transition-all hover:shadow-md`}
+                      ? 'border-rose-500/20 bg-gradient-to-br from-rose-500/[0.12] via-[#1E2230] to-[#1E2230]'
+                      : 'border-rose-200/70 bg-gradient-to-br from-rose-50/90 via-white to-white'
+                  } relative overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5`}
                 >
                   <div
-                    className={`absolute -right-4 -bottom-4 w-24 h-24 ${
-                      ui.isDark ? 'bg-[#F43F5E]/20' : 'bg-[#F43F5E]/10'
-                    } rounded-full blur-[20px] pointer-events-none`}
+                    className={`absolute -right-5 -bottom-5 w-24 h-24 ${
+                      ui.isDark ? 'bg-rose-500/15' : 'bg-rose-400/15'
+                    } rounded-full blur-[24px] pointer-events-none`}
                   />
-                  <p
-                    className={`text-xs font-bold ${
-                      ui.isDark ? 'text-[#F43F5E]/90' : 'text-[#F43F5E]/70'
-                    } mb-2 flex items-center gap-1.5 z-10`}
-                  >
-                    <TrendingDown className="w-4 h-4" /> 總支出
-                  </p>
+                  <div className="flex items-center justify-between mb-3 relative z-10">
+                    <span
+                      className={`text-[11px] font-extrabold tracking-wide ${
+                        ui.isDark ? 'text-rose-400/90' : 'text-rose-700/80'
+                      }`}
+                    >
+                      總支出
+                    </span>
+                    <span
+                      className={`p-1.5 rounded-xl ${
+                        ui.isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-500/10 text-rose-500'
+                      }`}
+                    >
+                      <TrendingDown className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
                   <h2
-                    className={`text-[1.6rem] sm:text-[1.75rem] leading-none font-extrabold ${
-                      ui.isDark ? 'text-[#F43F5E]' : 'text-[#FB7185]'
-                    } drop-shadow-sm tracking-tight z-10`}
+                    className={`text-[1.5rem] sm:text-[1.7rem] leading-none font-black ${
+                      ui.isDark ? 'text-rose-400' : 'text-rose-500'
+                    } tracking-tight relative z-10 truncate`}
                   >
                     ${hStats.exp.toLocaleString()}
                   </h2>
                   {expMom !== null && (
                     <span
-                      className={`mt-2 text-[10px] font-black px-2 py-0.5 rounded-full z-10 ${
+                      className={`mt-2.5 self-start text-[10px] font-black px-2 py-0.5 rounded-full relative z-10 ${
                         expMom <= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
                       }`}
                     >
@@ -215,16 +233,56 @@ const HomeView = React.memo(
           })()}
 
           {/* 實際結餘 */}
-          <div className="flex flex-col px-2 relative z-10">
-            <span className={`text-[11px] font-extrabold ${t.textM} mb-1 opacity-70`}>實際餘額</span>
-            <h2
-              className={`text-[3.25rem] sm:text-[3.75rem] leading-none font-black tracking-tighter drop-shadow-sm ${
-                hStats.inc - hStats.exp >= 0 ? t.text : 'text-[#F43F5E]'
-              }`}
-            >
-              ${(hStats.inc - hStats.exp).toLocaleString()}
-            </h2>
-          </div>
+          {(() => {
+            const net = hStats.inc - hStats.exp;
+            const savingRate = hStats.inc > 0 ? Math.round((net / hStats.inc) * 100) : null;
+            const expRatio = hStats.inc > 0 ? Math.min(100, Math.round((hStats.exp / hStats.inc) * 100)) : hStats.exp > 0 ? 100 : 0;
+            return (
+              <div
+                className={`hl-card relative overflow-hidden px-5 py-5 rounded-[2rem] border ${t.border} ${t.cardInner}`}
+              >
+                <div
+                  className={`absolute -top-12 -right-10 w-40 h-40 rounded-full blur-[50px] pointer-events-none ${
+                    net >= 0 ? (ui.isDark ? 'bg-[#E3B59B]/15' : 'bg-[#F5A623]/15') : 'bg-rose-500/15'
+                  }`}
+                />
+                <div className="flex items-center justify-between relative z-10 mb-1.5">
+                  <span className={`text-[11px] font-extrabold tracking-wider ${t.textM}`}>實際餘額</span>
+                  {savingRate !== null && (
+                    <span
+                      className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                        savingRate >= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
+                      }`}
+                    >
+                      儲蓄率 {savingRate}%
+                    </span>
+                  )}
+                </div>
+                <h2
+                  className={`relative z-10 text-[2.75rem] sm:text-[3.25rem] leading-none font-black tracking-tighter ${
+                    net >= 0 ? t.text : 'text-[#F43F5E]'
+                  }`}
+                >
+                  <span className={`text-[0.55em] align-top mr-0.5 ${t.textM}`}>$</span>
+                  {net.toLocaleString()}
+                </h2>
+                <div className="relative z-10 mt-4 space-y-1.5">
+                  <div className={`w-full h-1.5 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.06]' : 'bg-stone-100'}`}>
+                    <div
+                      className={`h-full rounded-full transition-all duration-700 ${
+                        expRatio >= 100 ? 'bg-rose-500' : expRatio >= 80 ? 'bg-amber-500' : 'bg-emerald-500'
+                      }`}
+                      style={{ width: `${expRatio}%` }}
+                    />
+                  </div>
+                  <div className={`flex justify-between text-[10px] font-bold ${t.textM}`}>
+                    <span>支出佔收入 {hStats.inc > 0 ? `${Math.round((hStats.exp / hStats.inc) * 100)}%` : '—'}</span>
+                    <span>{net >= 0 ? '收支健康' : '本期入不敷出'}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* 旅程專屬外幣儀表板 */}
           {settings.travelMode && (() => {
@@ -291,7 +349,7 @@ const HomeView = React.memo(
 
             return (
               <div
-                className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} shadow-sm relative overflow-hidden bg-gradient-to-br ${
+                className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card relative overflow-hidden bg-gradient-to-br ${
                   ui.isDark ? 'from-[#0EA5E9]/10' : 'from-[#E0F2FE]'
                 } to-transparent`}
               >
@@ -470,7 +528,7 @@ const HomeView = React.memo(
 
           {/* 四步驟預算面板 */}
           {!settings.travelMode && (
-            <div className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} shadow-sm relative overflow-hidden`}>
+            <div className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card relative overflow-hidden`}>
               {!ui.filterAccount || ui.filterAccount === 'all' ? (
                 <div className="space-y-4 relative z-10">
                   <div
@@ -508,6 +566,18 @@ const HomeView = React.memo(
                         ${fourSteps.joint.remain.toLocaleString()}
                       </span>
                     </div>
+                    {fourSteps.joint.usable > 0 && (
+                      <div className="mt-3 w-full h-1.5 rounded-full bg-indigo-500/10 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-700 ${
+                            fourSteps.joint.remain < 0 ? 'bg-rose-500' : 'bg-indigo-500'
+                          }`}
+                          style={{
+                            width: `${Math.max(0, Math.min(100, Math.round((fourSteps.joint.remain / fourSteps.joint.usable) * 100)))}%`
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
 
                   <div
@@ -545,6 +615,18 @@ const HomeView = React.memo(
                         ${fourSteps.personal.remain.toLocaleString()}
                       </span>
                     </div>
+                    {fourSteps.personal.usable > 0 && (
+                      <div className="mt-3 w-full h-1.5 rounded-full bg-emerald-500/10 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-700 ${
+                            fourSteps.personal.remain < 0 ? 'bg-rose-500' : 'bg-emerald-500'
+                          }`}
+                          style={{
+                            width: `${Math.max(0, Math.min(100, Math.round((fourSteps.personal.remain / fourSteps.personal.usable) * 100)))}%`
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -593,7 +675,7 @@ const HomeView = React.memo(
 
           {/* 分類預算進度卡片（有設定時顯示） */}
           {!settings.travelMode && categoryBudgetItems.length > 0 && (
-            <div className={`p-5 rounded-[2rem] border ${t.border} ${t.cardInner} shadow-sm space-y-3`}>
+            <div className={`p-5 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card space-y-3`}>
               <div className="flex justify-between items-center">
                 <h3 className={`font-black text-sm flex items-center gap-1.5 ${t.text}`}>
                   <Target className="w-4 h-4 text-rose-500" /> 分類預算監控
@@ -917,7 +999,7 @@ const HomeView = React.memo(
           )}
 
           {/* 交易明細列表（升級：支援多選批次操作） */}
-          <div className={`p-5 rounded-[2rem] border ${t.border} ${t.cardInner} shadow-sm flex-1 space-y-4`}>
+          <div className={`p-5 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card flex-1 space-y-4`}>
             <div className="flex justify-between items-center px-1 border-b border-dashed border-stone-200 dark:border-stone-700 pb-3 gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <h3 className="text-lg font-black tracking-wider">交易明細核實</h3>
@@ -1079,13 +1161,13 @@ const HomeView = React.memo(
                       if (isSwiped) return setSwipedTxId(null);
                       handleOpenTx(tx);
                     }}
-                    className={`p-4 rounded-2xl flex items-center gap-3 sm:gap-4 border cursor-pointer active:scale-[0.99] ${
+                    className={`hl-fade-up px-3.5 py-3 sm:px-4 sm:py-3.5 rounded-2xl flex items-center gap-3 border cursor-pointer active:scale-[0.985] ${
                       isSelected
                         ? 'border-indigo-500 bg-indigo-500/10'
                         : ui.isDark
-                          ? 'border-transparent bg-[#1C2130] hover:border-[#2D3348]'
-                          : 'border-transparent bg-stone-50 hover:bg-white hover:border-[#F0EBE1] hover:shadow-md'
-                    } relative overflow-hidden transition-all group`}
+                          ? 'border-white/[0.04] bg-white/[0.025] hover:bg-white/[0.05] hover:border-white/[0.08]'
+                          : 'border-[#F3EEE6] bg-white hover:border-[#EADFCF] hover:shadow-[0_6px_18px_-10px_rgba(63,51,40,0.25)]'
+                    } relative overflow-hidden transition-all duration-200 group`}
                   >
                     {batchMode && (
                       <div className="shrink-0 text-indigo-500">
@@ -1094,55 +1176,72 @@ const HomeView = React.memo(
                     )}
 
                     <div
-                      className={`flex flex-col items-center justify-center shrink-0 w-12 h-12 rounded-xl ${t.bg} border ${t.border} shadow-inner`}
+                      className={`shrink-0 w-11 h-11 rounded-[0.9rem] flex items-center justify-center text-[1.35rem] ${
+                        tx.type === 'income'
+                          ? 'bg-emerald-500/15 ring-1 ring-emerald-500/20'
+                          : tx.type === 'transfer'
+                            ? ui.isDark
+                              ? 'bg-white/[0.06] ring-1 ring-white/10'
+                              : 'bg-stone-100 ring-1 ring-stone-200'
+                            : ui.isDark
+                              ? 'bg-[#E3B59B]/10 ring-1 ring-[#E3B59B]/15'
+                              : 'bg-[#FFF4E2] ring-1 ring-[#F5A623]/15'
+                      }`}
                     >
-                      <span className={`text-[9px] font-black ${t.primaryText} uppercase`}>
-                        {new Date(tx.date).toLocaleDateString('en-US', { month: 'short' })}
-                      </span>
-                      <span className="text-lg font-black leading-none">{tx.date?.split('-')[2]}</span>
+                      {tx.type === 'transfer' ? '🔁' : icon}
                     </div>
 
-                    <div className="flex-1 truncate pr-2">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-lg">{icon}</span>
-                        <p className="font-extrabold text-base truncate">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="font-extrabold text-[15px] truncate">
                           {tx.type === 'transfer' ? '轉帳' : tx.category}
                         </p>
-                      </div>
-                      <div className="flex gap-1.5 flex-wrap items-center">
-                        {tx.recordTime && (
-                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${t.bg} border ${t.border} ${t.textM}`}>
-                            {tx.recordTime}
-                          </span>
-                        )}
                         {tx.isNonEssential && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-500">
+                          <span className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-500">
                             非必要
                           </span>
                         )}
-                        {tx.note && (
-                          <span className={`text-[11px] font-bold ${t.textM} truncate max-w-[140px]`}>
-                            {tx.note}
-                          </span>
-                        )}
-                        {tx.tags?.map((tg) => (
-                          <span
-                            key={tg}
-                            className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold bg-[#E3B59B]/10 ${t.primaryText}`}
-                          >
-                            #{tg}
-                          </span>
-                        ))}
                       </div>
+                      <div className={`flex items-center gap-1 text-[11px] font-bold ${t.textM} mt-0.5 min-w-0`}>
+                        <span className="shrink-0">
+                          {tx.date ? `${Number(tx.date.split('-')[1])}/${Number(tx.date.split('-')[2])}` : ''}
+                          {tx.date ? ` 週${'日一二三四五六'[new Date(`${tx.date}T00:00:00`).getDay()]}` : ''}
+                          {tx.recordTime ? ` · ${tx.recordTime}` : ''}
+                        </span>
+                        {tx.note && (
+                          <>
+                            <span className="opacity-40 shrink-0">|</span>
+                            <span className="truncate">{tx.note}</span>
+                          </>
+                        )}
+                      </div>
+                      {tx.tags?.length > 0 && (
+                        <div className="flex gap-1 flex-wrap mt-1.5">
+                          {tx.tags.map((tg) => (
+                            <span
+                              key={tg}
+                              className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold ${
+                                ui.isDark ? 'bg-[#E3B59B]/10' : 'bg-[#F5A623]/10'
+                              } ${t.primaryText}`}
+                            >
+                              #{tg}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
-                    <div className="flex flex-col items-end gap-1 pl-2 border-l border-dashed border-stone-200 dark:border-stone-700">
+                    <div className="flex flex-col items-end gap-1 pl-1 shrink-0">
                       <span
-                        className={`font-black text-lg drop-shadow-sm ${
-                          tx.type === 'expense' ? t.text : tx.type === 'income' ? 'text-emerald-500' : t.textM
+                        className={`font-black text-[17px] tracking-tight ${
+                          tx.type === 'expense'
+                            ? t.text
+                            : tx.type === 'income'
+                              ? 'text-emerald-500'
+                              : t.textM
                         }`}
                       >
-                        {tx.type === 'expense' ? '-' : tx.type === 'income' ? '+' : ''}${tx.amount.toLocaleString()}
+                        {tx.type === 'expense' ? '−' : tx.type === 'income' ? '+' : ''}${tx.amount.toLocaleString()}
                       </span>
                       {tx.foreignCurrency?.code && tx.foreignCurrency?.amount && (
                         <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-[#0EA5E9]/10 text-[#0EA5E9]">
@@ -1150,9 +1249,9 @@ const HomeView = React.memo(
                           {Number(tx.foreignCurrency.amount).toLocaleString(undefined, { maximumFractionDigits: 2 })}
                         </span>
                       )}
-                      <span className={`text-[9px] font-bold px-2 py-0.5 rounded-lg ${t.bg} border ${t.border} ${t.textM}`}>
+                      <span className={`text-[10px] font-bold ${t.textM} max-w-[96px] truncate`}>
                         {tx.type === 'transfer'
-                          ? `${data.accounts.find((a) => a.id === tx.fromAccountId)?.name || ''}➔`
+                          ? `${data.accounts.find((a) => a.id === tx.fromAccountId)?.name || ''} → ${data.accounts.find((a) => a.id === tx.toAccountId)?.name || ''}`
                           : data.accounts.find((a) => a.id === tx.accountId)?.name || ''}
                       </span>
                     </div>
@@ -1160,7 +1259,7 @@ const HomeView = React.memo(
                     {!batchMode && (
                       <div
                         className={`flex absolute right-0 inset-y-0 items-center justify-center gap-2 pl-8 pr-3 bg-gradient-to-l ${
-                          ui.isDark ? 'from-[#1C2130] via-[#1C2130]' : 'from-white via-white'
+                          ui.isDark ? 'from-[#1E2230] via-[#1E2230]' : 'from-white via-white'
                         } to-transparent transition-transform duration-300 ${
                           isSwiped ? 'translate-x-0' : 'translate-x-full sm:group-hover:translate-x-0'
                         }`}
@@ -1171,7 +1270,7 @@ const HomeView = React.memo(
                             setSwipedTxId(null);
                             handleOpenTx(tx);
                           }}
-                          className={`p-2.5 rounded-full ${t.bg} border ${t.border} text-stone-500 hover:${t.primaryText} shadow-sm active:scale-95`}
+                          className={`p-2.5 rounded-full ${t.bg} border ${t.border} ${t.textM} shadow-sm active:scale-90 transition-transform`}
                         >
                           <Edit3 size={15} />
                         </button>
@@ -1181,7 +1280,7 @@ const HomeView = React.memo(
                             setSwipedTxId(null);
                             confirmDel('確定刪除？', () => onDeleteTx(tx.id));
                           }}
-                          className="p-2.5 rounded-full bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/50 text-red-500 shadow-sm active:scale-95"
+                          className={`p-2.5 rounded-full ${ui.isDark ? 'bg-red-950/40 border-red-900/50' : 'bg-red-50 border-red-100'} border text-red-500 shadow-sm active:scale-90 transition-transform`}
                         >
                           <Trash2 size={15} />
                         </button>

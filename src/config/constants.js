@@ -88,28 +88,28 @@ export const DEFAULT_SETTINGS = {
 export const getTheme = (isDark, travelMode = false) => {
   let theme = isDark
     ? {
-        bg: 'bg-[#161925]',
-        cardInner: 'bg-[#202536]',
-        text: 'text-[#F8FAFC]',
-        textM: 'text-[#94A3B8]',
+        bg: 'bg-[#14171F]',
+        cardInner: 'bg-[#1E2230]',
+        text: 'text-[#F5F3EF]',
+        textM: 'text-[#A3ADBF]',
         primary: 'bg-[#E3B59B]',
-        primaryText: 'text-[#E3B59B]',
+        primaryText: 'text-[#EBC2A9]',
         primaryBtnText: 'text-[#161925]',
-        border: 'border-[#2D3348]',
-        input: 'bg-[#161925] text-white',
+        border: 'border-[#2B3142]',
+        input: 'bg-[#14171F] text-white',
         ring: 'focus:ring-[#E3B59B]',
         isDark: true
       }
     : {
-        bg: 'bg-[#FDFBF7]',
+        bg: 'bg-[#FBF8F3]',
         cardInner: 'bg-[#FFFFFF]',
-        text: 'text-[#3F3328]',
-        textM: 'text-[#8C857D]',
+        text: 'text-[#3A2F25]',
+        textM: 'text-[#857C72]',
         primary: 'bg-[#F5A623]',
-        primaryText: 'text-[#D97706]',
+        primaryText: 'text-[#C96F05]',
         primaryBtnText: 'text-white',
-        border: 'border-[#F0EBE1]',
-        input: 'bg-[#FDFBF7] text-[#3F3328]',
+        border: 'border-[#EFE8DC]',
+        input: 'bg-[#FBF8F3] text-[#3A2F25]',
         ring: 'focus:ring-[#F5A623]',
         isDark: false
       };

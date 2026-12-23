@@ -143,15 +143,18 @@ const AppModals = React.memo(
         onClick={(e) => {
           if (e.target === e.currentTarget) updateUi({ modal: null, selectedTx: null });
         }}
-        className="fixed inset-0 z-[50] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-md animate-in fade-in duration-300"
+        className="fixed inset-0 z-[50] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm animate-in fade-in duration-300"
       >
         <div
-          className={`w-full max-w-md md:max-w-xl ${t.cardInner} rounded-t-[2.5rem] sm:rounded-[2.5rem] flex flex-col shadow-2xl overflow-hidden mt-10 sm:mt-0 h-[92vh] sm:h-auto sm:max-h-[92vh] border ${
-            ui.isDark ? 'border-white/10' : 'border-stone-200'
+          className={`hl-sheet w-full max-w-md md:max-w-xl ${t.cardInner} rounded-t-[2rem] sm:rounded-[2rem] flex flex-col shadow-[0_-20px_60px_-15px_rgba(0,0,0,0.45)] overflow-hidden mt-10 sm:mt-0 h-[92vh] sm:h-auto sm:max-h-[92vh] border ${
+            ui.isDark ? 'border-white/[0.07]' : 'border-stone-200/80'
           }`}
         >
-          <div className="flex justify-between items-center shrink-0 p-6 pb-4">
-            <h3 className="font-black text-2xl flex items-center gap-2">
+          <div className="sm:hidden flex justify-center pt-2.5">
+            <div className={`w-10 h-1.5 rounded-full ${ui.isDark ? 'bg-white/15' : 'bg-stone-300'}`} />
+          </div>
+          <div className="flex justify-between items-center shrink-0 px-6 pt-4 sm:pt-6 pb-4">
+            <h3 className="font-black text-xl sm:text-2xl flex items-center gap-2 tracking-tight">
               {ui.modal === 'settings' && <Settings className={`w-6 h-6 ${t.textM}`} />}
               {ui.modal === 'barcode' && <Barcode className={`w-6 h-6 ${t.textM}`} />}
               {ui.modal === 'notify' && <Bell className={`w-6 h-6 ${t.textM}`} />}
@@ -164,9 +167,10 @@ const AppModals = React.memo(
             </h3>
             <button
               onClick={() => updateUi({ modal: null, selectedTx: null })}
-              className={`p-2.5 ${t.bg} rounded-full active:scale-95 transition-colors hover:text-rose-500`}
+              aria-label="關閉"
+              className={`p-2 ${t.bg} border ${t.border} rounded-full active:scale-90 transition-all hover:text-rose-500 hover:rotate-90 duration-200`}
             >
-              <X className={`w-6 h-6 ${t.textM}`} />
+              <X className={`w-5 h-5 ${t.textM}`} />
             </button>
           </div>
 

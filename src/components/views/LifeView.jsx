@@ -373,7 +373,7 @@ const LifeView = React.memo(
                   return (
                     <div
                       key={g.id}
-                      className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} shadow-sm relative overflow-hidden transition-all hover:shadow-md`}
+                      className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card relative overflow-hidden transition-all hover:shadow-md`}
                     >
                       <div className="flex justify-between items-center mb-5 pr-8 relative z-10">
                         <div className="font-extrabold text-xl flex items-center gap-2">

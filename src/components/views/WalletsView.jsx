@@ -52,7 +52,7 @@ const WalletsView = React.memo(
     return (
       <div className="space-y-6 animate-in fade-in duration-300">
         {/* 全帳號三分離資產儀表板 */}
-        <div className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} shadow-sm relative overflow-hidden space-y-5`}>
+        <div className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card relative overflow-hidden space-y-5`}>
           <div className="flex justify-between items-end relative z-10 border-b border-dashed border-stone-200 dark:border-stone-700 pb-5">
             <div>
               <p className={`text-sm font-bold ${t.textM} mb-1`}>全帳號總資產</p>

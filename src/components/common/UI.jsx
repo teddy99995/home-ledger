@@ -92,16 +92,16 @@ export const Toast = React.memo(({ toast, t }) => {
   if (!toast) return null;
   const isError = toast.type === 'error';
   return (
-    <div className="fixed top-6 left-0 right-0 z-[100] flex justify-center px-4 animate-in slide-in-from-top-4 duration-300 pointer-events-none">
+    <div className="fixed top-6 left-0 right-0 z-[100] flex justify-center px-4 pointer-events-none">
       <div
-        className={`flex items-center gap-3 px-6 py-4 rounded-full shadow-2xl border ${t.cardInner} ${t.border} ${t.text} backdrop-blur-md bg-opacity-95`}
+        className={`hl-fade-up flex items-center gap-3 px-5 py-3.5 rounded-full shadow-[0_12px_32px_-8px_rgba(0,0,0,0.3)] border ${t.cardInner} ${t.border} ${t.text} backdrop-blur-xl bg-opacity-95`}
       >
         {isError ? (
-          <AlertTriangle className="w-6 h-6 text-rose-500 shrink-0" />
+          <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0" />
         ) : (
-          <CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0" />
+          <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
         )}
-        <span className="font-bold text-sm sm:text-base truncate max-w-xs sm:max-w-md">
+        <span className="font-bold text-sm truncate max-w-xs sm:max-w-md">
           {toast.msg}
         </span>
       </div>
@@ -123,9 +123,9 @@ export const ConfirmModal = React.memo(({ confirm, updateUi, t }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 animate-in fade-in duration-200">
       <div
-        className={`${t.cardInner} rounded-[2rem] p-8 w-full max-w-sm shadow-[0_20px_50px_rgba(0,0,0,0.3)] text-center border ${t.border} relative overflow-hidden`}
+        className={`hl-sheet ${t.cardInner} rounded-[2rem] p-7 w-full max-w-sm shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)] text-center border ${t.border} relative overflow-hidden`}
       >
         <div
           className={`absolute inset-0 bg-gradient-to-b ${
