@@ -23,7 +23,7 @@ export const LineChart = React.memo(({ data, scopeLabel, t }) => {
   const activeItem = activeIdx !== null ? data[activeIdx] : null;
 
   return (
-    <div className={`w-full ${t.cardInner} rounded-[2rem] p-5 border ${t.border} shadow-sm space-y-3`}>
+    <div className={`w-full ${t.cardInner} rounded-[2rem] p-5 border ${t.border} hl-card space-y-3`}>
       <div className="flex justify-between items-center">
         <h4 className={`font-black text-sm flex items-center gap-2 ${t.text}`}>
           <TrendingUp className="w-5 h-5 text-emerald-500" /> 年度收支趨勢
@@ -179,7 +179,7 @@ export const MonthlyBarChart = React.memo(({ allTxs, baseDate, scopeLabel, t }) 
   const current = months[selectedIdx] || months[months.length - 1];
 
   return (
-    <div className={`${t.cardInner} rounded-[2rem] p-5 border ${t.border} shadow-sm space-y-4`}>
+    <div className={`${t.cardInner} rounded-[2rem] p-5 border ${t.border} hl-card space-y-4`}>
       <div className="flex justify-between items-center gap-2">
         <h4 className={`font-black text-sm flex items-center gap-1.5 ${t.text} truncate`}>
           <BarChart3 className="w-5 h-5 text-indigo-500 shrink-0" />
@@ -302,7 +302,7 @@ export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filter
   const delta = series[series.length - 1].value - series[0].value;
 
   return (
-    <div className={`${t.cardInner} rounded-[2rem] p-5 border ${t.border} shadow-sm space-y-3`}>
+    <div className={`${t.cardInner} rounded-[2rem] p-5 border ${t.border} hl-card space-y-3`}>
       <div className="flex justify-between items-center gap-2">
         <h4 className={`font-black text-sm flex items-center gap-1.5 ${t.text} truncate`}>
           <Landmark className="w-5 h-5 text-sky-500 shrink-0" />
@@ -412,7 +412,7 @@ export const PayerStatsCard = React.memo(({ payerStats, t }) => {
   ];
 
   return (
-    <div className={`${t.cardInner} rounded-[2rem] p-6 border ${t.border} shadow-sm space-y-4`}>
+    <div className={`${t.cardInner} rounded-[2rem] p-6 border ${t.border} hl-card space-y-4`}>
       <div className="flex justify-between items-center">
         <h3 className="font-black text-base flex items-center gap-2">
           <Users className="w-5 h-5 text-indigo-500" /> 家庭成員支出統計

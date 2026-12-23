@@ -400,28 +400,34 @@ const TxForm = React.memo(
           </div>
 
           {/* 2. 核心選擇卡片：收支切換 + 帳戶 + 分類整合 */}
-          <div className={`p-3 rounded-[1.5rem] border ${t.border} ${t.cardInner} shadow-sm space-y-3`}>
-            <div className={`flex ${t.bg} p-1 rounded-xl border ${t.border} shadow-inner`}>
+          <div className={`hl-card p-3.5 rounded-[1.65rem] border ${t.border} ${t.cardInner} space-y-3`}>
+            <div className={`flex ${t.bg} p-1 rounded-2xl border ${t.border}`}>
               <button
                 onClick={() => setData({ ...data, type: 'expense', category: cats.expense[0]?.name })}
-                className={`flex-1 py-1.5 font-bold text-xs rounded-lg transition-all ${
-                  data.type === 'expense' ? `${t.cardInner} shadow-md ${t.text}` : t.textM
+                className={`flex-1 py-2 font-extrabold text-xs rounded-xl transition-all active:scale-95 ${
+                  data.type === 'expense'
+                    ? `${t.cardInner} shadow-sm text-rose-500 ring-1 ring-rose-500/15`
+                    : t.textM
                 }`}
               >
                 支出
               </button>
               <button
                 onClick={() => setData({ ...data, type: 'income', category: cats.income[0]?.name })}
-                className={`flex-1 py-1.5 font-bold text-xs rounded-lg transition-all ${
-                  data.type === 'income' ? `${t.cardInner} shadow-md ${t.text}` : t.textM
+                className={`flex-1 py-2 font-extrabold text-xs rounded-xl transition-all active:scale-95 ${
+                  data.type === 'income'
+                    ? `${t.cardInner} shadow-sm text-emerald-500 ring-1 ring-emerald-500/15`
+                    : t.textM
                 }`}
               >
                 收入
               </button>
               <button
                 onClick={() => setData({ ...data, type: 'transfer', category: '' })}
-                className={`flex-1 py-1.5 font-bold text-xs rounded-lg transition-all ${
-                  data.type === 'transfer' ? `${t.cardInner} shadow-md ${t.text}` : t.textM
+                className={`flex-1 py-2 font-extrabold text-xs rounded-xl transition-all active:scale-95 ${
+                  data.type === 'transfer'
+                    ? `${t.cardInner} shadow-sm text-indigo-500 ring-1 ring-indigo-500/15`
+                    : t.textM
                 }`}
               >
                 轉帳
@@ -431,17 +437,17 @@ const TxForm = React.memo(
             {data.type === 'transfer' ? (
               <div className="flex flex-col gap-2 pt-1">
                 <div className="flex items-center gap-3">
-                  <span className={`text-[10px] font-bold ${t.textM} w-8`}>轉出</span>
+                  <span className={`text-[10px] font-extrabold ${t.textM} w-8`}>轉出</span>
                   <div
-                    className={`flex-1 flex p-1 rounded-xl border ${t.border} ${t.bg} overflow-x-auto hide-scrollbar gap-1 shadow-inner`}
+                    className={`flex-1 flex p-1 rounded-xl border ${t.border} ${t.bg} overflow-x-auto hide-scrollbar gap-1`}
                   >
                     {accounts.map((a) => (
                       <button
                         key={`from-${a.id}`}
                         onClick={() => setData({ ...data, fromAccountId: a.id })}
-                        className={`shrink-0 px-3 py-1.5 font-bold text-xs rounded-lg transition-all ${
+                        className={`shrink-0 px-3 py-1.5 font-bold text-xs rounded-lg transition-all active:scale-95 ${
                           data.fromAccountId === a.id
-                            ? `${t.cardInner} shadow-md ${t.primaryText}`
+                            ? `${t.cardInner} shadow-sm ${t.primaryText}`
                             : t.textM
                         }`}
                       >
@@ -451,9 +457,9 @@ const TxForm = React.memo(
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className={`text-[10px] font-bold ${t.textM} w-8`}>轉入</span>
+                  <span className={`text-[10px] font-extrabold ${t.textM} w-8`}>轉入</span>
                   <div
-                    className={`flex-1 flex p-1 rounded-xl border ${t.border} ${t.bg} overflow-x-auto hide-scrollbar gap-1 shadow-inner`}
+                    className={`flex-1 flex p-1 rounded-xl border ${t.border} ${t.bg} overflow-x-auto hide-scrollbar gap-1`}
                   >
                     {accounts
                       .filter((a) => a.id !== data.fromAccountId)
@@ -461,9 +467,9 @@ const TxForm = React.memo(
                         <button
                           key={`to-${a.id}`}
                           onClick={() => setData({ ...data, toAccountId: a.id })}
-                          className={`shrink-0 px-3 py-1.5 font-bold text-xs rounded-lg transition-all ${
+                          className={`shrink-0 px-3 py-1.5 font-bold text-xs rounded-lg transition-all active:scale-95 ${
                             data.toAccountId === a.id
-                              ? `${t.cardInner} shadow-md ${t.primaryText}`
+                              ? `${t.cardInner} shadow-sm ${t.primaryText}`
                               : t.textM
                           }`}
                         >
@@ -476,7 +482,7 @@ const TxForm = React.memo(
             ) : (
               <>
                 <div
-                  className={`flex p-1 rounded-[0.85rem] border ${t.border} ${t.bg} overflow-x-auto hide-scrollbar gap-1 shadow-inner`}
+                  className={`flex p-1 rounded-xl border ${t.border} ${t.bg} overflow-x-auto hide-scrollbar gap-1`}
                 >
                   {accounts.map((a) => (
                     <button
@@ -500,9 +506,9 @@ const TxForm = React.memo(
                           }
                         }
                       }}
-                      className={`shrink-0 px-3 py-1.5 font-bold text-xs rounded-md transition-all ${
+                      className={`shrink-0 px-3 py-1.5 font-extrabold text-xs rounded-lg transition-all active:scale-95 ${
                         data.accountId === a.id
-                          ? `${t.cardInner} shadow-md ${t.primaryText}`
+                          ? `${t.cardInner} shadow-sm ${t.primaryText}`
                           : t.textM
                       }`}
                     >
@@ -510,22 +516,27 @@ const TxForm = React.memo(
                     </button>
                   ))}
                 </div>
-                <div className="grid grid-cols-5 gap-1.5 pt-1">
+                <div className="grid grid-cols-5 gap-2 pt-1">
                   {cats[data.type] &&
-                    cats[data.type].map((c) => (
-                      <button
-                        key={c.name}
-                        onClick={() => setData({ ...data, category: c.name })}
-                        className={`py-1.5 rounded-xl border ${
-                          data.category === c.name
-                            ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-md scale-105`
-                            : `${t.bg} ${t.border} hover:shadow-sm`
-                        } flex flex-col items-center justify-center transition-all active:scale-95`}
-                      >
-                        <span className="text-xl mb-1 drop-shadow-sm">{c.icon}</span>
-                        <span className="text-[9px] font-bold">{c.name}</span>
-                      </button>
-                    ))}
+                    cats[data.type].map((c) => {
+                      const active = data.category === c.name;
+                      return (
+                        <button
+                          key={c.name}
+                          onClick={() => setData({ ...data, category: c.name })}
+                          className={`py-2 px-1 rounded-2xl border flex flex-col items-center justify-center transition-all duration-150 active:scale-90 ${
+                            active
+                              ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-md`
+                              : `${t.bg} ${t.border} hover:border-[#E3B59B]/50`
+                          }`}
+                        >
+                          <span className="text-xl mb-1 leading-none">{c.icon}</span>
+                          <span className={`text-[10px] truncate max-w-full ${active ? 'font-black' : 'font-bold'}`}>
+                            {c.name}
+                          </span>
+                        </button>
+                      );
+                    })}
                 </div>
               </>
             )}
@@ -795,17 +806,17 @@ const TxForm = React.memo(
 
         {/* 底部沉浸式面板：無縫計算機與金額顯示 */}
         <div
-          className={`shrink-0 ${t.cardInner} shadow-[0_-10px_40px_rgba(0,0,0,0.06)] border-t ${t.border} z-20 pb-safe transition-all duration-300 rounded-t-[2.5rem] mt-2`}
+          className={`shrink-0 ${t.cardInner} shadow-[0_-12px_40px_-8px_rgba(0,0,0,0.16)] border-t ${t.border} z-20 pb-safe transition-all duration-300 rounded-t-[2rem] mt-2`}
         >
-          <div className="w-full flex justify-center pt-3 pb-1 cursor-pointer" onClick={() => setShowK(!showK)}>
-            <div className={`w-12 h-1.5 rounded-full transition-colors ${ui.isDark ? 'bg-white/10' : 'bg-[#D4D4D8]'}`} />
+          <div className="w-full flex justify-center pt-2.5 pb-1 cursor-pointer" onClick={() => setShowK(!showK)}>
+            <div className={`w-10 h-1.5 rounded-full transition-colors ${ui.isDark ? 'bg-white/15' : 'bg-stone-300'}`} />
           </div>
 
           {settings.travelMode && data.type === 'expense' && safeTravelCurrencies.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto hide-scrollbar px-6 pt-2">
+            <div className="flex gap-2 overflow-x-auto hide-scrollbar px-5 pt-2">
               <button
                 onClick={() => handleSelectCurrency('TWD')}
-                className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-all active:scale-95 ${
                   currency === 'TWD'
                     ? `${t.primary} ${t.primaryBtnText} shadow-sm`
                     : `${t.bg} ${t.textM} border ${t.border}`
@@ -817,7 +828,7 @@ const TxForm = React.memo(
                 <button
                   key={c.code}
                   onClick={() => handleSelectCurrency(c.code)}
-                  className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                  className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-all active:scale-95 ${
                     currency === c.code
                       ? `${t.primary} ${t.primaryBtnText} shadow-sm`
                       : `${t.bg} ${t.textM} border ${t.border}`
@@ -831,34 +842,42 @@ const TxForm = React.memo(
 
           {/* 金額橫幅 */}
           <div
-            className={`p-5 sm:p-6 flex items-center justify-between cursor-pointer transition-colors border-b border-dashed ${
-              ui.isDark ? 'border-white/5 hover:bg-white/5' : 'border-[#E4E4E7] hover:bg-stone-50/50'
+            className={`px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between cursor-pointer transition-colors border-b border-dashed ${
+              ui.isDark ? 'border-white/10 hover:bg-white/[0.03]' : 'border-[#EAE2D6] hover:bg-stone-50/60'
             }`}
             onClick={() => setShowK((v) => !v)}
           >
             <div className="flex items-center gap-3 min-w-0">
               <div
-                className={`p-2.5 rounded-xl ${t.bg} shadow-inner border ${t.border} ${
-                  showK ? 'text-indigo-500' : t.textM
+                className={`p-2.5 rounded-2xl ${t.bg} border ${t.border} ${
+                  showK ? t.primaryText : t.textM
                 } transition-colors shrink-0`}
               >
                 <Keyboard className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <span className={`font-bold text-sm block ${activeCurrencyObj ? t.primaryText : t.textM}`}>
+                <span className={`font-extrabold text-sm block ${activeCurrencyObj ? t.primaryText : t.textM}`}>
                   {activeCurrencyObj ? `${getCurrencyName(currency)} (${currency})` : '台灣 (TWD)'}
                 </span>
-                {activeCurrencyObj && (
+                {activeCurrencyObj ? (
                   <span className="text-[11px] font-bold text-[#0EA5E9] block truncate">
                     ≈ NT$ {(previewTwdAmount || 0).toLocaleString()} (匯率 {activeCurrencyObj.rate})
+                  </span>
+                ) : (
+                  <span className={`text-[10px] font-bold ${t.textM} opacity-75 block`}>
+                    {showK ? '點擊收合鍵盤' : '點擊輸入金額'}
                   </span>
                 )}
               </div>
             </div>
             <span
-              className={`text-[2.25rem] sm:text-[2.5rem] leading-none font-black tracking-tighter ${
-                activeCurrencyObj ? t.primaryText : t.text
-              } truncate max-w-[200px] text-right drop-shadow-sm`}
+              className={`text-[2.2rem] sm:text-[2.5rem] leading-none font-black tracking-tight ${
+                activeCurrencyObj
+                  ? t.primaryText
+                  : data.type === 'income'
+                    ? 'text-emerald-500'
+                    : t.text
+              } truncate max-w-[200px] text-right`}
             >
               {data.amount || '0'}
             </span>
@@ -879,13 +898,13 @@ const TxForm = React.memo(
                   const isC = k === 'C' || k === '⌫';
                   let btnClass;
                   if (ui.isDark) {
-                    if (isOp) btnClass = 'bg-black/20 text-rose-400 border border-white/5 hover:bg-black/40 shadow-sm';
-                    else if (isC) btnClass = 'bg-black/20 text-[#A1A1AA] border border-white/5 hover:bg-black/40 shadow-sm';
-                    else btnClass = 'bg-white/5 text-white shadow-sm hover:bg-white/10 border border-white/5';
+                    if (isOp) btnClass = 'bg-[#E3B59B]/10 text-[#EBC2A9] border border-[#E3B59B]/15 hover:bg-[#E3B59B]/20';
+                    else if (isC) btnClass = 'bg-white/[0.03] text-[#A3ADBF] border border-white/[0.06] hover:bg-white/[0.08]';
+                    else btnClass = 'bg-white/[0.06] text-[#F5F3EF] border border-white/[0.07] hover:bg-white/[0.11] shadow-sm';
                   } else {
-                    if (isOp) btnClass = 'bg-stone-50 text-rose-500 border border-[#E4E4E7] hover:bg-stone-100 shadow-sm';
-                    else if (isC) btnClass = 'bg-stone-100 text-[#71717A] border border-[#E4E4E7] hover:bg-stone-200 shadow-sm';
-                    else btnClass = 'bg-white text-[#09090B] shadow-md border border-[#E4E4E7] hover:bg-stone-50';
+                    if (isOp) btnClass = 'bg-[#FFF4E2] text-[#C96F05] border border-[#F5A623]/20 hover:bg-[#FDE8C8]';
+                    else if (isC) btnClass = 'bg-[#F5F0E8] text-[#857C72] border border-[#EAE2D6] hover:bg-[#EDE5D9]';
+                    else btnClass = 'bg-white text-[#3A2F25] border border-[#EFE8DC] hover:bg-[#FBF8F3] shadow-[0_2px_6px_-2px_rgba(63,51,40,0.12)]';
                   }
                   return (
                     <button
@@ -894,9 +913,9 @@ const TxForm = React.memo(
                         e.stopPropagation();
                         k === 'OK' ? submit() : handleKey(k);
                       }}
-                      className={`h-[52px] sm:h-[60px] rounded-[1rem] font-black text-[20px] sm:text-[22px] active:scale-95 transition-all duration-150 ${
+                      className={`h-[50px] sm:h-[58px] rounded-2xl font-black text-[20px] sm:text-[22px] active:scale-90 transition-all duration-150 ${
                         k === 'OK'
-                          ? `col-span-1 ${t.primary} ${t.primaryBtnText} shadow-lg hover:brightness-110`
+                          ? `col-span-1 ${t.primary} ${t.primaryBtnText} shadow-md hover:brightness-105`
                           : btnClass
                       }`}
                     >
@@ -911,12 +930,12 @@ const TxForm = React.memo(
           {/* 鍵盤收合時顯示確認按鈕 */}
           <div
             className={`px-5 transition-all duration-300 ease-in-out ${
-              !showK ? 'max-h-[100px] opacity-100 pb-6 pt-3' : 'max-h-0 opacity-0 overflow-hidden py-0'
+              !showK ? 'max-h-[100px] opacity-100 pb-5 pt-3' : 'max-h-0 opacity-0 overflow-hidden py-0'
             }`}
           >
             <button
               onClick={submit}
-              className={`w-full py-4 rounded-[1.25rem] font-black text-xl ${t.primaryBtnText} shadow-lg active:scale-95 transition-all hover:brightness-110 ${t.primary}`}
+              className={`w-full py-4 rounded-[1.35rem] font-black text-lg ${t.primaryBtnText} shadow-lg active:scale-[0.98] transition-all hover:brightness-105 ${t.primary}`}
             >
               確認{isEdit ? '修改' : '記帳'}
             </button>

@@ -196,55 +196,60 @@ const SettingsForm = React.memo(
       }));
 
     return (
-      <div className="space-y-4 pb-12 pt-2">
+      <div className="space-y-5 pb-12 pt-2">
         {/* 群組 1：系統與預算核心 */}
-        <div className={`rounded-[1.5rem] border ${t.border} ${t.cardInner} shadow-sm overflow-hidden flex flex-col`}>
-          <div className={`px-4 py-3 flex justify-between items-center border-b ${t.border}`}>
-            <span className={`font-bold text-sm ${t.text}`}>系統字體大小</span>
-            <div className={`flex p-0.5 rounded-lg border ${t.border} ${t.bg} shadow-inner`}>
-              {['sm:小', 'md:標準', 'lg:大'].map((size) => {
-                const [k, l] = size.split(':');
-                return (
-                  <button
-                    key={k}
-                    onClick={() => setS({ ...s, uiFontSize: k })}
-                    className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${
-                      s.uiFontSize === k ? `${t.cardInner} shadow-sm ${t.primaryText}` : t.textM
-                    }`}
-                  >
-                    {l}
-                  </button>
-                );
-              })}
+        <div className="space-y-2">
+          <p className={`text-[11px] font-extrabold tracking-widest uppercase ${t.textM} px-2`}>外觀與預算核心</p>
+          <div className={`hl-card rounded-[1.65rem] border ${t.border} ${t.cardInner} overflow-hidden flex flex-col`}>
+            <div className={`px-4 py-3.5 flex justify-between items-center border-b ${t.border}`}>
+              <span className={`font-bold text-sm ${t.text}`}>系統字體大小</span>
+              <div className={`flex p-0.5 rounded-xl border ${t.border} ${t.bg}`}>
+                {['sm:小', 'md:標準', 'lg:大'].map((size) => {
+                  const [k, l] = size.split(':');
+                  return (
+                    <button
+                      key={k}
+                      onClick={() => setS({ ...s, uiFontSize: k })}
+                      className={`px-3 py-1.5 text-xs font-extrabold rounded-lg transition-all ${
+                        s.uiFontSize === k ? `${t.cardInner} shadow-sm ${t.primaryText}` : t.textM
+                      }`}
+                    >
+                      {l}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
 
-          <div className={`px-4 py-3 flex justify-between items-center border-b ${t.border}`}>
-            <span className={`font-bold text-sm ${t.text}`}>家庭總預算</span>
-            <div className="flex items-center gap-1">
-              <span className={`font-bold text-sm ${t.textM}`}>$</span>
-              <input
-                type="number"
-                value={s.monthlyBudget}
-                onChange={(e) => setS({ ...s, monthlyBudget: Number(e.target.value) })}
-                className={`w-24 text-right bg-transparent font-black text-base outline-none ${t.primaryText}`}
+            <div className={`px-4 py-3.5 flex justify-between items-center border-b ${t.border}`}>
+              <span className={`font-bold text-sm ${t.text}`}>家庭總預算</span>
+              <div className={`flex items-center gap-1 px-2.5 py-1 rounded-xl border ${t.border} ${t.bg}`}>
+                <span className={`font-bold text-xs ${t.textM}`}>$</span>
+                <input
+                  type="number"
+                  value={s.monthlyBudget}
+                  onChange={(e) => setS({ ...s, monthlyBudget: Number(e.target.value) })}
+                  className={`w-24 text-right bg-transparent font-black text-base outline-none ${t.primaryText}`}
+                />
+              </div>
+            </div>
+
+            <div className="px-4 py-3.5 flex justify-between items-center">
+              <span className={`font-bold text-sm ${t.text}`}>預算結轉機制</span>
+              <ToggleSwitch
+                checked={s.enableRollover}
+                onChange={(val) => setS({ ...s, enableRollover: val })}
+                isDark={isDark}
+                activeClass="bg-emerald-500"
               />
             </div>
-          </div>
-
-          <div className="px-4 py-3 flex justify-between items-center">
-            <span className={`font-bold text-sm ${t.text}`}>預算結轉機制</span>
-            <ToggleSwitch
-              checked={s.enableRollover}
-              onChange={(val) => setS({ ...s, enableRollover: val })}
-              isDark={isDark}
-              activeClass="bg-emerald-500"
-            />
           </div>
         </div>
 
         {/* 群組 2：旅行模式 */}
-        <div className={`rounded-[1.5rem] border ${t.border} ${t.cardInner} shadow-sm overflow-hidden flex flex-col transition-all`}>
+        <div className="space-y-2">
+          <p className={`text-[11px] font-extrabold tracking-widest uppercase ${t.textM} px-2`}>旅遊與外幣錢包</p>
+          <div className={`hl-card rounded-[1.65rem] border ${t.border} ${t.cardInner} overflow-hidden flex flex-col transition-all`}>
           <div className="px-4 py-3 flex justify-between items-center">
             <span
               className={`font-bold text-sm flex items-center gap-2 ${
@@ -538,95 +543,91 @@ const SettingsForm = React.memo(
               </button>
             </div>
           )}
+          </div>
         </div>
 
         {/* 群組 3：推播防護網 (升級：可自訂大額門檻與提前提醒天數) */}
-        <div className={`rounded-[1.5rem] border ${t.border} ${t.cardInner} shadow-sm overflow-hidden flex flex-col`}>
-          <div className={`px-4 py-3 flex justify-between items-center border-b ${t.border}`}>
-            <div className="flex items-center gap-2">
-              <span className={`font-bold text-sm ${t.text}`}>大額消費防護</span>
-              <div className={`flex items-center px-2 py-0.5 rounded-lg border ${t.border} ${t.bg}`}>
-                <span className={`text-xs font-bold ${t.textM}`}>$</span>
+        <div className="space-y-2">
+          <p className={`text-[11px] font-extrabold tracking-widest uppercase ${t.textM} px-2`}>智慧通知防護</p>
+          <div className={`hl-card rounded-[1.65rem] border ${t.border} ${t.cardInner} overflow-hidden flex flex-col`}>
+            <div className={`px-4 py-3.5 flex justify-between items-center border-b ${t.border}`}>
+              <div className="flex items-center gap-2">
+                <span className={`font-bold text-sm ${t.text}`}>大額消費防護</span>
+                <div className={`flex items-center px-2.5 py-1 rounded-xl border ${t.border} ${t.bg}`}>
+                  <span className={`text-xs font-bold ${t.textM}`}>$</span>
+                  <input
+                    type="number"
+                    value={s.largeExpenseThreshold}
+                    onChange={(e) => setS({ ...s, largeExpenseThreshold: Number(e.target.value) })}
+                    className="w-16 text-right bg-transparent font-black text-xs text-rose-500 outline-none"
+                  />
+                </div>
+              </div>
+              <ToggleSwitch
+                checked={s.notifyLargeExpense}
+                onChange={(val) => setS({ ...s, notifyLargeExpense: val })}
+                isDark={isDark}
+                activeClass="bg-rose-500"
+              />
+            </div>
+            <div className={`px-4 py-3.5 flex justify-between items-center border-b ${t.border}`}>
+              <span className={`font-bold text-sm ${t.text}`}>帳單與存錢到期提醒</span>
+              <ToggleSwitch
+                checked={s.notifyBillDue}
+                onChange={(val) => setS({ ...s, notifyBillDue: val, notifyEvents: val })}
+                isDark={isDark}
+                activeClass="bg-indigo-500"
+              />
+            </div>
+            <div className="px-4 py-3.5 flex justify-between items-center">
+              <span className={`font-bold text-sm ${t.text}`}>提前提醒天數</span>
+              <div className="flex items-center gap-1.5">
                 <input
                   type="number"
-                  value={s.largeExpenseThreshold}
-                  onChange={(e) => setS({ ...s, largeExpenseThreshold: Number(e.target.value) })}
-                  className="w-16 text-right bg-transparent font-black text-xs text-rose-500 outline-none"
+                  min="1"
+                  max="14"
+                  value={s.notifyAdvanceDays || 3}
+                  onChange={(e) => setS({ ...s, notifyAdvanceDays: Math.max(1, Number(e.target.value)) })}
+                  className={`w-12 text-center py-1 rounded-xl border ${t.border} ${t.bg} font-black text-sm outline-none`}
                 />
+                <span className={`text-xs font-bold ${t.textM}`}>天前</span>
               </div>
-            </div>
-            <ToggleSwitch
-              checked={s.notifyLargeExpense}
-              onChange={(val) => setS({ ...s, notifyLargeExpense: val })}
-              isDark={isDark}
-              activeClass="bg-rose-500"
-            />
-          </div>
-          <div className={`px-4 py-3 flex justify-between items-center border-b ${t.border}`}>
-            <span className={`font-bold text-sm ${t.text}`}>帳單與存錢到期提醒</span>
-            <ToggleSwitch
-              checked={s.notifyBillDue}
-              onChange={(val) => setS({ ...s, notifyBillDue: val, notifyEvents: val })}
-              isDark={isDark}
-              activeClass="bg-indigo-500"
-            />
-          </div>
-          <div className="px-4 py-3 flex justify-between items-center">
-            <span className={`font-bold text-sm ${t.text}`}>提前提醒天數</span>
-            <div className="flex items-center gap-1.5">
-              <input
-                type="number"
-                min="1"
-                max="14"
-                value={s.notifyAdvanceDays || 3}
-                onChange={(e) => setS({ ...s, notifyAdvanceDays: Math.max(1, Number(e.target.value)) })}
-                className={`w-12 text-center py-1 rounded-lg border ${t.border} ${t.bg} font-black text-sm outline-none`}
-              />
-              <span className={`text-xs font-bold ${t.textM}`}>天前</span>
             </div>
           </div>
         </div>
 
         {/* 快捷管理按鈕區 (升級為 5 大功能) */}
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 pt-1">
-          <button
-            onClick={onCategories}
-            className={`py-3 rounded-xl border ${t.border} ${t.bg} font-bold text-xs flex flex-col items-center gap-1 shadow-sm active:scale-95 hover:shadow-md transition-all`}
-          >
-            <List className="w-5 h-5 text-indigo-500" /> 分類
-          </button>
-          <button
-            onClick={onCategoryBudgets}
-            className={`py-3 rounded-xl border ${t.border} ${t.bg} font-bold text-xs flex flex-col items-center gap-1 shadow-sm active:scale-95 hover:shadow-md transition-all`}
-          >
-            <Target className="w-5 h-5 text-rose-500" /> 分類預算
-          </button>
-          <button
-            onClick={onRecurring}
-            className={`py-3 rounded-xl border ${t.border} ${t.bg} font-bold text-xs flex flex-col items-center gap-1 shadow-sm active:scale-95 hover:shadow-md transition-all`}
-          >
-            <Repeat className="w-5 h-5 text-emerald-500" /> 週期
-          </button>
-          <button
-            onClick={onBackup}
-            className={`py-3 rounded-xl border ${t.border} ${t.bg} font-bold text-xs flex flex-col items-center gap-1 shadow-sm active:scale-95 hover:shadow-md transition-all`}
-          >
-            <Database className="w-5 h-5 text-sky-500" /> 備份匯入
-          </button>
-          <button
-            onClick={onTrash}
-            className={`py-3 rounded-xl border ${t.border} ${t.bg} font-bold text-xs flex flex-col items-center gap-1 shadow-sm active:scale-95 hover:shadow-md transition-all`}
-          >
-            <ArchiveRestore className="w-5 h-5 text-amber-500" /> 垃圾桶
-          </button>
+        <div className="space-y-2">
+          <p className={`text-[11px] font-extrabold tracking-widest uppercase ${t.textM} px-2`}>資料與管理工具</p>
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+            {[
+              { label: '分類', onClick: onCategories, Icon: List, tint: 'bg-indigo-500/15 text-indigo-500' },
+              { label: '分類預算', onClick: onCategoryBudgets, Icon: Target, tint: 'bg-rose-500/15 text-rose-500' },
+              { label: '週期', onClick: onRecurring, Icon: Repeat, tint: 'bg-emerald-500/15 text-emerald-500' },
+              { label: '備份匯入', onClick: onBackup, Icon: Database, tint: 'bg-sky-500/15 text-sky-500' },
+              { label: '垃圾桶', onClick: onTrash, Icon: ArchiveRestore, tint: 'bg-amber-500/15 text-amber-500' }
+            ].map(({ label, onClick, Icon, tint }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={onClick}
+                className={`hl-card py-3.5 px-2 rounded-2xl border ${t.border} ${t.cardInner} font-extrabold text-[11px] flex flex-col items-center gap-2 active:scale-95 hover:-translate-y-0.5 transition-all`}
+              >
+                <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${tint}`}>
+                  <Icon className="w-4 h-4" />
+                </span>
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* 系統版本與自動更新狀態 */}
         {autoUpdate && (
-          <div className={`rounded-[1.5rem] border ${t.border} ${t.cardInner} shadow-sm p-4 space-y-3`}>
+          <div className={`hl-card rounded-[1.65rem] border ${t.border} ${t.cardInner} p-4 space-y-3`}>
             <div className="flex justify-between items-center">
               <div>
-                <p className={`font-bold text-sm ${t.text} flex items-center gap-1.5`}>
+                <p className={`font-extrabold text-sm ${t.text} flex items-center gap-1.5`}>
                   <RefreshCw className={`w-4 h-4 text-sky-500 ${autoUpdate.isChecking ? 'animate-spin' : ''}`} />
                   系統自動更新
                 </p>
@@ -638,7 +639,7 @@ const SettingsForm = React.memo(
                 </p>
               </div>
               {autoUpdate.hasPendingUpdate && (
-                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-500">
+                <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-500">
                   有新版本
                 </span>
               )}
@@ -670,7 +671,7 @@ const SettingsForm = React.memo(
 
         <button
           onClick={() => onSave(s)}
-          className={`w-full py-4 rounded-[1.25rem] font-black text-base ${t.primaryBtnText} shadow-md ${t.primary} active:scale-95 transition-all hover:brightness-110`}
+          className={`w-full py-4 rounded-[1.35rem] font-black text-base ${t.primaryBtnText} shadow-lg ${t.primary} active:scale-[0.98] transition-all hover:brightness-105`}
         >
           儲存設定
         </button>
