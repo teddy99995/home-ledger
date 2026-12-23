@@ -11,6 +11,14 @@ import {
 
 const ITEMS_PER_PAGE = 15;
 
+const matchesAccount = (tx, accountId) => {
+  if (!accountId || accountId === 'all') return true;
+  if (tx.type === 'transfer') {
+    return tx.fromAccountId === accountId || tx.toAccountId === accountId;
+  }
+  return tx.accountId === accountId;
+};
+
 export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlerts }) {
   const activeAccounts = useMemo(
     () => data.accounts.filter((a) => !a.isArchived),
@@ -70,12 +78,7 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
   const filteredBaseTxs = useMemo(() => {
     let result = baseTxs;
     if (ui.filterAccount && ui.filterAccount !== 'all') {
-      result = result.filter(
-        (tx) =>
-          tx.accountId === ui.filterAccount ||
-          tx.fromAccountId === ui.filterAccount ||
-          tx.toAccountId === ui.filterAccount
-      );
+      result = result.filter((tx) => matchesAccount(tx, ui.filterAccount));
     }
     if (ui.filterCurrency === 'twd') {
       result = result.filter((tx) => !isForeignTx(tx));
@@ -88,12 +91,7 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
   const filteredAllTxs = useMemo(() => {
     let result = data.tx;
     if (ui.filterAccount && ui.filterAccount !== 'all') {
-      result = result.filter(
-        (tx) =>
-          tx.accountId === ui.filterAccount ||
-          tx.fromAccountId === ui.filterAccount ||
-          tx.toAccountId === ui.filterAccount
-      );
+      result = result.filter((tx) => matchesAccount(tx, ui.filterAccount));
     }
     if (ui.filterCurrency === 'twd') {
       result = result.filter((tx) => !isForeignTx(tx));
@@ -108,12 +106,7 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
   const displayTx = useMemo(() => {
     let source = !settings.travelMode && isSearching ? data.tx : baseTxs;
     if (ui.filterAccount && ui.filterAccount !== 'all') {
-      source = source.filter(
-        (tx) =>
-          tx.accountId === ui.filterAccount ||
-          tx.fromAccountId === ui.filterAccount ||
-          tx.toAccountId === ui.filterAccount
-      );
+      source = source.filter((tx) => matchesAccount(tx, ui.filterAccount));
     }
     if (ui.filterCurrency === 'twd') source = source.filter((tx) => !isForeignTx(tx));
     else if (ui.filterCurrency === 'foreign') source = source.filter((tx) => isForeignTx(tx));

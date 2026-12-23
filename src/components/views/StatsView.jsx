@@ -235,16 +235,16 @@ const StatsView = React.memo(
         {/* 行事曆視角 */}
         {ui.statsView === 'calendar' && (
           <div
-            className={`hl-card ${t.cardInner} p-4 sm:p-5 rounded-[2rem] border ${t.border} animate-in fade-in zoom-in-95 duration-300`}
+            className={`hl-card ${t.cardInner} p-3 sm:p-5 rounded-[2rem] border ${t.border} animate-in fade-in zoom-in-95 duration-300`}
           >
-            <div className="grid grid-cols-7 gap-1 text-center mb-3">
+            <div className="grid grid-cols-7 gap-1 text-center mb-2.5">
               {['日', '一', '二', '三', '四', '五', '六'].map((d) => (
                 <div key={d} className={`text-xs font-black ${t.textM}`}>
                   {d}
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {(() => {
                 const year = ui.date.getFullYear();
                 const month = ui.date.getMonth();
@@ -262,6 +262,13 @@ const StatsView = React.memo(
                   if (tx.type === 'income') dailyData[day].inc += tx.amount;
                 });
 
+                const formatCalAmt = (n) => {
+                  const v = Math.round(n);
+                  if (v >= 10000) return `${(v / 10000).toFixed(v >= 100000 ? 0 : 1).replace(/\.0$/, '')}萬`;
+                  if (v >= 1000) return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+                  return String(v);
+                };
+
                 const now = new Date();
                 return days.map((d, i) => (
                   <div
@@ -274,7 +281,7 @@ const StatsView = React.memo(
                         tab: 'home'
                       })
                     }
-                    className={`min-h-[75px] p-1.5 sm:p-2 rounded-2xl border ${
+                    className={`min-h-[72px] sm:min-h-[80px] p-1 sm:p-2 rounded-xl sm:rounded-2xl border ${
                       d
                         ? `${t.border} ${t.bg} hover:shadow-md cursor-pointer transition-all active:scale-95 flex flex-col`
                         : 'border-transparent'
@@ -283,7 +290,7 @@ const StatsView = React.memo(
                     {d && (
                       <>
                         <span
-                          className={`text-[11px] font-black w-6 h-6 flex items-center justify-center rounded-full mb-1 ${
+                          className={`text-[11px] font-black w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center rounded-full mb-1 ${
                             now.getDate() === d && now.getMonth() === month && now.getFullYear() === year
                               ? `${t.primary} ${t.primaryBtnText} shadow-sm`
                               : t.textM
@@ -291,15 +298,21 @@ const StatsView = React.memo(
                         >
                           {d}
                         </span>
-                        <div className="mt-auto space-y-1 w-full overflow-hidden">
+                        <div className="mt-auto space-y-0.5 w-full overflow-hidden">
                           {dailyData[d]?.inc > 0 && (
-                            <p className="text-[9px] font-black text-emerald-500 bg-emerald-500/10 rounded px-1 py-0.5 truncate border border-emerald-500/20 w-full text-right">
-                              +{dailyData[d].inc}
+                            <p
+                              title={`收入 $${dailyData[d].inc.toLocaleString()}`}
+                              className="text-[9px] sm:text-[10px] font-black tracking-tighter text-emerald-500 bg-emerald-500/10 rounded px-0.5 sm:px-1 py-0.5 w-full text-center sm:text-right leading-tight truncate"
+                            >
+                              +{formatCalAmt(dailyData[d].inc)}
                             </p>
                           )}
                           {dailyData[d]?.exp > 0 && (
-                            <p className="text-[9px] font-black text-rose-500 bg-rose-500/10 rounded px-1 py-0.5 truncate border border-rose-500/20 w-full text-right">
-                              -{dailyData[d].exp}
+                            <p
+                              title={`支出 $${dailyData[d].exp.toLocaleString()}`}
+                              className="text-[9px] sm:text-[10px] font-black tracking-tighter text-rose-500 bg-rose-500/10 rounded px-0.5 sm:px-1 py-0.5 w-full text-center sm:text-right leading-tight truncate"
+                            >
+                              -{formatCalAmt(dailyData[d].exp)}
                             </p>
                           )}
                         </div>

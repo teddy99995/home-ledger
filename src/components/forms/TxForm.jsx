@@ -273,6 +273,9 @@ const TxForm = React.memo(
 
         onSave({
           ...data,
+          accountId: data.type === 'transfer' ? null : data.accountId,
+          fromAccountId: data.type === 'transfer' ? data.fromAccountId : null,
+          toAccountId: data.type === 'transfer' ? data.toAccountId : null,
           note: nextNote,
           foreignCurrency,
           amount: finalAmount,

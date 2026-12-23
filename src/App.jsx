@@ -767,7 +767,7 @@ export default function App() {
 
           {/* 頂部 Header */}
           <header
-            className={`sticky top-0 px-4 sm:px-6 pt-safe pb-4 flex justify-between items-center z-30 transition-all ${
+            className={`sticky top-0 px-3 sm:px-6 pt-safe pb-3.5 flex justify-between items-center gap-2 z-30 transition-all ${
               ui.isDark
                 ? 'bg-gradient-to-b from-[#14171F]/95 to-[#14171F]/80 border-b border-white/5 shadow-[0_4px_30px_rgba(0,0,0,0.5)]'
                 : 'bg-gradient-to-b from-white/95 to-white/80 border-b border-white/50 shadow-[0_4px_30px_rgba(0,0,0,0.03)]'
@@ -777,35 +777,35 @@ export default function App() {
               <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-[#E3B59B]/30 to-transparent" />
             )}
 
-            <div className="flex gap-2 sm:gap-3 w-28 sm:w-40 relative z-10">
+            <div className="flex gap-1.5 sm:gap-2.5 shrink-0 sm:w-40 relative z-10">
               <button
                 onClick={() => updateUi({ isDark: !ui.isDark })}
                 aria-label="切換深淺色主題"
-                className={`p-2.5 rounded-2xl border ${t.border} ${
+                className={`p-2 sm:p-2.5 rounded-2xl border ${t.border} ${
                   ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
                 } active:scale-90 transition-all duration-200`}
               >
-                {ui.isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+                {ui.isDark ? <Sun className="w-[18px] h-[18px] sm:w-5 sm:h-5" /> : <Moon className="w-[18px] h-[18px] sm:w-5 sm:h-5" />}
               </button>
               <button
                 onClick={() => updateUi({ modal: 'settings' })}
                 aria-label="系統設定"
-                className={`p-2.5 rounded-2xl border ${t.border} ${
+                className={`p-2 sm:p-2.5 rounded-2xl border ${t.border} ${
                   ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
-                } active:scale-95 transition-all`}
+                } active:scale-90 transition-all duration-200`}
               >
-                <Settings className="w-5 h-5" />
+                <Settings className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
               </button>
             </div>
 
-            <div className="flex-1 text-center shrink-0 relative z-10 flex flex-col items-center">
-              <h1 className="text-lg sm:text-xl font-black tracking-wider flex items-center justify-center gap-1.5 drop-shadow-sm">
-                <span className={`text-xs sm:text-sm font-bold ${t.textM}`}>{greeting}，</span>
-                {settings.travelMode && <Plane className="w-5 h-5 text-[#0EA5E9]" />}
-                Home Ledger
-                {!settings.travelMode && <span className="text-rose-500 animate-pulse drop-shadow-md">♡</span>}
+            <div className="flex-1 min-w-0 text-center relative z-10 flex flex-col items-center">
+              <h1 className="text-[15px] sm:text-xl font-black tracking-tight sm:tracking-wider flex items-center justify-center gap-1 whitespace-nowrap">
+                {settings.travelMode && <Plane className="w-4 h-4 sm:w-5 sm:h-5 text-[#0EA5E9] shrink-0" />}
+                <span>Home Ledger</span>
+                {!settings.travelMode && <span className="text-rose-500 animate-pulse text-sm sm:text-base">♡</span>}
               </h1>
-              <div className="mt-1">
+              <div className="mt-0.5 flex items-center justify-center gap-1.5">
+                <span className={`text-[10px] font-bold ${t.textM}`}>{greeting}</span>
                 <NetworkStatusBadge
                   isOnline={isOnline}
                   hasPendingWrites={hasPendingWrites}
@@ -814,33 +814,33 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex gap-2 sm:gap-3 w-28 sm:w-40 justify-end relative z-10">
+            <div className="flex gap-1.5 sm:gap-2.5 shrink-0 sm:w-40 justify-end relative z-10">
               {settings.travelMode && (
                 <button
                   onClick={() => updateUi({ modal: 'fx_calc' })}
                   aria-label="外匯計算機"
-                  className="p-2.5 rounded-2xl border border-[#0EA5E9]/30 bg-[#0EA5E9]/10 text-[#0EA5E9] active:scale-95 shadow-sm hover:shadow-md transition-all"
+                  className="p-2 sm:p-2.5 rounded-2xl border border-[#0EA5E9]/30 bg-[#0EA5E9]/10 text-[#0EA5E9] active:scale-90 shadow-sm hover:shadow-md transition-all"
                 >
-                  <ArrowRightLeft className="w-5 h-5" />
+                  <ArrowRightLeft className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
                 </button>
               )}
               <button
                 onClick={() => updateUi({ modal: 'barcode' })}
                 aria-label="發票載具"
-                className={`p-2.5 rounded-2xl border ${t.border} ${
+                className={`p-2 sm:p-2.5 rounded-2xl border ${t.border} ${
                   ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
-                } active:scale-95 transition-all`}
+                } active:scale-90 transition-all duration-200`}
               >
-                <Barcode className="w-5 h-5" />
+                <Barcode className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
               </button>
               <button
                 onClick={() => updateUi({ modal: 'notify' })}
                 aria-label="通知中心"
-                className={`p-2.5 rounded-2xl border ${t.border} ${
+                className={`p-2 sm:p-2.5 rounded-2xl border ${t.border} ${
                   ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
                 } active:scale-90 transition-all duration-200 relative`}
               >
-                <Bell className="w-5 h-5" />
+                <Bell className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
                 {activeAlerts.length > 0 && (
                   <span
                     className={`absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 border-2 ${
