@@ -9,7 +9,8 @@ import {
   ArchiveRestore,
   Target,
   Database,
-  RefreshCw
+  RefreshCw,
+  Check
 } from 'lucide-react';
 import { DEFAULT_SETTINGS } from '../../config/constants';
 import { ToggleSwitch } from '../common/UI';
@@ -526,6 +527,15 @@ const SettingsForm = React.memo(
                   })}
                 </div>
               )}
+
+              <button
+                type="button"
+                onClick={() => onSave(s)}
+                className="w-full py-3 rounded-xl font-black text-sm text-white bg-[#0EA5E9] hover:brightness-110 active:scale-[0.98] transition-all shadow-md flex items-center justify-center gap-1.5 mt-1"
+              >
+                <Check className="w-4 h-4" />
+                確認並儲存旅行設定
+              </button>
             </div>
           )}
         </div>
