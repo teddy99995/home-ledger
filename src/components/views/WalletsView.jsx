@@ -12,6 +12,7 @@ import {
   CalendarClock
 } from 'lucide-react';
 import { calcCreditCardSummary } from '../../utils/formatters';
+import { AnimatedNumber } from '../common/UI';
 
 const WalletsView = React.memo(
   ({
@@ -64,7 +65,7 @@ const WalletsView = React.memo(
             <div className="min-w-0">
               <p className={`text-xs font-extrabold tracking-wider ${t.textM} mb-1.5`}>全帳號總資產</p>
               <h2 className="text-2xl sm:text-3xl font-black tracking-tight truncate">
-                ${totalAssets.toLocaleString()}
+                $<AnimatedNumber value={totalAssets} />
               </h2>
             </div>
             <div className="text-right min-w-0">
@@ -72,7 +73,7 @@ const WalletsView = React.memo(
                 實際可動資金 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
               </p>
               <h2 className={`text-3xl sm:text-4xl font-black tracking-tight ${t.primaryText} truncate`}>
-                ${liquidCash.toLocaleString()}
+                $<AnimatedNumber value={liquidCash} />
               </h2>
             </div>
           </div>

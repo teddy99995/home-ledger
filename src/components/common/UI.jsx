@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AlertTriangle, CheckCircle2, Lock, Wifi, WifiOff, Cloud, RefreshCw, X } from 'lucide-react';
 
 export const UpdateBanner = React.memo(({ visible, countdown, onUpdate, onDismiss, t }) => {
@@ -224,4 +224,75 @@ export const ViewLoadingFallback = React.memo(({ t }) => (
     <span className={`text-xs font-bold ${t.textM}`}>載入中...</span>
   </div>
 ));
+
+export const AnimatedNumber = React.memo(({ value = 0, duration = 420 }) => {
+  const numericTarget = Number(value) || 0;
+  const [display, setDisplay] = useState(numericTarget);
+  const currentRef = useRef(numericTarget);
+
+  useEffect(() => {
+    const startVal = currentRef.current;
+    const endVal = numericTarget;
+    if (startVal === endVal) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let rafId = 0;
+    const startTime = performance.now();
+
+    const step = (now) => {
+      if (prefersReduced) {
+        currentRef.current = endVal;
+        setDisplay(endVal);
+        return;
+      }
+      const progress = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const next = Math.round(startVal + (endVal - startVal) * eased);
+      currentRef.current = next;
+      setDisplay(next);
+      if (progress < 1) {
+        rafId = requestAnimationFrame(step);
+      } else {
+        currentRef.current = endVal;
+        setDisplay(endVal);
+      }
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [numericTarget, duration]);
+
+  return <>{display.toLocaleString()}</>;
+});
+
+export const EmptyState = React.memo(
+  ({ icon = '✨', title, description, actionLabel, onAction, t, compact = false }) => (
+    <div
+      className={`hl-fade-up ${compact ? 'py-10 px-5' : 'py-14 px-6'} text-center rounded-[1.75rem] border border-dashed ${t.border} ${t.bg} flex flex-col items-center justify-center gap-2.5`}
+    >
+      <div
+        className={`w-14 h-14 rounded-2xl ${t.cardInner} border ${t.border} shadow-sm flex items-center justify-center text-2xl mb-1`}
+      >
+        {icon}
+      </div>
+      <p className={`font-extrabold text-sm sm:text-base ${t.text}`}>{title}</p>
+      {description && (
+        <p className={`text-xs font-bold ${t.textM} max-w-xs leading-relaxed`}>{description}</p>
+      )}
+      {actionLabel && onAction && (
+        <button
+          type="button"
+          onClick={onAction}
+          className={`mt-2 px-5 py-2.5 rounded-full text-xs font-extrabold ${t.primary} ${t.primaryBtnText} shadow-sm active:scale-95 transition-all hover:brightness-105`}
+        >
+          {actionLabel}
+        </button>
+      )}
+    </div>
+  )
+);
 

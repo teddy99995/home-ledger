@@ -81,26 +81,39 @@ export const DEFAULT_SETTINGS = {
   travelStartDate: '',
   travelEndDate: '',
   uiFontSize: 'md',
+  themePalette: 'milktea',
   categoryBudgets: {}
 };
 
-// 日夜與旅遊四態主題引擎
-export const getTheme = (isDark, travelMode = false) => {
-  let theme = isDark
-    ? {
+// 四款精品低飽和莫蘭迪主題色盤
+export const THEME_PALETTES = [
+  { id: 'milktea', name: '經典奶茶', lightDot: '#F5A623', darkDot: '#E3B59B', previewBg: '#FBF8F3' },
+  { id: 'matcha', name: '抹茶森林', lightDot: '#2F855A', darkDot: '#86C9A5', previewBg: '#F4F8F5' },
+  { id: 'rose', name: '玫瑰拿鐵', lightDot: '#D95D78', darkDot: '#E8A5B5', previewBg: '#FCF6F7' },
+  { id: 'ocean', name: '午夜海鹽', lightDot: '#2B6CB0', darkDot: '#8BBCE8', previewBg: '#F4F7FB' }
+];
+
+// 日夜、色盤與旅遊多態主題引擎
+export const getTheme = (isDark, travelMode = false, palette = 'milktea') => {
+  const palettes = {
+    milktea: {
+      dark: {
         bg: 'bg-[#14171F]',
         cardInner: 'bg-[#1E2230]',
         text: 'text-[#F5F3EF]',
         textM: 'text-[#A3ADBF]',
         primary: 'bg-[#E3B59B]',
         primaryText: 'text-[#EBC2A9]',
-        primaryBtnText: 'text-[#161925]',
+        primaryBtnText: 'text-[#14171F]',
         border: 'border-[#2B3142]',
         input: 'bg-[#14171F] text-white',
         ring: 'focus:ring-[#E3B59B]',
+        bgHex: '#14171F',
+        accentHex: '#E3B59B',
+        borderHex: '#2B3142',
         isDark: true
-      }
-    : {
+      },
+      light: {
         bg: 'bg-[#FBF8F3]',
         cardInner: 'bg-[#FFFFFF]',
         text: 'text-[#3A2F25]',
@@ -111,8 +124,118 @@ export const getTheme = (isDark, travelMode = false) => {
         border: 'border-[#EFE8DC]',
         input: 'bg-[#FBF8F3] text-[#3A2F25]',
         ring: 'focus:ring-[#F5A623]',
+        bgHex: '#FBF8F3',
+        accentHex: '#F5A623',
+        borderHex: '#EFE8DC',
         isDark: false
-      };
+      }
+    },
+    matcha: {
+      dark: {
+        bg: 'bg-[#121916]',
+        cardInner: 'bg-[#1B2521]',
+        text: 'text-[#F1F6F3]',
+        textM: 'text-[#9BB0A5]',
+        primary: 'bg-[#86C9A5]',
+        primaryText: 'text-[#86C9A5]',
+        primaryBtnText: 'text-[#121916]',
+        border: 'border-[#283630]',
+        input: 'bg-[#121916] text-white',
+        ring: 'focus:ring-[#86C9A5]',
+        bgHex: '#121916',
+        accentHex: '#86C9A5',
+        borderHex: '#283630',
+        isDark: true
+      },
+      light: {
+        bg: 'bg-[#F4F8F5]',
+        cardInner: 'bg-[#FFFFFF]',
+        text: 'text-[#24352C]',
+        textM: 'text-[#6D8075]',
+        primary: 'bg-[#2F855A]',
+        primaryText: 'text-[#276E4A]',
+        primaryBtnText: 'text-white',
+        border: 'border-[#E2ECE5]',
+        input: 'bg-[#F4F8F5] text-[#24352C]',
+        ring: 'focus:ring-[#2F855A]',
+        bgHex: '#F4F8F5',
+        accentHex: '#2F855A',
+        borderHex: '#E2ECE5',
+        isDark: false
+      }
+    },
+    rose: {
+      dark: {
+        bg: 'bg-[#1A1418]',
+        cardInner: 'bg-[#261E24]',
+        text: 'text-[#F9F2F5]',
+        textM: 'text-[#B5A0AB]',
+        primary: 'bg-[#E8A5B5]',
+        primaryText: 'text-[#EFAFC0]',
+        primaryBtnText: 'text-[#1A1418]',
+        border: 'border-[#382B34]',
+        input: 'bg-[#1A1418] text-white',
+        ring: 'focus:ring-[#E8A5B5]',
+        bgHex: '#1A1418',
+        accentHex: '#E8A5B5',
+        borderHex: '#382B34',
+        isDark: true
+      },
+      light: {
+        bg: 'bg-[#FCF6F7]',
+        cardInner: 'bg-[#FFFFFF]',
+        text: 'text-[#3F2830]',
+        textM: 'text-[#8E757E]',
+        primary: 'bg-[#D95D78]',
+        primaryText: 'text-[#C24763]',
+        primaryBtnText: 'text-white',
+        border: 'border-[#F2E2E6]',
+        input: 'bg-[#FCF6F7] text-[#3F2830]',
+        ring: 'focus:ring-[#D95D78]',
+        bgHex: '#FCF6F7',
+        accentHex: '#D95D78',
+        borderHex: '#F2E2E6',
+        isDark: false
+      }
+    },
+    ocean: {
+      dark: {
+        bg: 'bg-[#111722]',
+        cardInner: 'bg-[#1A2232]',
+        text: 'text-[#F1F5FA]',
+        textM: 'text-[#96A7BF]',
+        primary: 'bg-[#8BBCE8]',
+        primaryText: 'text-[#9AC6EE]',
+        primaryBtnText: 'text-[#111722]',
+        border: 'border-[#273349]',
+        input: 'bg-[#111722] text-white',
+        ring: 'focus:ring-[#8BBCE8]',
+        bgHex: '#111722',
+        accentHex: '#8BBCE8',
+        borderHex: '#273349',
+        isDark: true
+      },
+      light: {
+        bg: 'bg-[#F4F7FB]',
+        cardInner: 'bg-[#FFFFFF]',
+        text: 'text-[#1E2E42]',
+        textM: 'text-[#6B7E96]',
+        primary: 'bg-[#2B6CB0]',
+        primaryText: 'text-[#245C96]',
+        primaryBtnText: 'text-white',
+        border: 'border-[#E1E8F2]',
+        input: 'bg-[#F4F7FB] text-[#1E2E42]',
+        ring: 'focus:ring-[#2B6CB0]',
+        bgHex: '#F4F7FB',
+        accentHex: '#2B6CB0',
+        borderHex: '#E1E8F2',
+        isDark: false
+      }
+    }
+  };
+
+  const chosen = palettes[palette] || palettes.milktea;
+  let theme = isDark ? chosen.dark : chosen.light;
 
   if (travelMode) {
     theme = {
@@ -122,7 +245,10 @@ export const getTheme = (isDark, travelMode = false) => {
       primary: isDark ? 'bg-[#0EA5E9]' : 'bg-[#0284C7]',
       primaryText: isDark ? 'text-[#0EA5E9]' : 'text-[#0284C7]',
       primaryBtnText: 'text-white',
-      border: isDark ? 'border-[#1E293B]' : 'border-[#BAE6FD]'
+      border: isDark ? 'border-[#1E293B]' : 'border-[#BAE6FD]',
+      bgHex: isDark ? '#0B101E' : '#E0F2FE',
+      accentHex: isDark ? '#0EA5E9' : '#0284C7',
+      borderHex: isDark ? '#1E293B' : '#BAE6FD'
     };
   }
 

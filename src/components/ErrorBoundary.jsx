@@ -25,15 +25,15 @@ export default class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-[100dvh] flex items-center justify-center bg-[#FDFBF7] dark:bg-[#161925] p-6">
-          <div className="max-w-md w-full bg-white dark:bg-[#202536] border border-[#F0EBE1] dark:border-[#2D3348] rounded-[2rem] p-8 text-center shadow-2xl space-y-5">
-            <div className="w-16 h-16 mx-auto rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center">
+        <div className="min-h-[100dvh] flex items-center justify-center bg-[#FBF8F3] dark:bg-[#14171F] p-6">
+          <div className="max-w-md w-full bg-white dark:bg-[#1E2230] border border-[#EFE8DC] dark:border-[#2B3142] rounded-[2rem] p-8 text-center shadow-2xl space-y-5">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-rose-500/15 text-rose-500 flex items-center justify-center">
               <AlertTriangle className="w-9 h-9" />
             </div>
-            <h2 className="text-2xl font-black text-[#3F3328] dark:text-[#F8FAFC]">
+            <h2 className="text-2xl font-black text-[#3A2F25] dark:text-[#F5F3EF]">
               系統遇到一點小狀況
             </h2>
-            <p className="text-sm font-bold text-[#8C857D] dark:text-[#94A3B8] leading-relaxed">
+            <p className="text-sm font-bold text-[#857C72] dark:text-[#A3ADBF] leading-relaxed">
               別擔心，您的所有帳務資料都安全儲存在雲端與本機快取中。請點擊下方按鈕重新載入頁面。
             </p>
             {this.state.errorMessage && (
@@ -43,7 +43,7 @@ export default class ErrorBoundary extends React.Component {
             )}
             <button
               onClick={this.handleReload}
-              className="w-full py-4 rounded-2xl bg-[#F5A623] text-white font-black text-base shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-all hover:brightness-110"
+              className="w-full py-4 rounded-2xl bg-[#F5A623] text-white font-black text-base shadow-lg flex items-center justify-center gap-2 active:scale-[0.98] transition-all hover:brightness-105"
             >
               <RefreshCw className="w-5 h-5" /> 重新整理系統
             </button>

@@ -121,13 +121,13 @@ const FxCalcModal = React.memo(({ currencies, onQuickLog, t }) => {
               const isC = k === 'C' || k === '⌫';
               let btnClass;
               if (isDark) {
-                if (isOp) btnClass = 'bg-black/20 text-rose-400 border border-white/5 hover:bg-black/40 shadow-sm';
-                else if (isC) btnClass = 'bg-black/20 text-[#A1A1AA] border border-white/5 hover:bg-black/40 shadow-sm';
-                else btnClass = 'bg-white/5 text-white shadow-sm hover:bg-white/10 border border-white/5';
+                if (isOp) btnClass = 'bg-sky-500/15 text-sky-400 border border-sky-500/20 hover:bg-sky-500/25';
+                else if (isC) btnClass = 'bg-white/[0.03] text-[#A3ADBF] border border-white/[0.06] hover:bg-white/[0.08]';
+                else btnClass = 'bg-white/[0.06] text-[#F5F3EF] border border-white/[0.07] hover:bg-white/[0.11] shadow-sm';
               } else {
-                if (isOp) btnClass = 'bg-stone-50 text-rose-500 border border-[#E4E4E7] hover:bg-stone-100 shadow-sm';
-                else if (isC) btnClass = 'bg-stone-100 text-[#71717A] border border-[#E4E4E7] hover:bg-stone-200 shadow-sm';
-                else btnClass = 'bg-white text-[#09090B] shadow-md border border-[#E4E4E7] hover:bg-stone-50';
+                if (isOp) btnClass = 'bg-sky-50 text-sky-600 border border-sky-200/80 hover:bg-sky-100';
+                else if (isC) btnClass = 'bg-[#F5F0E8] text-[#857C72] border border-[#EAE2D6] hover:bg-[#EDE5D9]';
+                else btnClass = 'bg-white text-[#3A2F25] border border-[#EFE8DC] hover:bg-[#FBF8F3] shadow-[0_2px_6px_-2px_rgba(63,51,40,0.12)]';
               }
               return (
                 <button
@@ -136,9 +136,9 @@ const FxCalcModal = React.memo(({ currencies, onQuickLog, t }) => {
                     e.stopPropagation();
                     handleKey(k);
                   }}
-                  className={`h-[52px] sm:h-[58px] rounded-[1rem] font-black text-[22px] active:scale-95 transition-all duration-150 ${
+                  className={`h-[52px] sm:h-[58px] rounded-2xl font-black text-[22px] active:scale-90 transition-all duration-150 ${
                     k === '='
-                      ? `col-span-2 ${t.primary} ${t.primaryBtnText} shadow-lg hover:brightness-110`
+                      ? `col-span-2 ${t.primary} ${t.primaryBtnText} shadow-md hover:brightness-105`
                       : btnClass
                   }`}
                 >

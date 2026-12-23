@@ -24,8 +24,9 @@ import {
   Tag
 } from 'lucide-react';
 import { CURRENCY_COUNTRY_CODE, getCurrencyName } from '../../config/constants';
-import { calcPercentChange } from '../../utils/formatters';
+import { calcPercentChange, getLocalYYYYMMDD } from '../../utils/formatters';
 import { hapticTap } from '../../utils/haptics';
+import { AnimatedNumber, EmptyState } from '../common/UI';
 
 const HomeView = React.memo(
   ({
@@ -65,6 +66,49 @@ const HomeView = React.memo(
         ui.filterMinAmount ||
         ui.filterMaxAmount
     );
+
+    const hasAnyFilter = Boolean(
+      hasActiveAdvFilter ||
+        ui.search ||
+        ui.searchDateStart ||
+        ui.searchDateEnd ||
+        (ui.filterTags && ui.filterTags.length > 0)
+    );
+
+    // 依日期分組並計算每日收支小計
+    const groupedPaginatedTx = useMemo(() => {
+      const todayDate = new Date();
+      const todayStr = getLocalYYYYMMDD(todayDate);
+      const yestDate = new Date(todayDate);
+      yestDate.setDate(todayDate.getDate() - 1);
+      const yestStr = getLocalYYYYMMDD(yestDate);
+
+      const groups = [];
+      const map = new Map();
+
+      (paginatedTx || []).forEach((tx) => {
+        const dKey = tx.date || '未知日期';
+        if (!map.has(dKey)) {
+          let label = dKey;
+          let badge = null;
+          if (/^\d{4}-\d{2}-\d{2}$/.test(dKey)) {
+            const [, mm, dd] = dKey.split('-');
+            const weekday = '日一二三四五六'[new Date(`${dKey}T00:00:00`).getDay()];
+            label = `${Number(mm)}月${Number(dd)}日 週${weekday}`;
+            if (dKey === todayStr) badge = '今天';
+            else if (dKey === yestStr) badge = '昨天';
+          }
+          const grp = { date: dKey, label, badge, exp: 0, inc: 0, items: [] };
+          map.set(dKey, grp);
+          groups.push(grp);
+        }
+        const g = map.get(dKey);
+        g.items.push(tx);
+        if (tx.type === 'expense') g.exp += Number(tx.amount) || 0;
+        else if (tx.type === 'income') g.inc += Number(tx.amount) || 0;
+      });
+      return groups;
+    }, [paginatedTx]);
 
     // 計算分類預算進度（優先顯示已設定預算的分類）
     const categoryBudgetItems = useMemo(() => {
@@ -170,7 +214,7 @@ const HomeView = React.memo(
                       ui.isDark ? 'text-emerald-400' : 'text-emerald-600'
                     } tracking-tight relative z-10 truncate`}
                   >
-                    ${hStats.inc.toLocaleString()}
+                    $<AnimatedNumber value={hStats.inc} />
                   </h2>
                   {incMom !== null && (
                     <span
@@ -216,7 +260,7 @@ const HomeView = React.memo(
                       ui.isDark ? 'text-rose-400' : 'text-rose-500'
                     } tracking-tight relative z-10 truncate`}
                   >
-                    ${hStats.exp.toLocaleString()}
+                    $<AnimatedNumber value={hStats.exp} />
                   </h2>
                   {expMom !== null && (
                     <span
@@ -264,7 +308,7 @@ const HomeView = React.memo(
                   }`}
                 >
                   <span className={`text-[0.55em] align-top mr-0.5 ${t.textM}`}>$</span>
-                  {net.toLocaleString()}
+                  <AnimatedNumber value={net} />
                 </h2>
                 <div className="relative z-10 mt-4 space-y-1.5">
                   <div className={`w-full h-1.5 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.06]' : 'bg-stone-100'}`}>
@@ -1120,175 +1164,237 @@ const HomeView = React.memo(
             )}
 
             {paginatedTx.length === 0 ? (
-              <div
-                className={`text-center py-16 font-bold text-lg ${t.textM} bg-black/5 dark:bg-white/5 rounded-3xl border border-dashed ${t.border}`}
-              >
-                目前尚無符合條件的交易紀錄
-              </div>
+              <EmptyState
+                icon={hasAnyFilter ? '🔍' : '📒'}
+                title={hasAnyFilter ? '找不到符合條件的交易紀錄' : '本期尚無交易紀錄'}
+                description={
+                  hasAnyFilter
+                    ? '試試看放寬搜尋關鍵字、金額或日期篩選條件'
+                    : '點擊下方按鈕或中央「＋」開始記錄第一筆收支吧！'
+                }
+                actionLabel={hasAnyFilter ? '清除全部篩選' : '+ 新增一筆記帳'}
+                onAction={() => {
+                  if (hasAnyFilter) {
+                    updateUi({
+                      search: '',
+                      searchDateStart: '',
+                      searchDateEnd: '',
+                      filterTags: [],
+                      filterType: 'all',
+                      filterPayer: 'all',
+                      filterMinAmount: '',
+                      filterMaxAmount: ''
+                    });
+                  } else {
+                    handleOpenTx(null);
+                  }
+                }}
+                t={t}
+              />
             ) : (
-              paginatedTx.map((tx) => {
-                const catObj =
-                  data.categories.expense.find((c) => c.name === tx.category) ||
-                  data.categories.income.find((c) => c.name === tx.category);
-                const icon = catObj ? catObj.icon : '📝';
-                const isSelected = selectedIds.includes(tx.id);
-                const isSwiped = !batchMode && swipedTxId === tx.id;
-
-                return (
-                  <div
-                    key={tx.id}
-                    onTouchStart={(e) => {
-                      if (batchMode) return;
-                      const touch = e.touches[0];
-                      touchStartRef.current = { x: touch.clientX, y: touch.clientY };
-                    }}
-                    onTouchEnd={(e) => {
-                      if (batchMode) return;
-                      const touch = e.changedTouches[0];
-                      const dx = touch.clientX - touchStartRef.current.x;
-                      const dy = touch.clientY - touchStartRef.current.y;
-                      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-                        if (dx < 0) {
-                          setSwipedTxId(tx.id);
-                          hapticTap();
-                        } else if (swipedTxId === tx.id) {
-                          setSwipedTxId(null);
-                        }
-                      }
-                    }}
-                    onClick={() => {
-                      if (batchMode) return toggleSelectId(tx.id);
-                      if (isSwiped) return setSwipedTxId(null);
-                      handleOpenTx(tx);
-                    }}
-                    className={`hl-fade-up px-3.5 py-3 sm:px-4 sm:py-3.5 rounded-2xl flex items-center gap-3 border cursor-pointer active:scale-[0.985] ${
-                      isSelected
-                        ? 'border-indigo-500 bg-indigo-500/10'
-                        : ui.isDark
-                          ? 'border-white/[0.04] bg-white/[0.025] hover:bg-white/[0.05] hover:border-white/[0.08]'
-                          : 'border-[#F3EEE6] bg-white hover:border-[#EADFCF] hover:shadow-[0_6px_18px_-10px_rgba(63,51,40,0.25)]'
-                    } relative overflow-hidden transition-all duration-200 group`}
-                  >
-                    {batchMode && (
-                      <div className="shrink-0 text-indigo-500">
-                        {isSelected ? <CheckSquare className="w-5 h-5" /> : <Square className="w-5 h-5 opacity-40" />}
-                      </div>
-                    )}
-
-                    <div
-                      className={`shrink-0 w-11 h-11 rounded-[0.9rem] flex items-center justify-center text-[1.35rem] ${
-                        tx.type === 'income'
-                          ? 'bg-emerald-500/15 ring-1 ring-emerald-500/20'
-                          : tx.type === 'transfer'
-                            ? ui.isDark
-                              ? 'bg-white/[0.06] ring-1 ring-white/10'
-                              : 'bg-stone-100 ring-1 ring-stone-200'
-                            : ui.isDark
-                              ? 'bg-[#E3B59B]/10 ring-1 ring-[#E3B59B]/15'
-                              : 'bg-[#FFF4E2] ring-1 ring-[#F5A623]/15'
-                      }`}
-                    >
-                      {tx.type === 'transfer' ? '🔁' : icon}
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <p className="font-extrabold text-[15px] truncate">
-                          {tx.type === 'transfer' ? '轉帳' : tx.category}
-                        </p>
-                        {tx.isNonEssential && (
-                          <span className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-500">
-                            非必要
+              <div className="space-y-4">
+                {groupedPaginatedTx.map((group) => (
+                  <div key={group.date} className="hl-fade-up space-y-1.5">
+                    {/* 每日日期標頭與收支小計 */}
+                    <div className="flex items-center justify-between px-2 pt-1 gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className={`text-xs font-black tracking-wide ${t.text}`}>
+                          {group.label}
+                        </span>
+                        {group.badge && (
+                          <span
+                            className={`text-[10px] font-black px-2 py-0.5 rounded-full ${t.primary} ${t.primaryBtnText}`}
+                          >
+                            {group.badge}
                           </span>
                         )}
                       </div>
-                      <div className={`flex items-center gap-1 text-[11px] font-bold ${t.textM} mt-0.5 min-w-0`}>
-                        <span className="shrink-0">
-                          {tx.date ? `${Number(tx.date.split('-')[1])}/${Number(tx.date.split('-')[2])}` : ''}
-                          {tx.date ? ` 週${'日一二三四五六'[new Date(`${tx.date}T00:00:00`).getDay()]}` : ''}
-                          {tx.recordTime ? ` · ${tx.recordTime}` : ''}
-                        </span>
-                        {tx.note && (
-                          <>
-                            <span className="opacity-40 shrink-0">|</span>
-                            <span className="truncate">{tx.note}</span>
-                          </>
+                      <div className="flex items-center gap-2 text-[11px] font-extrabold shrink-0">
+                        {group.inc > 0 && (
+                          <span className="text-emerald-500">收 +${group.inc.toLocaleString()}</span>
+                        )}
+                        {group.exp > 0 && (
+                          <span className={t.textM}>支 −${group.exp.toLocaleString()}</span>
                         )}
                       </div>
-                      {tx.tags?.length > 0 && (
-                        <div className="flex gap-1 flex-wrap mt-1.5">
-                          {tx.tags.map((tg) => (
-                            <span
-                              key={tg}
-                              className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold ${
-                                ui.isDark ? 'bg-[#E3B59B]/10' : 'bg-[#F5A623]/10'
-                              } ${t.primaryText}`}
+                    </div>
+
+                    {/* 該日明細群組卡片 */}
+                    <div
+                      className={`hl-card rounded-[1.5rem] border ${t.border} ${t.cardInner} overflow-hidden divide-y ${
+                        ui.isDark ? 'divide-white/[0.05]' : 'divide-[#F3EEE6]'
+                      }`}
+                    >
+                      {group.items.map((tx) => {
+                        const catObj =
+                          data.categories.expense.find((c) => c.name === tx.category) ||
+                          data.categories.income.find((c) => c.name === tx.category);
+                        const icon = catObj ? catObj.icon : '📝';
+                        const isSelected = selectedIds.includes(tx.id);
+                        const isSwiped = !batchMode && swipedTxId === tx.id;
+
+                        return (
+                          <div
+                            key={tx.id}
+                            onTouchStart={(e) => {
+                              if (batchMode) return;
+                              const touch = e.touches[0];
+                              touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+                            }}
+                            onTouchEnd={(e) => {
+                              if (batchMode) return;
+                              const touch = e.changedTouches[0];
+                              const dx = touch.clientX - touchStartRef.current.x;
+                              const dy = touch.clientY - touchStartRef.current.y;
+                              if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                                if (dx < 0) {
+                                  setSwipedTxId(tx.id);
+                                  hapticTap();
+                                } else if (swipedTxId === tx.id) {
+                                  setSwipedTxId(null);
+                                }
+                              }
+                            }}
+                            onClick={() => {
+                              if (batchMode) return toggleSelectId(tx.id);
+                              if (isSwiped) return setSwipedTxId(null);
+                              handleOpenTx(tx);
+                            }}
+                            className={`px-3.5 py-3 sm:px-4 sm:py-3.5 flex items-center gap-3 cursor-pointer active:scale-[0.99] ${
+                              isSelected
+                                ? 'bg-indigo-500/10'
+                                : ui.isDark
+                                  ? 'hover:bg-white/[0.03]'
+                                  : 'hover:bg-[#FBF8F3]/80'
+                            } relative overflow-hidden transition-colors duration-150 group`}
+                          >
+                            {batchMode && (
+                              <div className="shrink-0 text-indigo-500">
+                                {isSelected ? (
+                                  <CheckSquare className="w-5 h-5" />
+                                ) : (
+                                  <Square className="w-5 h-5 opacity-40" />
+                                )}
+                              </div>
+                            )}
+
+                            <div
+                              className={`shrink-0 w-11 h-11 rounded-[0.9rem] flex items-center justify-center text-[1.35rem] ${
+                                tx.type === 'income'
+                                  ? 'bg-emerald-500/15 ring-1 ring-emerald-500/20'
+                                  : tx.type === 'transfer'
+                                    ? ui.isDark
+                                      ? 'bg-white/[0.06] ring-1 ring-white/10'
+                                      : 'bg-stone-100 ring-1 ring-stone-200'
+                                    : ui.isDark
+                                      ? 'bg-white/[0.05] ring-1 ring-white/10'
+                                      : 'bg-[#FFF4E2] ring-1 ring-[#F5A623]/15'
+                              }`}
                             >
-                              #{tg}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                              {tx.type === 'transfer' ? '🔁' : icon}
+                            </div>
 
-                    <div className="flex flex-col items-end gap-1 pl-1 shrink-0">
-                      <span
-                        className={`font-black text-[17px] tracking-tight ${
-                          tx.type === 'expense'
-                            ? t.text
-                            : tx.type === 'income'
-                              ? 'text-emerald-500'
-                              : t.textM
-                        }`}
-                      >
-                        {tx.type === 'expense' ? '−' : tx.type === 'income' ? '+' : ''}${tx.amount.toLocaleString()}
-                      </span>
-                      {tx.foreignCurrency?.code && tx.foreignCurrency?.amount && (
-                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-[#0EA5E9]/10 text-[#0EA5E9]">
-                          {tx.foreignCurrency.code}{' '}
-                          {Number(tx.foreignCurrency.amount).toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                        </span>
-                      )}
-                      <span className={`text-[10px] font-bold ${t.textM} max-w-[96px] truncate`}>
-                        {tx.type === 'transfer'
-                          ? `${data.accounts.find((a) => a.id === tx.fromAccountId)?.name || ''} → ${data.accounts.find((a) => a.id === tx.toAccountId)?.name || ''}`
-                          : data.accounts.find((a) => a.id === tx.accountId)?.name || ''}
-                      </span>
-                    </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <p className="font-extrabold text-[15px] truncate">
+                                  {tx.type === 'transfer' ? '轉帳' : tx.category}
+                                </p>
+                                {tx.isNonEssential && (
+                                  <span className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-500">
+                                    非必要
+                                  </span>
+                                )}
+                              </div>
+                              {(tx.recordTime || tx.note) && (
+                                <div className={`flex items-center gap-1 text-[11px] font-bold ${t.textM} mt-0.5 min-w-0`}>
+                                  {tx.recordTime && <span className="shrink-0">{tx.recordTime}</span>}
+                                  {tx.recordTime && tx.note && <span className="opacity-40 shrink-0">·</span>}
+                                  {tx.note && <span className="truncate">{tx.note}</span>}
+                                </div>
+                              )}
+                              {tx.tags?.length > 0 && (
+                                <div className="flex gap-1 flex-wrap mt-1.5">
+                                  {tx.tags.map((tg) => (
+                                    <span
+                                      key={tg}
+                                      className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold ${t.bg} border ${t.border} ${t.primaryText}`}
+                                    >
+                                      #{tg}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
 
-                    {!batchMode && (
-                      <div
-                        className={`flex absolute right-0 inset-y-0 items-center justify-center gap-2 pl-8 pr-3 bg-gradient-to-l ${
-                          ui.isDark ? 'from-[#1E2230] via-[#1E2230]' : 'from-white via-white'
-                        } to-transparent transition-transform duration-300 ${
-                          isSwiped ? 'translate-x-0' : 'translate-x-full sm:group-hover:translate-x-0'
-                        }`}
-                      >
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSwipedTxId(null);
-                            handleOpenTx(tx);
-                          }}
-                          className={`p-2.5 rounded-full ${t.bg} border ${t.border} ${t.textM} shadow-sm active:scale-90 transition-transform`}
-                        >
-                          <Edit3 size={15} />
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSwipedTxId(null);
-                            confirmDel('確定刪除？', () => onDeleteTx(tx.id));
-                          }}
-                          className={`p-2.5 rounded-full ${ui.isDark ? 'bg-red-950/40 border-red-900/50' : 'bg-red-50 border-red-100'} border text-red-500 shadow-sm active:scale-90 transition-transform`}
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    )}
+                            <div className="flex flex-col items-end gap-1 pl-1 shrink-0">
+                              <span
+                                className={`font-black text-[17px] tracking-tight ${
+                                  tx.type === 'expense'
+                                    ? t.text
+                                    : tx.type === 'income'
+                                      ? 'text-emerald-500'
+                                      : t.textM
+                                }`}
+                              >
+                                {tx.type === 'expense' ? '−' : tx.type === 'income' ? '+' : ''}$
+                                {tx.amount.toLocaleString()}
+                              </span>
+                              {tx.foreignCurrency?.code && tx.foreignCurrency?.amount && (
+                                <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-[#0EA5E9]/10 text-[#0EA5E9]">
+                                  {tx.foreignCurrency.code}{' '}
+                                  {Number(tx.foreignCurrency.amount).toLocaleString(undefined, {
+                                    maximumFractionDigits: 2
+                                  })}
+                                </span>
+                              )}
+                              <span className={`text-[10px] font-bold ${t.textM} max-w-[96px] truncate`}>
+                                {tx.type === 'transfer'
+                                  ? `${data.accounts.find((a) => a.id === tx.fromAccountId)?.name || ''} → ${data.accounts.find((a) => a.id === tx.toAccountId)?.name || ''}`
+                                  : data.accounts.find((a) => a.id === tx.accountId)?.name || ''}
+                              </span>
+                            </div>
+
+                            {!batchMode && (
+                              <div
+                                className={`flex absolute right-0 inset-y-0 items-center justify-center gap-2 pl-8 pr-3 bg-gradient-to-l ${
+                                  ui.isDark ? 'from-[#1E2230] via-[#1E2230]' : 'from-white via-white'
+                                } to-transparent transition-transform duration-300 ${
+                                  isSwiped ? 'translate-x-0' : 'translate-x-full sm:group-hover:translate-x-0'
+                                }`}
+                              >
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSwipedTxId(null);
+                                    handleOpenTx(tx);
+                                  }}
+                                  aria-label="編輯交易"
+                                  className={`p-2.5 rounded-full ${t.bg} border ${t.border} ${t.textM} shadow-sm active:scale-90 transition-transform`}
+                                >
+                                  <Edit3 size={15} />
+                                </button>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSwipedTxId(null);
+                                    confirmDel('確定刪除？', () => onDeleteTx(tx.id));
+                                  }}
+                                  aria-label="刪除交易"
+                                  className={`p-2.5 rounded-full ${
+                                    ui.isDark ? 'bg-red-950/40 border-red-900/50' : 'bg-red-50 border-red-100'
+                                  } border text-red-500 shadow-sm active:scale-90 transition-transform`}
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                );
-              })
+                ))}
+              </div>
             )}
           </div>
         </div>

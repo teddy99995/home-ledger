@@ -12,7 +12,7 @@ import {
   RefreshCw,
   Check
 } from 'lucide-react';
-import { DEFAULT_SETTINGS } from '../../config/constants';
+import { DEFAULT_SETTINGS, THEME_PALETTES } from '../../config/constants';
 import { ToggleSwitch } from '../common/UI';
 
 const SettingsForm = React.memo(
@@ -201,6 +201,34 @@ const SettingsForm = React.memo(
         <div className="space-y-2">
           <p className={`text-[11px] font-extrabold tracking-widest uppercase ${t.textM} px-2`}>外觀與預算核心</p>
           <div className={`hl-card rounded-[1.65rem] border ${t.border} ${t.cardInner} overflow-hidden flex flex-col`}>
+            <div className={`px-4 py-3.5 border-b ${t.border} space-y-2.5`}>
+              <span className={`font-bold text-sm ${t.text} block`}>精品主題色盤</span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {THEME_PALETTES.map((pal) => {
+                  const active = (s.themePalette || 'milktea') === pal.id;
+                  const dotColor = isDark ? pal.darkDot : pal.lightDot;
+                  return (
+                    <button
+                      key={pal.id}
+                      type="button"
+                      onClick={() => setS({ ...s, themePalette: pal.id })}
+                      className={`px-3 py-2 rounded-xl border flex items-center gap-2 transition-all active:scale-95 ${
+                        active
+                          ? `border-transparent ${t.primary} ${t.primaryBtnText} shadow-sm`
+                          : `${t.border} ${t.bg} ${t.text} hover:opacity-90`
+                      }`}
+                    >
+                      <span
+                        className="w-4 h-4 rounded-full shrink-0 ring-2 ring-white/80 shadow-sm"
+                        style={{ backgroundColor: dotColor }}
+                      />
+                      <span className="text-xs font-extrabold truncate">{pal.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className={`px-4 py-3.5 flex justify-between items-center border-b ${t.border}`}>
               <span className={`font-bold text-sm ${t.text}`}>系統字體大小</span>
               <div className={`flex p-0.5 rounded-xl border ${t.border} ${t.bg}`}>

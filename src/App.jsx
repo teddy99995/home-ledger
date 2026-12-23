@@ -188,23 +188,19 @@ export default function App() {
   const stats = useLedgerStats({ data, settings, ui, currentPage, dismissedAlerts });
   const autoUpdate = useAutoUpdate({ isBusy: Boolean(ui.modal || ui.confirm), showToast });
 
+  const t = useMemo(
+    () => getTheme(ui.isDark, settings.travelMode, settings.themePalette),
+    [ui.isDark, settings.travelMode, settings.themePalette]
+  );
+
   // 同步 HTML dark class 與手機瀏覽器狀態列 theme-color
   useEffect(() => {
     document.documentElement.classList.toggle('dark', ui.isDark);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute(
-        'content',
-        settings.travelMode
-          ? ui.isDark
-            ? '#0B101E'
-            : '#E0F2FE'
-          : ui.isDark
-            ? '#14171F'
-            : '#FBF8F3'
-      );
+      meta.setAttribute('content', t.bgHex);
     }
-  }, [ui.isDark, settings.travelMode]);
+  }, [ui.isDark, t.bgHex]);
 
   const {
     activeAccounts,
@@ -692,7 +688,6 @@ export default function App() {
     [user, showToast, updateUi]
   );
 
-  const t = useMemo(() => getTheme(ui.isDark, settings.travelMode), [ui.isDark, settings.travelMode]);
   const rootFontSize =
     settings.uiFontSize === 'sm' ? '14px' : settings.uiFontSize === 'lg' ? '18px' : '16px';
   const hour = new Date().getHours();
@@ -703,39 +698,30 @@ export default function App() {
       <style
         dangerouslySetInnerHTML={{
           __html: `
-        :root { font-size: ${rootFontSize} !important; }
+        :root { font-size: ${rootFontSize} !important; color-scheme: ${ui.isDark ? 'dark' : 'light'}; }
         .pb-safe { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
         .pt-safe { padding-top: calc(1rem + env(safe-area-inset-top)); }
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         body {
-          background-color: ${
-            settings.travelMode
-              ? ui.isDark
-                ? '#0B101E'
-                : '#E0F2FE'
-              : ui.isDark
-                ? '#14171F'
-                : '#FBF8F3'
-          };
+          background-color: ${t.bgHex};
           ${
             !ui.isDark && !settings.travelMode
-              ? 'background-image: radial-gradient(#D6D3CD 1.5px, transparent 1.5px); background-size: 20px 20px;'
+              ? 'background-image: radial-gradient(rgba(160,150,140,0.22) 1.25px, transparent 1.25px); background-size: 20px 20px;'
               : ''
           }
           margin: 0; padding: 0; transition: background-color 0.5s ease;
-          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif;
+          font-family: "Plus Jakarta Sans", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif;
           -webkit-font-smoothing: antialiased;
           -moz-osx-font-smoothing: grayscale;
           -webkit-tap-highlight-color: transparent;
           text-rendering: optimizeLegibility;
         }
-        :root { color-scheme: ${ui.isDark ? 'dark' : 'light'}; }
         h1, h2, h3, .font-black, .font-extrabold { font-feature-settings: "tnum" 1, "lnum" 1; }
-        ::selection { background: ${settings.travelMode ? 'rgba(14,165,233,0.3)' : 'rgba(227,181,155,0.4)'}; }
+        ::selection { background: ${t.accentHex}44; }
         button, [role="button"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
         button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-          outline: 2px solid ${settings.travelMode ? '#0EA5E9' : ui.isDark ? '#E3B59B' : '#F5A623'};
+          outline: 2px solid ${t.accentHex};
           outline-offset: 2px;
         }
         input::placeholder, textarea::placeholder { color: ${ui.isDark ? '#64748B' : '#B5ADA3'}; opacity: 1; }
@@ -757,12 +743,8 @@ export default function App() {
           *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
         }
         .donut-ring { stroke-linecap: round; transition: stroke-dashoffset 1s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.5s ease; }
-        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border-radius: 50%; background: white; box-shadow: 0 2px 6px rgba(0,0,0,0.2); cursor: pointer; border: 2px solid ${
-          ui.isDark ? '#E3B59B' : '#F5A623'
-        }; margin-top: -8px; }
-        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 8px; cursor: pointer; background: ${
-          ui.isDark ? '#2D3348' : '#F0EBE1'
-        }; border-radius: 4px; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border-radius: 50%; background: white; box-shadow: 0 2px 6px rgba(0,0,0,0.2); cursor: pointer; border: 2px solid ${t.accentHex}; margin-top: -8px; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 8px; cursor: pointer; background: ${t.borderHex}; border-radius: 4px; }
       `
         }}
       />

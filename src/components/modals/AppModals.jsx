@@ -27,7 +27,7 @@ import {
   updateDoc,
   setDoc
 } from '../../services/firebase';
-import { ToggleSwitch, ViewLoadingFallback } from '../common/UI';
+import { ToggleSwitch, ViewLoadingFallback, EmptyState } from '../common/UI';
 import TxForm from '../forms/TxForm';
 
 const AIForm = lazy(() => import('../forms/AIForm'));
@@ -324,9 +324,13 @@ const AppModals = React.memo(
                         💡 垃圾桶內的紀錄會保留 15 天，系統將自動永久清除過期資料。
                       </p>
                       {data.trash && data.trash.length === 0 ? (
-                        <div className={`text-center py-16 text-sm font-bold ${t.textM} bg-stone-50 dark:bg-[#161925]/50 rounded-2xl`}>
-                          垃圾桶內目前沒有任何紀錄
-                        </div>
+                        <EmptyState
+                          icon="🗑️"
+                          title="垃圾桶目前是空的"
+                          description="刪除的紀錄會在此安全保留 15 天，隨時可以復原"
+                          t={t}
+                          compact
+                        />
                       ) : (
                         data.trash?.map((tx) => (
                           <div
@@ -681,9 +685,13 @@ const AppModals = React.memo(
                       </div>
 
                       {data.tags.length === 0 ? (
-                        <div className={`text-center py-10 text-sm font-bold ${t.textM} bg-stone-50 dark:bg-[#161925]/50 rounded-2xl`}>
-                          尚無建立任何標籤
-                        </div>
+                        <EmptyState
+                          icon="🏷️"
+                          title="尚無建立任何標籤"
+                          description="在上方輸入標籤名稱，快速分類你的旅程、專案或特別花費"
+                          t={t}
+                          compact
+                        />
                       ) : (
                         <div className="flex flex-wrap gap-3">
                           {data.tags.map((tag) => (

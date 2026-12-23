@@ -150,7 +150,7 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showTo
             {parsedItems.map((item) => (
               <div
                 key={item._key}
-                className={`p-4 rounded-2xl border ${t.border} ${t.bg} flex justify-between items-center gap-3 shadow-sm`}
+                className={`hl-card p-4 rounded-2xl border ${t.border} ${t.bg} flex justify-between items-center gap-3`}
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
@@ -169,11 +169,11 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showTo
                       item.type === 'income' ? 'text-emerald-500' : 'text-rose-500'
                     }`}
                   >
-                    {item.type === 'income' ? '+' : '-'}${item.amount.toLocaleString()}
+                    {item.type === 'income' ? '+' : '−'}${item.amount.toLocaleString()}
                   </span>
                   <button
                     onClick={() => setParsedItems((prev) => prev.filter((x) => x._key !== item._key))}
-                    className="p-1.5 rounded-full text-stone-400 hover:text-rose-500"
+                    className="p-1.5 rounded-full text-stone-400 hover:text-rose-500 active:scale-90 transition-all"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -183,9 +183,9 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showTo
           </div>
           <button
             onClick={handleConfirmBatch}
-            className={`w-full py-5 rounded-2xl font-black text-lg ${t.primary} ${t.primaryBtnText} flex justify-center items-center gap-2 shadow-lg active:scale-95 transition-all hover:brightness-110`}
+            className={`w-full py-4 rounded-[1.35rem] font-black text-base ${t.primary} ${t.primaryBtnText} flex justify-center items-center gap-2 shadow-lg active:scale-[0.98] transition-all hover:brightness-105`}
           >
-            <Check className="w-6 h-6" /> 一鍵全部入帳（{parsedItems.length} 筆）
+            <Check className="w-5 h-5" /> 一鍵全部入帳（{parsedItems.length} 筆）
           </button>
         </div>
       ) : (
@@ -195,25 +195,26 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showTo
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="支援一次說多筆！例如：「早餐 80、加油 1000，還有昨天全聯買菜 450 老婆付的」"
-              className={`w-full h-full min-h-[220px] p-6 rounded-[2rem] font-bold text-lg sm:text-xl resize-none focus:ring-2 ${t.ring} ${t.bg} border ${t.border} outline-none shadow-inner transition-all`}
+              className={`w-full h-full min-h-[220px] p-5 rounded-[1.75rem] font-bold text-base sm:text-lg resize-none focus:ring-2 ${t.ring} ${t.bg} border ${t.border} outline-none transition-all`}
             />
             <button
               onClick={toggleListening}
-              className={`absolute bottom-6 right-6 p-5 rounded-full shadow-[0_10px_25px_rgba(0,0,0,0.15)] transition-all ${
+              aria-label="語音輸入"
+              className={`absolute bottom-5 right-5 p-4 rounded-2xl shadow-lg transition-all ${
                 isListening
                   ? 'bg-rose-500 text-white animate-pulse scale-110'
-                  : `${t.primary} ${t.primaryBtnText} hover:scale-105 active:scale-95`
+                  : `${t.primary} ${t.primaryBtnText} hover:scale-105 active:scale-90`
               }`}
             >
-              {isListening ? <MicOff className="w-7 h-7" /> : <Mic className="w-7 h-7" />}
+              {isListening ? <MicOff className="w-6 h-6" /> : <Mic className="w-6 h-6" />}
             </button>
           </div>
           <button
             onClick={handleParse}
             disabled={loading || !text.trim()}
-            className={`w-full py-5 rounded-2xl font-black text-xl ${t.primary} ${t.primaryBtnText} flex justify-center items-center gap-2 mt-3 shrink-0 shadow-lg disabled:opacity-50 active:scale-95 transition-all hover:brightness-110`}
+            className={`w-full py-4 rounded-[1.35rem] font-black text-base ${t.primary} ${t.primaryBtnText} flex justify-center items-center gap-2 mt-3 shrink-0 shadow-lg disabled:opacity-50 active:scale-[0.98] transition-all hover:brightness-105`}
           >
-            {loading ? <Loader2 className="animate-spin w-6 h-6" /> : <Sparkles className="w-6 h-6" />} 交給 AI 自動解析（支援多筆）
+            {loading ? <Loader2 className="animate-spin w-5 h-5" /> : <Sparkles className="w-5 h-5" />} 交給 AI 自動解析（支援多筆）
           </button>
         </>
       )}
