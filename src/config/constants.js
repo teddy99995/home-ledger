@@ -75,6 +75,8 @@ export const DEFAULT_SETTINGS = {
   notifyEvents: true,
   notifyAdvanceDays: 3,
   travelMode: false,
+  travelTitle: '',
+  travelBudget: 0,
   travelCurrencies: [],
   travelStartDate: '',
   travelEndDate: '',

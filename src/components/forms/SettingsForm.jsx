@@ -32,10 +32,82 @@ const SettingsForm = React.memo(
     }));
     const [newCurr, setNewCurr] = useState('');
     const [isFetchingRate, setIsFetchingRate] = useState(false);
+    const [isRefreshingAll, setIsRefreshingAll] = useState(false);
+    const [expandedCurr, setExpandedCurr] = useState(null);
+    const [batchDraft, setBatchDraft] = useState({ foreignAmt: '', rate: '', twdAmt: '' });
     const isDark = Boolean(t.isDark);
 
-    const handleAddCurrency = async () => {
-      let targetCurrency = newCurr.trim().toUpperCase();
+    const POPULAR_CURRENCIES = [
+      { code: 'JPY', label: '🇯🇵 日圓' },
+      { code: 'KRW', label: '🇰🇷 韓元' },
+      { code: 'USD', label: '🇺🇸 美元' },
+      { code: 'EUR', label: '🇪🇺 歐元' },
+      { code: 'THB', label: '🇹🇭 泰銖' },
+      { code: 'HKD', label: '🇭🇰 港幣' },
+      { code: 'VND', label: '🇻🇳 越南盾' },
+      { code: 'SGD', label: '🇸🇬 新幣' }
+    ];
+
+    const recalcCurrencyFromExchanges = (currObj, nextExchanges) => {
+      if (!nextExchanges || nextExchanges.length === 0) {
+        return { ...currObj, exchanges: [] };
+      }
+      const totalForeign = nextExchanges.reduce((sum, ex) => sum + (Number(ex.foreignAmt) || 0), 0);
+      const totalTwd = nextExchanges.reduce((sum, ex) => sum + (Number(ex.twdAmt) || 0), 0);
+      const weightedRate = totalForeign > 0 ? Number((totalTwd / totalForeign).toFixed(4)) : currObj.rate;
+      return {
+        ...currObj,
+        exchanges: nextExchanges,
+        cashBudget: Number(totalForeign.toFixed(2)),
+        rate: weightedRate
+      };
+    };
+
+    const handleAddExchangeBatch = (code) => {
+      const fAmt = Number(batchDraft.foreignAmt);
+      let r = Number(batchDraft.rate);
+      let twd = Number(batchDraft.twdAmt);
+      if (!fAmt || fAmt <= 0) return;
+      if ((!twd || twd <= 0) && r > 0) {
+        twd = Math.round(fAmt * r);
+      } else if ((!r || r <= 0) && twd > 0) {
+        r = Number((twd / fAmt).toFixed(4));
+      }
+      if (!r || r <= 0 || !twd || twd <= 0) return;
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const newBatch = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        foreignAmt: fAmt,
+        rate: Number(r.toFixed(4)),
+        twdAmt: Math.round(twd),
+        date: todayStr
+      };
+
+      setS((prev) => ({
+        ...prev,
+        travelCurrencies: (prev.travelCurrencies || []).map((c) => {
+          if (c.code !== code) return c;
+          return recalcCurrencyFromExchanges(c, [...(c.exchanges || []), newBatch]);
+        })
+      }));
+      setBatchDraft({ foreignAmt: '', rate: String(r), twdAmt: '' });
+    };
+
+    const handleDeleteExchangeBatch = (code, batchId) => {
+      setS((prev) => ({
+        ...prev,
+        travelCurrencies: (prev.travelCurrencies || []).map((c) => {
+          if (c.code !== code) return c;
+          const nextList = (c.exchanges || []).filter((ex) => ex.id !== batchId);
+          return recalcCurrencyFromExchanges(c, nextList);
+        })
+      }));
+    };
+
+    const handleAddCurrency = async (customCode) => {
+      const raw = typeof customCode === 'string' ? customCode : newCurr;
+      let targetCurrency = raw.trim().toUpperCase();
       if (!targetCurrency) return;
       const currencyMap = {
         日: 'JPY',
@@ -63,7 +135,7 @@ const SettingsForm = React.memo(
         }
       }
       if ((s.travelCurrencies || []).some((c) => c.code === targetCurrency)) {
-        setNewCurr('');
+        if (typeof customCode !== 'string') setNewCurr('');
         return;
       }
       setIsFetchingRate(true);
@@ -78,7 +150,7 @@ const SettingsForm = React.memo(
               { code: targetCurrency, rate: Number(data.rates.TWD.toFixed(4)) }
             ]
           }));
-          setNewCurr('');
+          if (typeof customCode !== 'string') setNewCurr('');
         } else {
           alert('找不到該幣別，請輸入標準三碼（如 JPY、USD）');
         }
@@ -86,6 +158,33 @@ const SettingsForm = React.memo(
         alert('取得即時匯率失敗，請檢查網路連線');
       } finally {
         setIsFetchingRate(false);
+      }
+    };
+
+    const handleRefreshAllRates = async () => {
+      const list = s.travelCurrencies || [];
+      if (list.length === 0 || isRefreshingAll) return;
+      setIsRefreshingAll(true);
+      try {
+        const updated = await Promise.all(
+          list.map(async (item) => {
+            // 若該幣別已建立分批換匯紀錄，保留實際加權平均換匯成本，不被市場匯率覆蓋
+            if (item.exchanges && item.exchanges.length > 0) return item;
+            try {
+              const res = await fetch(`https://open.er-api.com/v6/latest/${item.code}`);
+              const data = await res.json();
+              if (data.result === 'success' && data.rates?.TWD) {
+                return { ...item, rate: Number(data.rates.TWD.toFixed(4)) };
+              }
+            } catch {
+              // 保留原匯率
+            }
+            return item;
+          })
+        );
+        setS((prev) => ({ ...prev, travelCurrencies: updated }));
+      } finally {
+        setIsRefreshingAll(false);
       }
     };
 
@@ -161,7 +260,29 @@ const SettingsForm = React.memo(
             />
           </div>
           {s.travelMode && (
-            <div className="px-4 pb-4 pt-1 bg-black/5 dark:bg-white/5 space-y-3">
+            <div className="px-4 pb-4 pt-2 bg-black/5 dark:bg-white/5 space-y-3">
+              {/* 旅程名稱與旅程總預算 */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={s.travelTitle || ''}
+                  onChange={(e) => setS({ ...s, travelTitle: e.target.value })}
+                  placeholder="旅程名稱 (如：東京五日遊)"
+                  className={`p-2.5 rounded-lg text-xs font-bold border ${t.border} ${t.cardInner} outline-none`}
+                />
+                <div className={`flex items-center px-2.5 py-2 rounded-lg border ${t.border} ${t.cardInner}`}>
+                  <span className={`text-[11px] font-bold ${t.textM} shrink-0 mr-1.5`}>旅程預算 $</span>
+                  <input
+                    type="number"
+                    min="0"
+                    value={s.travelBudget || ''}
+                    onChange={(e) => setS({ ...s, travelBudget: Number(e.target.value) || 0 })}
+                    placeholder="0 (不限)"
+                    className="w-full text-right bg-transparent text-xs font-black text-[#0EA5E9] outline-none"
+                  />
+                </div>
+              </div>
+
               <div className="flex gap-2">
                 <input
                   type="date"
@@ -177,47 +298,234 @@ const SettingsForm = React.memo(
                   className={`flex-1 p-2 rounded-lg text-xs font-bold border ${t.border} bg-transparent outline-none`}
                 />
               </div>
+
+              {/* 熱門幣別快速加入 */}
+              <div className="flex gap-1.5 overflow-x-auto hide-scrollbar pb-0.5">
+                {POPULAR_CURRENCIES.map((pc) => {
+                  const exists = (s.travelCurrencies || []).some((c) => c.code === pc.code);
+                  return (
+                    <button
+                      key={pc.code}
+                      type="button"
+                      disabled={exists || isFetchingRate}
+                      onClick={() => handleAddCurrency(pc.code)}
+                      className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all active:scale-95 ${
+                        exists
+                          ? 'border-[#0EA5E9]/40 bg-[#0EA5E9]/10 text-[#0EA5E9] opacity-60'
+                          : `${t.border} ${t.cardInner} ${t.text} hover:border-[#0EA5E9]`
+                      }`}
+                    >
+                      {pc.label} {exists ? '✓' : '+'}
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="flex gap-2">
                 <input
                   value={newCurr}
                   onChange={(e) => setNewCurr(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleAddCurrency();
+                  }}
                   className={`flex-1 p-2 rounded-lg text-xs font-bold border ${t.border} bg-transparent outline-none`}
                   placeholder="輸入國家或幣別 (如 JPY, USD)..."
                 />
                 <button
-                  onClick={handleAddCurrency}
+                  onClick={() => handleAddCurrency()}
                   disabled={!newCurr || isFetchingRate}
-                  className="px-3 rounded-lg text-xs font-bold text-white bg-[#0EA5E9] active:scale-95 transition-all"
+                  className="px-3 rounded-lg text-xs font-bold text-white bg-[#0EA5E9] active:scale-95 transition-all disabled:opacity-50"
                 >
                   {isFetchingRate ? <Loader2 className="animate-spin w-4 h-4" /> : <Plus className="w-4 h-4" />}
                 </button>
               </div>
-              {(s.travelCurrencies || []).map((c) => (
-                <div
-                  key={c.code}
-                  className={`flex justify-between items-center p-2 rounded-lg border ${t.border} ${t.cardInner} shadow-sm`}
-                >
-                  <span className={`font-bold text-xs ${t.text} w-16 truncate`}>{c.code}</span>
-                  <input
-                    type="number"
-                    step="0.0001"
-                    value={c.rate}
-                    onChange={(e) =>
-                      setS({
-                        ...s,
-                        travelCurrencies: s.travelCurrencies.map((x) =>
-                          x.code === c.code ? { ...x, rate: Number(e.target.value) } : x
-                        )
-                      })
-                    }
-                    className={`w-20 bg-transparent text-xs font-bold text-center border-b ${t.border} outline-none text-[#0EA5E9]`}
-                  />
-                  <Trash2
-                    onClick={() => handleRemoveCurrency(c.code)}
-                    className="w-3.5 h-3.5 text-stone-400 hover:text-red-500 cursor-pointer"
-                  />
+
+              {(s.travelCurrencies || []).length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center pt-1">
+                    <span className={`text-[11px] font-bold ${t.textM}`}>已加入外幣與換匯成本</span>
+                    <button
+                      type="button"
+                      onClick={handleRefreshAllRates}
+                      disabled={isRefreshingAll}
+                      className="flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#0EA5E9]/15 text-[#0EA5E9] hover:bg-[#0EA5E9]/25 active:scale-95 transition-all disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${isRefreshingAll ? 'animate-spin' : ''}`} />
+                      {isRefreshingAll ? '更新中...' : '更新即時匯率'}
+                    </button>
+                  </div>
+                  {(s.travelCurrencies || []).map((c) => {
+                    const batches = c.exchanges || [];
+                    const hasBatches = batches.length > 0;
+                    const totalTwdCost = batches.reduce((sum, ex) => sum + (Number(ex.twdAmt) || 0), 0);
+                    const isExpanded = expandedCurr === c.code;
+                    return (
+                      <div
+                        key={c.code}
+                        className={`p-3 rounded-xl border ${t.border} ${t.cardInner} shadow-sm space-y-2`}
+                      >
+                        <div className="flex justify-between items-center gap-2">
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className={`font-black text-xs ${t.text}`}>{c.code}</span>
+                            {hasBatches && (
+                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">
+                                {batches.length} 批均價
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1 flex-1 justify-end">
+                            <span className={`text-[10px] font-bold ${t.textM}`}>
+                              {hasBatches ? '加權匯率' : '匯率'}
+                            </span>
+                            <input
+                              type="number"
+                              step="0.0001"
+                              value={c.rate}
+                              disabled={hasBatches}
+                              onChange={(e) =>
+                                setS({
+                                  ...s,
+                                  travelCurrencies: s.travelCurrencies.map((x) =>
+                                    x.code === c.code ? { ...x, rate: Number(e.target.value) } : x
+                                  )
+                                })
+                              }
+                              className={`w-20 bg-transparent text-xs font-bold text-center border-b ${t.border} outline-none text-[#0EA5E9] disabled:opacity-80`}
+                            />
+                          </div>
+                          <Trash2
+                            onClick={() => handleRemoveCurrency(c.code)}
+                            className="w-3.5 h-3.5 text-stone-400 hover:text-red-500 cursor-pointer shrink-0"
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-dashed border-stone-200 dark:border-white/10">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className={`text-[10px] font-bold ${t.textM} shrink-0`}>
+                              已換現金
+                            </span>
+                            {hasBatches ? (
+                              <span className={`text-xs font-black ${t.text} truncate`}>
+                                {Number(c.cashBudget || 0).toLocaleString()} {c.code}
+                                <span className={`text-[10px] font-bold ${t.textM} ml-1`}>
+                                  (NT${totalTwdCost.toLocaleString()})
+                                </span>
+                              </span>
+                            ) : (
+                              <input
+                                type="number"
+                                min="0"
+                                value={c.cashBudget || ''}
+                                placeholder="選填或分批記"
+                                onChange={(e) =>
+                                  setS({
+                                    ...s,
+                                    travelCurrencies: s.travelCurrencies.map((x) =>
+                                      x.code === c.code ? { ...x, cashBudget: Number(e.target.value) || 0 } : x
+                                    )
+                                  })
+                                }
+                                className={`w-28 bg-transparent text-xs font-bold outline-none ${t.text}`}
+                              />
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isExpanded) {
+                                setExpandedCurr(null);
+                              } else {
+                                setExpandedCurr(c.code);
+                                setBatchDraft({ foreignAmt: '', rate: String(c.rate || ''), twdAmt: '' });
+                              }
+                            }}
+                            className="shrink-0 text-[10px] font-bold px-2 py-1 rounded-lg bg-[#0EA5E9]/10 text-[#0EA5E9] hover:bg-[#0EA5E9]/20 active:scale-95 transition-all"
+                          >
+                            {isExpanded ? '收合分批' : hasBatches ? `分批明細 (${batches.length})` : '+ 分批換匯'}
+                          </button>
+                        </div>
+
+                        {/* 分批換匯管理區 */}
+                        {isExpanded && (
+                          <div className={`p-2.5 rounded-xl ${t.bg} border ${t.border} space-y-2`}>
+                            {batches.length > 0 && (
+                              <div className="space-y-1.5">
+                                {batches.map((b, idx) => (
+                                  <div
+                                    key={b.id}
+                                    className="flex items-center justify-between text-[11px] font-bold gap-2"
+                                  >
+                                    <span className={t.text}>
+                                      #{idx + 1} {Number(b.foreignAmt).toLocaleString()} {c.code}
+                                      <span className={`${t.textM} ml-1`}>
+                                        @ {b.rate} (NT${Number(b.twdAmt).toLocaleString()})
+                                      </span>
+                                    </span>
+                                    <Trash2
+                                      onClick={() => handleDeleteExchangeBatch(c.code, b.id)}
+                                      className="w-3.5 h-3.5 text-stone-400 hover:text-rose-500 cursor-pointer shrink-0"
+                                    />
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            <div className="grid grid-cols-3 gap-1.5 pt-1">
+                              <input
+                                type="number"
+                                min="0"
+                                placeholder={`換入 ${c.code}`}
+                                value={batchDraft.foreignAmt}
+                                onChange={(e) => {
+                                  const fVal = e.target.value;
+                                  const rNum = Number(batchDraft.rate);
+                                  const nextTwd = fVal && rNum > 0 ? String(Math.round(Number(fVal) * rNum)) : batchDraft.twdAmt;
+                                  setBatchDraft({ ...batchDraft, foreignAmt: fVal, twdAmt: nextTwd });
+                                }}
+                                className={`p-1.5 rounded-lg text-[11px] font-bold border ${t.border} ${t.cardInner} outline-none`}
+                              />
+                              <input
+                                type="number"
+                                step="0.0001"
+                                placeholder="成交匯率"
+                                value={batchDraft.rate}
+                                onChange={(e) => {
+                                  const rVal = e.target.value;
+                                  const fNum = Number(batchDraft.foreignAmt);
+                                  const nextTwd = fNum > 0 && Number(rVal) > 0 ? String(Math.round(fNum * Number(rVal))) : batchDraft.twdAmt;
+                                  setBatchDraft({ ...batchDraft, rate: rVal, twdAmt: nextTwd });
+                                }}
+                                className={`p-1.5 rounded-lg text-[11px] font-bold border ${t.border} ${t.cardInner} outline-none text-[#0EA5E9]`}
+                              />
+                              <input
+                                type="number"
+                                min="0"
+                                placeholder="台幣成本"
+                                value={batchDraft.twdAmt}
+                                onChange={(e) => {
+                                  const tVal = e.target.value;
+                                  const fNum = Number(batchDraft.foreignAmt);
+                                  const nextRate = fNum > 0 && Number(tVal) > 0 ? String(Number((Number(tVal) / fNum).toFixed(4))) : batchDraft.rate;
+                                  setBatchDraft({ ...batchDraft, twdAmt: tVal, rate: nextRate });
+                                }}
+                                className={`p-1.5 rounded-lg text-[11px] font-bold border ${t.border} ${t.cardInner} outline-none`}
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleAddExchangeBatch(c.code)}
+                              disabled={!batchDraft.foreignAmt || (!batchDraft.rate && !batchDraft.twdAmt)}
+                              className="w-full py-1.5 rounded-lg text-[11px] font-bold text-white bg-[#0EA5E9] active:scale-95 transition-all disabled:opacity-40"
+                            >
+                              + 新增這批換匯（自動重算加權平均匯率）
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              ))}
+              )}
             </div>
           )}
         </div>

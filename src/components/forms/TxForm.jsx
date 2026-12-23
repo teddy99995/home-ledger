@@ -38,21 +38,98 @@ const TxForm = React.memo(
     mTx
   }) => {
     const isEdit = Boolean(initialData?.id);
-    const [data, setData] = useState({
-      id: initialData?.id,
-      _shoppingId: initialData?._shoppingId,
-      type: initialData?.type || 'expense',
-      category: initialData?.category || (cats.expense?.[0]?.name || '餐飲'),
-      accountId: initialData?.accountId || (accounts[0]?.id || ''),
-      fromAccountId: initialData?.fromAccountId || (accounts[0]?.id || ''),
-      toAccountId: initialData?.toAccountId || (accounts[1]?.id || ''),
-      amount: initialData?.amount ? String(initialData.amount) : '',
-      note: initialData?.note || '',
-      tags: initialData?.tags || [],
-      isNonEssential: initialData?.isNonEssential || false,
-      recordDate: initialData?.date || getLocalYYYYMMDD(new Date()),
-      recordTime: initialData?.recordTime || getLocalHHmm(new Date())
+    const safeTravelCurrencies =
+      settings.travelCurrencies ||
+      (settings.travelCurrency ? [{ code: settings.travelCurrency, rate: settings.travelRate }] : []);
+
+    const [currency, setCurrency] = useState(() => {
+      const targetType = initialData?.type || 'expense';
+      if (initialData?._prefillCurrency) {
+        if (
+          initialData._prefillCurrency === 'TWD' ||
+          safeTravelCurrencies.some((c) => c.code === initialData._prefillCurrency)
+        ) {
+          return initialData._prefillCurrency;
+        }
+      }
+      if (isEdit && initialData?.foreignCurrency?.code) {
+        if (
+          settings.travelMode &&
+          safeTravelCurrencies.some((c) => c.code === initialData.foreignCurrency.code)
+        ) {
+          return initialData.foreignCurrency.code;
+        }
+        return 'TWD';
+      }
+      if (!isEdit && settings.travelMode && targetType === 'expense' && safeTravelCurrencies.length > 0) {
+        const initAccId = initialData?.accountId || accounts[0]?.id || '';
+        const initAcc = accounts.find((a) => a.id === initAccId);
+        if (initAcc?.isCredit) return 'TWD';
+        try {
+          const saved = localStorage.getItem('homeLedgerLastCurrency');
+          if (saved === 'TWD' || safeTravelCurrencies.some((c) => c.code === saved)) {
+            return saved;
+          }
+        } catch {
+          // 忽略 storage 例外
+        }
+        return safeTravelCurrencies[0].code;
+      }
+      return 'TWD';
     });
+
+    const [data, setData] = useState(() => {
+      const targetType = initialData?.type || 'expense';
+      const editingForeignInTravel =
+        isEdit &&
+        settings.travelMode &&
+        initialData?.foreignCurrency?.code &&
+        safeTravelCurrencies.some((c) => c.code === initialData.foreignCurrency.code);
+
+      const initAmount = editingForeignInTravel
+        ? String(initialData.foreignCurrency.amount)
+        : initialData?.amount
+          ? String(initialData.amount)
+          : '';
+
+      const initNote = editingForeignInTravel
+        ? (initialData?.note || '').replace(/^\[[^\]]+\s[A-Z]{3}\s[\d.]+\]\s*/, '')
+        : initialData?.note || '';
+
+      const baseTags = initialData?.tags || [];
+      let initTags = baseTags;
+      if (!isEdit && settings.travelMode && targetType === 'expense') {
+        const travelTag = settings.travelTitle?.trim() || '旅遊';
+        if (travelTag && !baseTags.includes(travelTag)) {
+          initTags = [...baseTags, travelTag];
+        }
+      }
+
+      return {
+        id: initialData?.id,
+        _shoppingId: initialData?._shoppingId,
+        type: targetType,
+        category: initialData?.category || (cats.expense?.[0]?.name || '餐飲'),
+        accountId: initialData?.accountId || (accounts[0]?.id || ''),
+        fromAccountId: initialData?.fromAccountId || (accounts[0]?.id || ''),
+        toAccountId: initialData?.toAccountId || (accounts[1]?.id || ''),
+        amount: initAmount,
+        note: initNote,
+        tags: initTags,
+        isNonEssential: initialData?.isNonEssential || false,
+        recordDate: initialData?.date || getLocalYYYYMMDD(new Date()),
+        recordTime: initialData?.recordTime || getLocalHHmm(new Date())
+      };
+    });
+
+    const handleSelectCurrency = (code) => {
+      setCurrency(code);
+      try {
+        localStorage.setItem('homeLedgerLastCurrency', code);
+      } catch {
+        // 忽略 storage 例外
+      }
+    };
 
     const [displayDate, setDisplayDate] = useState(() => {
       const dStr = initialData?.date || getLocalYYYYMMDD(new Date());
@@ -77,11 +154,6 @@ const TxForm = React.memo(
     const [splitExactH, setSplitExactH] = useState(initialData?.splitExact?.h ?? '');
     const [installment, setInstallment] = useState(1);
 
-    const safeTravelCurrencies =
-      settings.travelCurrencies ||
-      (settings.travelCurrency ? [{ code: settings.travelCurrency, rate: settings.travelRate }] : []);
-    const [currency, setCurrency] = useState('TWD');
-
     const [showK, setShowK] = useState(false);
     const [newTag, setNewTag] = useState('');
     const [isOCR, setIsOCR] = useState(false);
@@ -93,6 +165,11 @@ const TxForm = React.memo(
     };
 
     const currentTotalAmount = Number(safeEvaluateMath(data.amount)) || 0;
+    const activeCurrencyObj =
+      settings.travelMode && data.type === 'expense' && currency !== 'TWD'
+        ? safeTravelCurrencies.find((x) => x.code === currency) || null
+        : null;
+    const previewTwdAmount = activeCurrencyObj ? Math.round(currentTotalAmount * activeCurrencyObj.rate) : null;
 
     const handleKey = (k) => {
       hapticTap();
@@ -120,6 +197,26 @@ const TxForm = React.memo(
           notify('轉出帳戶與轉入帳戶不能相同！');
           return;
         }
+      }
+
+      let foreignCurrency = null;
+      let nextNote = data.note;
+
+      if (activeCurrencyObj && finalAmount > 0) {
+        finalAmount = Math.round(finalAmount * activeCurrencyObj.rate);
+        const cName = getCurrencyName(activeCurrencyObj.code);
+        const amtStr = currentTotalAmount.toFixed(2);
+        foreignCurrency = {
+          code: activeCurrencyObj.code,
+          amount: currentTotalAmount,
+          rate: activeCurrencyObj.rate,
+          twdAmount: finalAmount
+        };
+        const cleanNote = (nextNote || '').replace(/^\[[^\]]+\s[A-Z]{3}\s[\d.]+\]\s*/, '');
+        nextNote = `[${cName} ${activeCurrencyObj.code} ${amtStr}] ${cleanNote}`.trim();
+      } else if (isEdit && initialData?.foreignCurrency && currency === 'TWD' && finalAmount === initialData.amount) {
+        // 編輯歷史外幣紀錄（例如關閉旅行模式後修改備註或標籤）時保留原本外幣資訊
+        foreignCurrency = initialData.foreignCurrency;
       }
 
       if (data.type === 'expense') {
@@ -151,27 +248,6 @@ const TxForm = React.memo(
               );
               if (!confirmMonthly) return;
             }
-          }
-        }
-      }
-
-      let foreignCurrency = null;
-      let nextNote = data.note;
-
-      if (settings.travelMode && currency !== 'TWD' && finalAmount > 0) {
-        const c = safeTravelCurrencies.find((x) => x.code === currency);
-        if (c) {
-          finalAmount = Math.round(finalAmount * c.rate);
-          const cName = getCurrencyName(c.code);
-          const amtStr = currentTotalAmount.toFixed(2);
-          foreignCurrency = {
-            code: c.code,
-            amount: currentTotalAmount,
-            rate: c.rate,
-            twdAmount: finalAmount
-          };
-          if (!nextNote.includes(`[${cName} ${c.code}`)) {
-            nextNote = `[${cName} ${c.code} ${amtStr}] ${nextNote}`.trim();
           }
         }
       }
@@ -405,7 +481,25 @@ const TxForm = React.memo(
                   {accounts.map((a) => (
                     <button
                       key={a.id}
-                      onClick={() => setData({ ...data, accountId: a.id })}
+                      onClick={() => {
+                        setData({ ...data, accountId: a.id });
+                        if (!isEdit && settings.travelMode && data.type === 'expense' && safeTravelCurrencies.length > 0) {
+                          if (a.isCredit) {
+                            setCurrency('TWD');
+                          } else if (currency === 'TWD') {
+                            let preferred = safeTravelCurrencies[0].code;
+                            try {
+                              const saved = localStorage.getItem('homeLedgerLastCurrency');
+                              if (saved && saved !== 'TWD' && safeTravelCurrencies.some((c) => c.code === saved)) {
+                                preferred = saved;
+                              }
+                            } catch {
+                              // 忽略 storage 例外
+                            }
+                            setCurrency(preferred);
+                          }
+                        }
+                      }}
                       className={`shrink-0 px-3 py-1.5 font-bold text-xs rounded-md transition-all ${
                         data.accountId === a.id
                           ? `${t.cardInner} shadow-md ${t.primaryText}`
@@ -710,7 +804,7 @@ const TxForm = React.memo(
           {settings.travelMode && data.type === 'expense' && safeTravelCurrencies.length > 0 && (
             <div className="flex gap-2 overflow-x-auto hide-scrollbar px-6 pt-2">
               <button
-                onClick={() => setCurrency('TWD')}
+                onClick={() => handleSelectCurrency('TWD')}
                 className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-colors ${
                   currency === 'TWD'
                     ? `${t.primary} ${t.primaryBtnText} shadow-sm`
@@ -722,7 +816,7 @@ const TxForm = React.memo(
               {safeTravelCurrencies.map((c) => (
                 <button
                   key={c.code}
-                  onClick={() => setCurrency(c.code)}
+                  onClick={() => handleSelectCurrency(c.code)}
                   className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-colors ${
                     currency === c.code
                       ? `${t.primary} ${t.primaryBtnText} shadow-sm`
@@ -742,21 +836,28 @@ const TxForm = React.memo(
             }`}
             onClick={() => setShowK((v) => !v)}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <div
                 className={`p-2.5 rounded-xl ${t.bg} shadow-inner border ${t.border} ${
                   showK ? 'text-indigo-500' : t.textM
-                } transition-colors`}
+                } transition-colors shrink-0`}
               >
                 <Keyboard className="w-5 h-5" />
               </div>
-              <span className={`font-bold text-sm ${currency !== 'TWD' ? t.primaryText : t.textM}`}>
-                {currency !== 'TWD' ? `${getCurrencyName(currency)} (${currency})` : '台灣 (TWD)'}
-              </span>
+              <div className="min-w-0">
+                <span className={`font-bold text-sm block ${activeCurrencyObj ? t.primaryText : t.textM}`}>
+                  {activeCurrencyObj ? `${getCurrencyName(currency)} (${currency})` : '台灣 (TWD)'}
+                </span>
+                {activeCurrencyObj && (
+                  <span className="text-[11px] font-bold text-[#0EA5E9] block truncate">
+                    ≈ NT$ {(previewTwdAmount || 0).toLocaleString()} (匯率 {activeCurrencyObj.rate})
+                  </span>
+                )}
+              </div>
             </div>
             <span
               className={`text-[2.25rem] sm:text-[2.5rem] leading-none font-black tracking-tighter ${
-                currency !== 'TWD' ? t.primaryText : t.text
+                activeCurrencyObj ? t.primaryText : t.text
               } truncate max-w-[200px] text-right drop-shadow-sm`}
             >
               {data.amount || '0'}

@@ -244,7 +244,20 @@ const AppModals = React.memo(
                     />
                   )}
                   {ui.modal === 'fx_calc' && (
-                    <FxCalcModal currencies={settings.travelCurrencies || []} t={t} />
+                    <FxCalcModal
+                      currencies={settings.travelCurrencies || []}
+                      onQuickLog={({ currency, amount }) =>
+                        updateUi({
+                          modal: 'tx',
+                          selectedTx: {
+                            type: 'expense',
+                            amount: String(amount),
+                            _prefillCurrency: currency
+                          }
+                        })
+                      }
+                      t={t}
+                    />
                   )}
                   {ui.modal === 'settings' && (
                     <SettingsForm

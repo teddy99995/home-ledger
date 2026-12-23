@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
+import { ArrowRightLeft, ReceiptText } from 'lucide-react';
 import { safeEvaluateMath } from '../../utils/formatters';
 import { hapticTap } from '../../utils/haptics';
 
-const FxCalcModal = React.memo(({ currencies, t }) => {
+const FxCalcModal = React.memo(({ currencies, onQuickLog, t }) => {
   const [amt, setAmt] = useState('');
   const [curr, setCurr] = useState(currencies[0]?.code || '');
+  const [direction, setDirection] = useState('fxToTwd'); // 'fxToTwd' | 'twdToFx'
   const activeRate = currencies.find((c) => c.code === curr)?.rate || 1;
 
   if (!currencies || currencies.length === 0) {
@@ -28,11 +30,23 @@ const FxCalcModal = React.memo(({ currencies, t }) => {
   };
 
   const currentTotalAmount = Number(safeEvaluateMath(amt)) || 0;
+  const isFxToTwd = direction === 'fxToTwd';
+  const convertedValue = isFxToTwd
+    ? Math.round(currentTotalAmount * activeRate)
+    : activeRate > 0
+      ? Number((currentTotalAmount / activeRate).toFixed(2))
+      : 0;
+  const foreignAmountForLog = isFxToTwd ? currentTotalAmount : convertedValue;
   const isDark = Boolean(t.isDark);
 
+  const toggleDirection = () => {
+    hapticTap();
+    setDirection((d) => (d === 'fxToTwd' ? 'twdToFx' : 'fxToTwd'));
+  };
+
   return (
-    <div className="space-y-4 pb-4 pt-2 flex flex-col h-full overflow-hidden">
-      <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-2 shrink-0">
+    <div className="space-y-3 pb-4 pt-2 flex flex-col h-full overflow-hidden">
+      <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-1 shrink-0">
         {currencies.map((c) => (
           <button
             key={c.code}
@@ -48,25 +62,58 @@ const FxCalcModal = React.memo(({ currencies, t }) => {
         ))}
       </div>
 
-      <div className={`p-5 sm:p-6 rounded-[2rem] ${t.bg} border ${t.border} shadow-inner space-y-4 shrink-0`}>
+      <div className={`p-5 rounded-[2rem] ${t.bg} border ${t.border} shadow-inner space-y-3 shrink-0`}>
         <div className="flex justify-between items-end gap-4">
-          <span className={`text-sm font-bold ${t.textM} shrink-0`}>輸入 {curr}</span>
+          <span className={`text-sm font-bold ${t.textM} shrink-0`}>
+            {isFxToTwd ? `輸入 ${curr}` : '輸入台幣 TWD'}
+          </span>
           <span
             className={`bg-transparent outline-none font-black text-4xl sm:text-5xl ${t.primaryText} drop-shadow-sm truncate text-right`}
           >
             {amt || '0'}
           </span>
         </div>
-        <hr className={`border-dashed ${t.border}`} />
+
+        <div className="flex items-center gap-2">
+          <hr className={`flex-1 border-dashed ${t.border}`} />
+          <button
+            type="button"
+            onClick={toggleDirection}
+            className={`px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 border ${t.border} ${t.cardInner} text-[#0EA5E9] shadow-sm active:scale-95 transition-all`}
+          >
+            <ArrowRightLeft className="w-3.5 h-3.5" />
+            {isFxToTwd ? `${curr} → TWD` : `TWD → ${curr}`}
+          </button>
+          <hr className={`flex-1 border-dashed ${t.border}`} />
+        </div>
+
         <div className="flex justify-between items-end gap-4">
-          <span className={`text-sm font-bold ${t.textM} shrink-0`}>換算台幣 TWD</span>
+          <span className={`text-sm font-bold ${t.textM} shrink-0`}>
+            {isFxToTwd ? '換算台幣 TWD' : `換算 ${curr}`}
+          </span>
           <span className={`font-black text-3xl sm:text-4xl ${t.text} truncate text-right`}>
-            ${currentTotalAmount ? Math.round(currentTotalAmount * activeRate).toLocaleString() : '0'}
+            {isFxToTwd
+              ? `$${currentTotalAmount ? convertedValue.toLocaleString() : '0'}`
+              : `${curr} ${currentTotalAmount ? convertedValue.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '0'}`}
           </span>
         </div>
+
+        {onQuickLog && currentTotalAmount > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              onQuickLog({ currency: curr, amount: foreignAmountForLog });
+            }}
+            className="w-full py-2.5 rounded-xl font-bold text-xs text-white bg-[#0EA5E9] hover:brightness-110 active:scale-[0.98] transition-all shadow-md flex items-center justify-center gap-1.5"
+          >
+            <ReceiptText className="w-4 h-4" />
+            一鍵帶入記帳 ({curr} {foreignAmountForLog.toLocaleString(undefined, { maximumFractionDigits: 2 })})
+          </button>
+        )}
       </div>
 
-      <div className="flex-1 flex flex-col justify-end pt-2">
+      <div className="flex-1 flex flex-col justify-end pt-1">
         <div className="grid grid-cols-4 gap-2">
           {['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '-', 'C', '0', '.', '+', '⌫', '00', '='].map(
             (k, i) => {
@@ -89,7 +136,7 @@ const FxCalcModal = React.memo(({ currencies, t }) => {
                     e.stopPropagation();
                     handleKey(k);
                   }}
-                  className={`h-[54px] sm:h-[60px] rounded-[1rem] font-black text-[22px] active:scale-95 transition-all duration-150 ${
+                  className={`h-[52px] sm:h-[58px] rounded-[1rem] font-black text-[22px] active:scale-95 transition-all duration-150 ${
                     k === '='
                       ? `col-span-2 ${t.primary} ${t.primaryBtnText} shadow-lg hover:brightness-110`
                       : btnClass

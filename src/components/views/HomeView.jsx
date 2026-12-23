@@ -227,84 +227,246 @@ const HomeView = React.memo(
           </div>
 
           {/* 旅程專屬外幣儀表板 */}
-          {settings.travelMode && (
-            <div
-              className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} shadow-sm relative overflow-hidden bg-gradient-to-br ${
-                ui.isDark ? 'from-[#0EA5E9]/10' : 'from-[#E0F2FE]'
-              } to-transparent`}
-            >
-              <div className="flex justify-between items-center mb-5 relative z-10">
-                <h3 className="font-extrabold text-sm flex items-center gap-2 tracking-wider text-[#0EA5E9]">
-                  <Plane className="w-4 h-4" /> 旅程外幣儀表板
-                </h3>
-                <button
-                  onClick={() => updateUi({ modal: 'settings' })}
-                  className="text-[10px] font-bold px-2 py-1 rounded bg-[#0EA5E9]/10 text-[#0EA5E9] border border-[#0EA5E9]/20 active:scale-95 transition-all"
-                >
-                  設定匯率
-                </button>
-              </div>
-              <div className="space-y-4 relative z-10">
-                <div className="flex justify-between items-end border-b border-dashed border-[#0EA5E9]/30 pb-4">
-                  <span className={`text-xs font-bold ${t.textM}`}>旅程總支出 (TWD)</span>
-                  <span className="font-black text-3xl text-[#0EA5E9] drop-shadow-sm">
-                    ${hStats.exp.toLocaleString()}
-                  </span>
+          {settings.travelMode && (() => {
+            const travelBudget = Number(settings.travelBudget) || 0;
+            const travelSpent = hStats.exp || 0;
+            const budgetPct = travelBudget > 0 ? Math.round((travelSpent / travelBudget) * 100) : 0;
+            const budgetRemain = travelBudget - travelSpent;
+
+            // 計算旅程天數、已過天數與剩餘天數
+            let totalDays = 0;
+            let elapsedDays = 1;
+            let remainingDays = 0;
+            if (settings.travelStartDate && settings.travelEndDate) {
+              const start = new Date(`${settings.travelStartDate}T00:00:00`);
+              const end = new Date(`${settings.travelEndDate}T00:00:00`);
+              const today = new Date();
+              today.setHours(0, 0, 0, 0);
+              if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && end >= start) {
+                totalDays = Math.round((end - start) / 86400000) + 1;
+                if (today < start) {
+                  elapsedDays = 1;
+                  remainingDays = totalDays;
+                } else if (today > end) {
+                  elapsedDays = totalDays;
+                  remainingDays = 0;
+                } else {
+                  elapsedDays = Math.round((today - start) / 86400000) + 1;
+                  remainingDays = Math.max(1, Math.round((end - today) / 86400000) + 1);
+                }
+              }
+            }
+            const dailyAvg = elapsedDays > 0 ? Math.round(travelSpent / elapsedDays) : 0;
+            const safeDailyRemain =
+              travelBudget > 0 && remainingDays > 0 ? Math.max(0, Math.round(budgetRemain / remainingDays)) : null;
+
+            // 統計各幣別外幣花費，以及外幣現金 vs 台幣刷卡分流
+            const fxStats = {};
+            let foreignTwdTotal = 0;
+            let twdCardTotal = 0;
+            (mTx || []).forEach((tx) => {
+              if (tx.type === 'expense') {
+                if (tx.foreignCurrency?.code && tx.foreignCurrency?.amount) {
+                  fxStats[tx.foreignCurrency.code] =
+                    (fxStats[tx.foreignCurrency.code] || 0) + Number(tx.foreignCurrency.amount);
+                  foreignTwdTotal += Number(tx.amount) || 0;
+                } else if (tx.note && /\[.*? ([A-Z]{3}) ([\d.]+)\]/.test(tx.note)) {
+                  const m = tx.note.match(/\[.*? ([A-Z]{3}) ([\d.]+)\]/);
+                  if (m) fxStats[m[1]] = (fxStats[m[1]] || 0) + Number(m[2]);
+                  foreignTwdTotal += Number(tx.amount) || 0;
+                } else {
+                  twdCardTotal += Number(tx.amount) || 0;
+                }
+              }
+            });
+
+            // 合併已設定「已換外幣現金」的幣別，讓出發前就能看到錢包餘額
+            const configuredCurrencies = settings.travelCurrencies || [];
+            const allCurrencyCodes = Array.from(
+              new Set([
+                ...configuredCurrencies.filter((c) => Number(c.cashBudget) > 0).map((c) => c.code),
+                ...Object.keys(fxStats)
+              ])
+            );
+
+            return (
+              <div
+                className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} shadow-sm relative overflow-hidden bg-gradient-to-br ${
+                  ui.isDark ? 'from-[#0EA5E9]/10' : 'from-[#E0F2FE]'
+                } to-transparent`}
+              >
+                <div className="flex justify-between items-center mb-4 relative z-10 gap-2">
+                  <h3 className="font-extrabold text-sm flex items-center gap-2 tracking-wider text-[#0EA5E9] truncate">
+                    <Plane className="w-4 h-4 shrink-0" />
+                    <span className="truncate">
+                      {settings.travelTitle?.trim() ? `${settings.travelTitle.trim()} · 儀表板` : '旅程外幣儀表板'}
+                    </span>
+                  </h3>
+                  <button
+                    onClick={() => updateUi({ modal: 'settings' })}
+                    className="shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-lg bg-[#0EA5E9]/10 text-[#0EA5E9] border border-[#0EA5E9]/20 active:scale-95 transition-all"
+                  >
+                    旅程設定
+                  </button>
                 </div>
-                {(() => {
-                  const fxStats = {};
-                  (mTx || []).forEach((tx) => {
-                    if (tx.type === 'expense') {
-                      if (tx.foreignCurrency?.code && tx.foreignCurrency?.amount) {
-                        fxStats[tx.foreignCurrency.code] =
-                          (fxStats[tx.foreignCurrency.code] || 0) + Number(tx.foreignCurrency.amount);
-                      } else if (tx.note) {
-                        const m = tx.note.match(/\[.*? ([A-Z]{3}) ([\d.]+)\]/);
-                        if (m) fxStats[m[1]] = (fxStats[m[1]] || 0) + Number(m[2]);
-                      }
-                    }
-                  });
-                  if (Object.keys(fxStats).length === 0) {
-                    return <div className={`text-center text-xs font-bold ${t.textM} py-4`}>尚無外幣消費紀錄</div>;
-                  }
-                  return Object.entries(fxStats).map(([code, amt]) => {
-                    const countryName = getCurrencyName(code);
-                    const countryCode = CURRENCY_COUNTRY_CODE[code] || 'un';
-                    const flagUrl = `https://flagcdn.com/w80/${countryCode}.png`;
-                    return (
+
+                <div className="space-y-4 relative z-10">
+                  <div className="border-b border-dashed border-[#0EA5E9]/30 pb-4 space-y-3">
+                    <div className="flex justify-between items-end">
+                      <span className={`text-xs font-bold ${t.textM}`}>旅程總支出 (TWD)</span>
+                      <span className="font-black text-3xl text-[#0EA5E9] drop-shadow-sm">
+                        ${travelSpent.toLocaleString()}
+                      </span>
+                    </div>
+
+                    {/* 外幣現金 vs 台幣刷卡分流 */}
+                    <div className="grid grid-cols-2 gap-2">
                       <div
-                        key={code}
-                        className={`relative p-4 rounded-[1.5rem] ${
-                          ui.isDark ? 'bg-[#172033]/80 border-white/5' : 'bg-white/70 border-white/80'
-                        } shadow-sm backdrop-blur-xl overflow-hidden flex items-center mb-3 last:mb-0`}
+                        className={`px-3 py-2 rounded-xl border ${
+                          ui.isDark ? 'bg-black/20 border-white/5' : 'bg-white/70 border-white/80'
+                        }`}
                       >
-                        <div className="flex items-center gap-3 flex-1 relative z-10">
-                          <div
-                            className={`w-12 h-12 rounded-full ${
-                              ui.isDark ? 'bg-[#0B101E]' : 'bg-white'
-                            } flex items-center justify-center shadow-md border ${
-                              ui.isDark ? 'border-white/10' : 'border-[#E0F2FE]'
-                            } shrink-0 overflow-hidden p-0.5`}
-                          >
-                            <img src={flagUrl} alt={code} className="w-full h-full object-cover rounded-full" />
-                          </div>
-                          <div>
-                            <div className="text-[10px] font-black text-[#0EA5E9]">{countryName}</div>
-                            <span className={`font-black text-lg leading-none ${t.text}`}>{code}</span>
-                          </div>
-                        </div>
-                        <div className="text-right shrink-0 relative z-10">
-                          <span className="font-black text-2xl text-[#0EA5E9]">
-                            $ {amt.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                        <span className={`text-[10px] font-bold ${t.textM} block`}>外幣現金 (折合台幣)</span>
+                        <span className="font-black text-sm text-[#0EA5E9]">${foreignTwdTotal.toLocaleString()}</span>
+                      </div>
+                      <div
+                        className={`px-3 py-2 rounded-xl border ${
+                          ui.isDark ? 'bg-black/20 border-white/5' : 'bg-white/70 border-white/80'
+                        }`}
+                      >
+                        <span className={`text-[10px] font-bold ${t.textM} block`}>台幣 / 刷卡支出</span>
+                        <span className={`font-black text-sm ${t.text}`}>${twdCardTotal.toLocaleString()}</span>
+                      </div>
+                    </div>
+
+                    {/* 旅程總預算進度條 */}
+                    {travelBudget > 0 && (
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex justify-between items-center text-[11px] font-bold">
+                          <span className={t.textM}>
+                            預算 ${travelBudget.toLocaleString()} ({budgetPct}%)
+                          </span>
+                          <span className={budgetRemain < 0 ? 'text-rose-500 font-black' : 'text-emerald-500 font-black'}>
+                            {budgetRemain < 0
+                              ? `超支 $${Math.abs(budgetRemain).toLocaleString()}`
+                              : `剩餘 $${budgetRemain.toLocaleString()}`}
                           </span>
                         </div>
+                        <div className="w-full h-2 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${
+                              budgetPct >= 100
+                                ? 'bg-rose-500'
+                                : budgetPct >= 80
+                                  ? 'bg-amber-500'
+                                  : 'bg-[#0EA5E9]'
+                            }`}
+                            style={{ width: `${Math.min(100, budgetPct)}%` }}
+                          />
+                        </div>
                       </div>
-                    );
-                  });
-                })()}
+                    )}
+
+                    {/* 日均花費與剩餘每日可用額度 */}
+                    {totalDays > 0 && (
+                      <div className="flex items-center justify-between text-[11px] font-bold pt-0.5">
+                        <span className={t.textM}>
+                          日均 <strong className={t.text}>${dailyAvg.toLocaleString()}</strong>/天
+                        </span>
+                        {safeDailyRemain !== null ? (
+                          <span className="text-[#0EA5E9]">
+                            剩 {remainingDays} 天 · 每日可用 ${safeDailyRemain.toLocaleString()}
+                          </span>
+                        ) : (
+                          <span className={t.textM}>共 {totalDays} 天</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 各幣別支出與已換外幣現金餘額 */}
+                  {allCurrencyCodes.length === 0 ? (
+                    <div className={`text-center text-xs font-bold ${t.textM} py-3`}>
+                      尚無外幣消費紀錄（可在設定填入「已換現金」追蹤錢包餘額）
+                    </div>
+                  ) : (
+                    allCurrencyCodes.map((code) => {
+                      const spentFx = fxStats[code] || 0;
+                      const currCfg = configuredCurrencies.find((c) => c.code === code);
+                      const cashBudget = Number(currCfg?.cashBudget) || 0;
+                      const cashRemain = cashBudget - spentFx;
+                      const cashPct = cashBudget > 0 ? Math.round((spentFx / cashBudget) * 100) : 0;
+                      const countryName = getCurrencyName(code);
+                      const countryCode = CURRENCY_COUNTRY_CODE[code] || 'un';
+                      const flagUrl = `https://flagcdn.com/w80/${countryCode}.png`;
+                      return (
+                        <div
+                          key={code}
+                          className={`relative p-4 rounded-[1.5rem] ${
+                            ui.isDark ? 'bg-[#172033]/80 border-white/5' : 'bg-white/70 border-white/80'
+                          } shadow-sm backdrop-blur-xl overflow-hidden space-y-2.5`}
+                        >
+                          <div className="flex items-center">
+                            <div className="flex items-center gap-3 flex-1 relative z-10">
+                              <div
+                                className={`w-11 h-11 rounded-full ${
+                                  ui.isDark ? 'bg-[#0B101E]' : 'bg-white'
+                                } flex items-center justify-center shadow-md border ${
+                                  ui.isDark ? 'border-white/10' : 'border-[#E0F2FE]'
+                                } shrink-0 overflow-hidden p-0.5`}
+                              >
+                                <img src={flagUrl} alt={code} className="w-full h-full object-cover rounded-full" />
+                              </div>
+                              <div>
+                                <div className="text-[10px] font-black text-[#0EA5E9]">
+                                  {countryName}
+                                  {currCfg?.exchanges?.length > 0 && ` · ${currCfg.exchanges.length}批均價 ${currCfg.rate}`}
+                                </div>
+                                <span className={`font-black text-lg leading-none ${t.text}`}>{code}</span>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0 relative z-10">
+                              <span className={`text-[10px] font-bold ${t.textM} block`}>已花費</span>
+                              <span className="font-black text-xl text-[#0EA5E9]">
+                                {spentFx.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                              </span>
+                            </div>
+                          </div>
+
+                          {cashBudget > 0 && (
+                            <div className="space-y-1 pt-1 border-t border-dashed border-[#0EA5E9]/20">
+                              <div className="flex justify-between items-center text-[11px] font-bold">
+                                <span className={t.textM}>
+                                  已換 {cashBudget.toLocaleString()} {code}
+                                </span>
+                                <span className={cashRemain < 0 ? 'text-rose-500 font-black' : 'text-emerald-500 font-black'}>
+                                  {cashRemain < 0
+                                    ? `現金超支 ${Math.abs(cashRemain).toLocaleString(undefined, { maximumFractionDigits: 2 })}`
+                                    : `剩餘 ${cashRemain.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${code}`}
+                                </span>
+                              </div>
+                              <div className="w-full h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-500 ${
+                                    cashPct >= 100
+                                      ? 'bg-rose-500'
+                                      : cashPct >= 80
+                                        ? 'bg-amber-500'
+                                        : 'bg-emerald-500'
+                                  }`}
+                                  style={{ width: `${Math.min(100, cashPct)}%` }}
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* 四步驟預算面板 */}
           {!settings.travelMode && (
@@ -982,6 +1144,12 @@ const HomeView = React.memo(
                       >
                         {tx.type === 'expense' ? '-' : tx.type === 'income' ? '+' : ''}${tx.amount.toLocaleString()}
                       </span>
+                      {tx.foreignCurrency?.code && tx.foreignCurrency?.amount && (
+                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-[#0EA5E9]/10 text-[#0EA5E9]">
+                          {tx.foreignCurrency.code}{' '}
+                          {Number(tx.foreignCurrency.amount).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                        </span>
+                      )}
                       <span className={`text-[9px] font-bold px-2 py-0.5 rounded-lg ${t.bg} border ${t.border} ${t.textM}`}>
                         {tx.type === 'transfer'
                           ? `${data.accounts.find((a) => a.id === tx.fromAccountId)?.name || ''}➔`
