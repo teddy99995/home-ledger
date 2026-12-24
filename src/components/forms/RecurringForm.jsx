@@ -158,7 +158,7 @@ const RecurringForm = React.memo(
                       </button>
                       <button
                         onClick={() => openEdit(rule)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 ${t.bg} border ${t.border} ${t.textM} hover:${t.primaryText} active:scale-95 transition-all`}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-95 transition-all`}
                       >
                         <Edit3 className="w-3.5 h-3.5" /> 編輯
                       </button>
@@ -300,7 +300,7 @@ const RecurringForm = React.memo(
               <p className="flex justify-between items-center">
                 <span className={`text-sm ${t.textM} font-bold`}>內容：</span>
                 <span className="font-black text-2xl drop-shadow-sm">
-                  {r.txData.type === 'transfer' ? '轉帳' : r.txData.category} ${r.txData.amount}
+                  {r.txData.type === 'transfer' ? '轉帳' : r.txData.category} ${Number(r.txData.amount || 0).toLocaleString()}
                 </span>
               </p>
             </div>

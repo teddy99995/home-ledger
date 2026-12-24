@@ -339,14 +339,14 @@ const WalletsView = React.memo(
                     <button
                       onClick={() => updateUi({ modal: 'account', selectedItem: a })}
                       aria-label="編輯帳戶"
-                      className={`p-1.5 rounded-full ${t.bg} border ${t.border} ${t.textM} hover:${t.primaryText} active:scale-90 transition-all`}
+                      className={`p-1.5 rounded-full ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => confirmAction('確定要封存此帳戶嗎？', () => onArchiveAccount(a.id, true))}
                       aria-label="封存帳戶"
-                      className={`p-1.5 rounded-full ${t.bg} border ${t.border} ${t.textM} hover:${t.primaryText} active:scale-90 transition-all`}
+                      className={`p-1.5 rounded-full ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
                     >
                       <Archive className="w-3.5 h-3.5" />
                     </button>
@@ -365,7 +365,7 @@ const WalletsView = React.memo(
             <button
               type="button"
               onClick={() => updateUi({ modal: 'account', selectedItem: null })}
-              className={`bg-transparent border-2 border-dashed ${t.border} rounded-[1.65rem] p-4 flex flex-col items-center justify-center ${t.textM} cursor-pointer min-h-[148px] hover:border-[#E3B59B] hover:${t.primaryText} hover:bg-[#E3B59B]/10 transition-all active:scale-95`}
+              className={`bg-transparent border-2 border-dashed ${t.border} rounded-[1.65rem] p-4 flex flex-col items-center justify-center ${t.textM} cursor-pointer min-h-[148px] hover:border-[#E3B59B] ${t.hoverPrimaryText} hover:bg-[#E3B59B]/10 transition-all active:scale-95`}
             >
               <div className={`w-10 h-10 rounded-full ${t.bg} border ${t.border} flex items-center justify-center mb-2`}>
                 <Plus className="w-5 h-5" />

@@ -9,9 +9,18 @@ export const getLocalHHmm = (d) =>
 
 export const calculateDaysDiff = (target) => {
   if (!target) return 0;
-  return Math.ceil(
-    (new Date(target).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000
-  );
+  let targetDate;
+  if (typeof target === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(target)) {
+    const [y, m, d] = target.split('-').map(Number);
+    targetDate = new Date(y, m - 1, d);
+  } else {
+    targetDate = new Date(target);
+  }
+  if (Number.isNaN(targetDate.getTime())) return 0;
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  targetDate.setHours(0, 0, 0, 0);
+  return Math.round((targetDate - now) / 86400000);
 };
 
 // 純安全四則運算解析器（完全取代 new Function / eval，支援加減乘除與括號）

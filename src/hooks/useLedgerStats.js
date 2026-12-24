@@ -364,9 +364,10 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
       });
     }
 
+    const fullMonthExpCat = calcStats(mTx).expCat;
     Object.entries(settings.categoryBudgets || {}).forEach(([catName, limit]) => {
       const lim = Number(limit);
-      const spent = Number(hStats.expCat?.[catName] || 0);
+      const spent = Number(fullMonthExpCat?.[catName] || 0);
       if (lim > 0 && spent > lim) {
         a.push({
           id: `catbudget_${catName}`,
@@ -379,7 +380,7 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
     });
 
     return a;
-  }, [data.bills, data.savings, data.events, data.tx, activeAccounts, settings, mTx, hStats.expCat]);
+  }, [data.bills, data.savings, data.events, data.tx, activeAccounts, settings, mTx]);
 
   const activeAlerts = useMemo(
     () => rawAlerts.filter((a) => !dismissedAlerts.includes(a.id)),
@@ -419,7 +420,11 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
     const personal = calcForAccs(activeAccounts.filter((a) => a.type !== 'joint'));
     const all = calcForAccs(activeAccounts);
 
-    if (all.total === 0) all.total = rollover.budget;
+    if (all.total === 0) {
+      all.total = rollover.budget;
+      all.usable = all.total - all.bills - all.savings;
+      all.remain = all.usable - all.exp;
+    }
     if (joint.total === 0 && personal.total === 0 && all.total > 0) {
       joint.total = Math.round(all.total * 0.7);
       personal.total = all.total - joint.total;
@@ -451,7 +456,7 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
           tx.type === 'expense' && tx.isNonEssential && tx.date >= getLocalYYYYMMDD(startOfWeek)
       )
       .reduce((s, tx) => s + tx.amount, 0);
-    const weeklyBudget = Math.floor(current.usable / 4.3);
+    const weeklyBudget = Math.max(0, Math.floor(current.usable / 4.3));
 
     return {
       joint,

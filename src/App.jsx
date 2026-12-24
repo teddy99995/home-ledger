@@ -354,12 +354,14 @@ export default function App() {
           if (today.getDate() >= 20 && saving.dueDate <= 15) {
             effectiveMonthStr = getLocalYYYYMM(new Date(today.getFullYear(), today.getMonth() + 1, 1));
           }
+          const fromAccId =
+            activeAccounts.find((a) => a.id !== saving.accountId)?.id || activeAccounts[0]?.id || '';
           await addDoc(getCol('shared_ledger'), {
             type: 'transfer',
             category: '存錢計畫',
-            accountId: saving.accountId,
+            accountId: null,
             toAccountId: saving.accountId,
-            fromAccountId: activeAccounts[0]?.id || '',
+            fromAccountId: fromAccId,
             amount: actualAmount,
             note: saving.name,
             date: getLocalYYYYMMDD(today),
@@ -441,7 +443,7 @@ export default function App() {
             category: '',
             fromAccountId: fromAcc.id,
             toAccountId: toAcc.id,
-            accountId: fromAcc.id,
+            accountId: null,
             amount: amt,
             note: `代墊結清 (${fromLabel}➔${toLabel})`,
             date: getLocalYYYYMMDD(today),
@@ -537,7 +539,8 @@ export default function App() {
 
           try {
             for (let i = 0; i < installment; i++) {
-              const tDate = new Date(y, m - 1 + i, d);
+              const maxDay = new Date(y, m + i, 0).getDate();
+              const tDate = new Date(y, m - 1 + i, Math.min(d, maxDay));
               const dStr = getLocalYYYYMMDD(tDate);
               await addDoc(getCol('shared_ledger'), {
                 ...payload,

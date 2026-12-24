@@ -339,7 +339,7 @@ const AppModals = React.memo(
                           >
                             <div className="truncate pr-4">
                               <p className={`font-bold text-base truncate ${t.text}`}>
-                                {tx.category} <span className={`text-xs ${t.textM} ml-1`}>${tx.amount}</span>
+                                {tx.category} <span className={`text-xs ${t.textM} ml-1`}>${Number(tx.amount || 0).toLocaleString()}</span>
                               </p>
                               <p className={`text-xs font-bold ${t.textM} truncate mt-1`}>
                                 {tx.date} {tx.note && `· ${tx.note}`}

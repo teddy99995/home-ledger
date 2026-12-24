@@ -122,7 +122,7 @@ export const LineChart = React.memo(({ data, scopeLabel, t }) => {
                   cy={getY(d.inc)}
                   r={isSelected ? 5.5 : 3.5}
                   fill="#10B981"
-                  stroke={t.isDark ? '#202536' : '#FFF'}
+                  stroke={t.isDark ? '#1E2230' : '#FFF'}
                   strokeWidth="2"
                 />
                 <circle
@@ -130,7 +130,7 @@ export const LineChart = React.memo(({ data, scopeLabel, t }) => {
                   cy={getY(d.exp)}
                   r={isSelected ? 5.5 : 3.5}
                   fill="#F43F5E"
-                  stroke={t.isDark ? '#202536' : '#FFF'}
+                  stroke={t.isDark ? '#1E2230' : '#FFF'}
                   strokeWidth="2"
                 />
                 <text
@@ -359,7 +359,7 @@ export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filter
                 cy={cy}
                 r={isAct ? 5 : 3.5}
                 fill="#0EA5E9"
-                stroke={t.isDark ? '#202536' : '#FFF'}
+                stroke={t.isDark ? '#1E2230' : '#FFF'}
                 strokeWidth="2"
               />
               <text

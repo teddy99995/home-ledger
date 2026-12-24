@@ -284,41 +284,51 @@ export function useLedgerData({ showToast }) {
     if (updates.length > 0) Promise.all(updates);
   }, [user, data.bills, data.savings]);
 
-  // 週期性自動記帳執行（自動跳過暫停中的規則）
+  // 週期性自動記帳執行（自動跳過暫停中的規則，並避免重入與月底跳月）
   useEffect(() => {
     if (!user || data.recurringRules.length === 0 || processedRecurring.current) return;
+    processedRecurring.current = true;
     const processRules = async () => {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      let processedCount = 0;
+      try {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        let processedCount = 0;
 
-      for (const rule of data.recurringRules) {
-        if (rule.isPaused || !rule.nextDueDate) continue;
-        const dueDate = rule.nextDueDate.toDate ? rule.nextDueDate.toDate() : new Date(rule.nextDueDate);
-        dueDate.setHours(0, 0, 0, 0);
+        for (const rule of data.recurringRules) {
+          if (rule.isPaused || !rule.nextDueDate) continue;
+          const dueDate = rule.nextDueDate.toDate ? rule.nextDueDate.toDate() : new Date(rule.nextDueDate);
+          dueDate.setHours(0, 0, 0, 0);
 
-        if (dueDate <= today) {
-          const newTx = {
-            ...rule.txData,
-            date: getLocalYYYYMMDD(dueDate),
-            month: getLocalYYYYMM(dueDate),
-            recordTime: '08:00',
-            createdAt: serverTimestamp(),
-            createdBy: user.uid,
-            tags: [...(rule.txData.tags || []), '週期性']
-          };
-          await addDoc(getCol('shared_ledger'), newTx);
+          if (dueDate <= today) {
+            const newTx = {
+              ...rule.txData,
+              date: getLocalYYYYMMDD(dueDate),
+              month: getLocalYYYYMM(dueDate),
+              recordTime: '08:00',
+              createdAt: serverTimestamp(),
+              createdBy: user.uid,
+              tags: [...new Set([...(rule.txData.tags || []), '週期性'])]
+            };
+            await addDoc(getCol('shared_ledger'), newTx);
 
-          const next = new Date(dueDate);
-          if (rule.frequency === 'monthly') next.setMonth(next.getMonth() + rule.interval);
-          else if (rule.frequency === 'weekly') next.setDate(next.getDate() + rule.interval * 7);
+            const next = new Date(dueDate);
+            if (rule.frequency === 'monthly') {
+              const targetMonth = next.getMonth() + (Number(rule.interval) || 1);
+              const targetYear = next.getFullYear();
+              const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+              next.setFullYear(targetYear, targetMonth, Math.min(dueDate.getDate(), maxDay));
+            } else if (rule.frequency === 'weekly') {
+              next.setDate(next.getDate() + (Number(rule.interval) || 1) * 7);
+            }
 
-          await updateDoc(getDocRef('recurring_rules', rule.id), { nextDueDate: next });
-          processedCount++;
+            await updateDoc(getDocRef('recurring_rules', rule.id), { nextDueDate: next });
+            processedCount++;
+          }
         }
+        if (processedCount > 0) showToast(`已自動建立 ${processedCount} 筆週期性記帳！`);
+      } catch (err) {
+        console.error('[RecurringRules]', err);
       }
-      if (processedCount > 0) showToast(`已自動建立 ${processedCount} 筆週期性記帳！`);
-      processedRecurring.current = true;
     };
     processRules();
   }, [user, data.recurringRules, showToast]);

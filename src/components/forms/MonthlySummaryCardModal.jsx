@@ -33,7 +33,7 @@ const renderSummaryCanvas = ({
   // 背景漸層
   const bgGrad = ctx.createLinearGradient(0, 0, W, H);
   if (isDark) {
-    bgGrad.addColorStop(0, '#161925');
+    bgGrad.addColorStop(0, '#14171F');
     bgGrad.addColorStop(1, '#1E263D');
   } else {
     bgGrad.addColorStop(0, '#FFFDF9');
@@ -50,8 +50,8 @@ const renderSummaryCanvas = ({
 
   const textMain = isDark ? '#F8FAFC' : '#3F3328';
   const textMuted = isDark ? '#94A3B8' : '#8C857D';
-  const cardBg = isDark ? '#202536' : '#FFFFFF';
-  const borderCol = isDark ? '#2D3348' : '#EFE7DB';
+  const cardBg = isDark ? '#1E2230' : '#FFFFFF';
+  const borderCol = isDark ? '#2B3142' : '#EFE7DB';
   const accent = isDark ? '#E3B59B' : '#D97706';
 
   // Header
@@ -152,7 +152,7 @@ const renderSummaryCanvas = ({
 
       // Progress bar
       drawRoundedRect(ctx, 56, y + 8, 428, 7, 4);
-      ctx.fillStyle = isDark ? '#161925' : '#F3EFEA';
+      ctx.fillStyle = isDark ? '#14171F' : '#F3EFEA';
       ctx.fill();
 
       drawRoundedRect(ctx, 56, y + 8, Math.max(8, (428 * Math.min(100, c.percentage)) / 100), 7, 4);
@@ -263,7 +263,7 @@ const MonthlySummaryCardModal = React.memo(
         <div
           className={`p-6 rounded-[2rem] border ${t.border} ${
             t.isDark
-              ? 'bg-gradient-to-br from-[#161925] to-[#1E263D]'
+              ? 'bg-gradient-to-br from-[#14171F] to-[#1E263D]'
               : 'bg-gradient-to-br from-[#FFFDF9] to-[#F8F0E5]'
           } shadow-lg space-y-4`}
         >

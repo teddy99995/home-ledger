@@ -374,7 +374,7 @@ const TxForm = React.memo(
             <div className="flex-1 flex gap-2 overflow-x-auto hide-scrollbar items-center border-l border-dashed border-stone-200 dark:border-stone-700 pl-3">
               <button
                 onClick={handleSaveTemplate}
-                className={`shrink-0 flex items-center justify-center gap-1 px-3 py-2 border border-dashed ${t.border} rounded-[0.85rem] text-xs font-bold ${t.textM} hover:${t.primaryText} transition-all`}
+                className={`shrink-0 flex items-center justify-center gap-1 px-3 py-2 border border-dashed ${t.border} rounded-[0.85rem] text-xs font-bold ${t.textM} ${t.hoverPrimaryText} transition-all`}
               >
                 <Save className="w-3.5 h-3.5" /> 存範本
               </button>

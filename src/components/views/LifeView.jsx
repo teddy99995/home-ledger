@@ -184,7 +184,7 @@ const LifeView = React.memo(
                       <button
                         onClick={() => updateUi({ modal: 'bill', selectedItem: b })}
                         aria-label="編輯帳單"
-                        className={`p-1.5 rounded-full ${t.bg} border ${t.border} ${t.textM} hover:${t.primaryText} active:scale-90 transition-all`}
+                        className={`p-1.5 rounded-full ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
@@ -253,7 +253,7 @@ const LifeView = React.memo(
                       onClick={() => onShoppingToTx(s)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 ${
                         s.completed
-                          ? `${t.bg} border ${t.border} ${t.textM} hover:${t.primaryText}`
+                          ? `${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText}`
                           : `${t.primary} ${t.primaryBtnText} shadow-sm`
                       } active:scale-95 transition-all`}
                     >
@@ -296,7 +296,7 @@ const LifeView = React.memo(
                     onClick={() => updateUi({ selectedItem: n, modal: 'note' })}
                     className={`hl-card ${t.cardInner} border ${t.border} rounded-[1.75rem] p-5 cursor-pointer min-h-[155px] relative hover:-translate-y-0.5 hover:border-[#E3B59B]/50 transition-all group`}
                   >
-                    <h4 className={`font-extrabold text-base mb-2 truncate ${t.text} group-hover:${t.primaryText} transition-colors`}>
+                    <h4 className={`font-extrabold text-base mb-2 truncate ${t.text} ${t.groupHoverPrimaryText} transition-colors`}>
                       {n.title}
                     </h4>
                     <p className={`text-xs opacity-85 line-clamp-4 font-bold ${t.textM} leading-relaxed`}>
