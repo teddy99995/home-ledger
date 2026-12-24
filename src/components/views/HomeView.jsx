@@ -154,7 +154,7 @@ const HomeView = React.memo(
     return (
       <div className="flex flex-col md:flex-row gap-6 animate-in fade-in duration-300">
         {/* 左欄 (控制台與預算分配) */}
-        <div className="w-full md:w-[35%] flex flex-col gap-6 shrink-0">
+        <div className="w-full md:w-[37%] lg:w-[35%] md:min-w-[290px] flex flex-col gap-5 shrink-0">
           {/* 日期標題 */}
           <div
             className={`hl-card flex justify-between items-center px-6 py-5 rounded-[2rem] border ${t.border} ${t.cardInner} relative overflow-hidden`}
@@ -175,14 +175,14 @@ const HomeView = React.memo(
             </button>
           </div>
 
-          {/* 總收入與總支出（含本月 vs 上月對比） */}
+          {/* 總收入與總支出（含本月 vs 上月對比；平板左欄自動直排避免數字被截斷） */}
           {(() => {
             const incMom = !settings.travelMode && prevMonthStats ? calcPercentChange(hStats.inc, prevMonthStats.inc) : null;
             const expMom = !settings.travelMode && prevMonthStats ? calcPercentChange(hStats.exp, prevMonthStats.exp) : null;
             return (
-              <div className="grid grid-cols-2 gap-3 relative z-10">
+              <div className="grid grid-cols-2 md:grid-cols-1 xl:grid-cols-2 gap-3 relative z-10">
                 <div
-                  className={`hl-card p-4 sm:p-5 rounded-[1.85rem] border ${
+                  className={`hl-card p-3.5 sm:p-4 rounded-[1.75rem] border ${
                     ui.isDark
                       ? 'border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.12] via-[#1E2230] to-[#1E2230]'
                       : 'border-emerald-200/70 bg-gradient-to-br from-emerald-50/90 via-white to-white'
@@ -193,7 +193,7 @@ const HomeView = React.memo(
                       ui.isDark ? 'bg-emerald-500/15' : 'bg-emerald-400/15'
                     } rounded-full blur-[24px] pointer-events-none`}
                   />
-                  <div className="flex items-center justify-between mb-3 relative z-10">
+                  <div className="flex items-center justify-between mb-2.5 relative z-10 gap-1">
                     <span
                       className={`text-[11px] font-extrabold tracking-wide ${
                         ui.isDark ? 'text-emerald-400/90' : 'text-emerald-700/80'
@@ -202,7 +202,7 @@ const HomeView = React.memo(
                       總收入
                     </span>
                     <span
-                      className={`p-1.5 rounded-xl ${
+                      className={`p-1.5 rounded-xl shrink-0 ${
                         ui.isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-500/10 text-emerald-600'
                       }`}
                     >
@@ -210,15 +210,15 @@ const HomeView = React.memo(
                     </span>
                   </div>
                   <h2
-                    className={`text-[1.5rem] sm:text-[1.7rem] leading-none font-black ${
+                    className={`text-[1.25rem] sm:text-[1.45rem] md:text-[1.65rem] xl:text-[1.35rem] leading-tight font-black ${
                       ui.isDark ? 'text-emerald-400' : 'text-emerald-600'
-                    } tracking-tight relative z-10 truncate`}
+                    } tracking-tight relative z-10 whitespace-nowrap`}
                   >
                     $<AnimatedNumber value={hStats.inc} />
                   </h2>
                   {incMom !== null && (
                     <span
-                      className={`mt-2.5 self-start text-[10px] font-black px-2 py-0.5 rounded-full relative z-10 ${
+                      className={`mt-2 self-start text-[10px] font-black px-2 py-0.5 rounded-full relative z-10 whitespace-nowrap ${
                         incMom >= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
                       }`}
                     >
@@ -228,7 +228,7 @@ const HomeView = React.memo(
                 </div>
 
                 <div
-                  className={`hl-card p-4 sm:p-5 rounded-[1.85rem] border ${
+                  className={`hl-card p-3.5 sm:p-4 rounded-[1.75rem] border ${
                     ui.isDark
                       ? 'border-rose-500/20 bg-gradient-to-br from-rose-500/[0.12] via-[#1E2230] to-[#1E2230]'
                       : 'border-rose-200/70 bg-gradient-to-br from-rose-50/90 via-white to-white'
@@ -239,7 +239,7 @@ const HomeView = React.memo(
                       ui.isDark ? 'bg-rose-500/15' : 'bg-rose-400/15'
                     } rounded-full blur-[24px] pointer-events-none`}
                   />
-                  <div className="flex items-center justify-between mb-3 relative z-10">
+                  <div className="flex items-center justify-between mb-2.5 relative z-10 gap-1">
                     <span
                       className={`text-[11px] font-extrabold tracking-wide ${
                         ui.isDark ? 'text-rose-400/90' : 'text-rose-700/80'
@@ -248,7 +248,7 @@ const HomeView = React.memo(
                       總支出
                     </span>
                     <span
-                      className={`p-1.5 rounded-xl ${
+                      className={`p-1.5 rounded-xl shrink-0 ${
                         ui.isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-500/10 text-rose-500'
                       }`}
                     >
@@ -256,15 +256,15 @@ const HomeView = React.memo(
                     </span>
                   </div>
                   <h2
-                    className={`text-[1.5rem] sm:text-[1.7rem] leading-none font-black ${
+                    className={`text-[1.25rem] sm:text-[1.45rem] md:text-[1.65rem] xl:text-[1.35rem] leading-tight font-black ${
                       ui.isDark ? 'text-rose-400' : 'text-rose-500'
-                    } tracking-tight relative z-10 truncate`}
+                    } tracking-tight relative z-10 whitespace-nowrap`}
                   >
                     $<AnimatedNumber value={hStats.exp} />
                   </h2>
                   {expMom !== null && (
                     <span
-                      className={`mt-2.5 self-start text-[10px] font-black px-2 py-0.5 rounded-full relative z-10 ${
+                      className={`mt-2 self-start text-[10px] font-black px-2 py-0.5 rounded-full relative z-10 whitespace-nowrap ${
                         expMom <= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
                       }`}
                     >
@@ -597,17 +597,17 @@ const HomeView = React.memo(
                       </div>
                     </div>
                     <div
-                      className={`flex justify-between items-end pt-3 border-t border-dashed ${
+                      className={`flex justify-between items-end gap-2 pt-3 border-t border-dashed ${
                         ui.isDark ? 'border-indigo-500/20' : 'border-indigo-200'
                       }`}
                     >
-                      <span className={`text-[11px] font-bold ${t.textM}`}>剩餘可運用</span>
+                      <span className={`text-[11px] font-bold ${t.textM} whitespace-nowrap shrink-0`}>剩餘可運用</span>
                       <span
-                        className={`font-black text-[1.75rem] leading-none tracking-tight ${
+                        className={`font-black text-xl xl:text-[1.6rem] leading-none tracking-tight whitespace-nowrap ${
                           fourSteps.joint.remain < 0 ? 'text-rose-500' : t.text
                         }`}
                       >
-                        ${fourSteps.joint.remain.toLocaleString()}
+                        {fourSteps.joint.remain < 0 ? '−' : ''}${Math.abs(fourSteps.joint.remain).toLocaleString()}
                       </span>
                     </div>
                     {fourSteps.joint.usable > 0 && (
@@ -631,32 +631,32 @@ const HomeView = React.memo(
                         : 'border-emerald-100 bg-gradient-to-br from-emerald-50 to-white'
                     } overflow-hidden shadow-sm`}
                   >
-                    <div className="flex justify-between items-center mb-3">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 bg-emerald-500/10 rounded-[0.85rem] text-emerald-600 dark:text-emerald-400">
+                    <div className="flex justify-between items-center mb-3 gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="p-2 bg-emerald-500/10 rounded-[0.85rem] text-emerald-600 dark:text-emerald-400 shrink-0">
                           <Wallet className="w-4 h-4" />
                         </div>
-                        <span className={`text-[15px] font-extrabold ${t.text}`}>個人零用</span>
+                        <span className={`text-[15px] font-extrabold ${t.text} whitespace-nowrap`}>個人零用</span>
                       </div>
-                      <div className="text-right">
-                        <span className={`text-[9px] font-bold ${t.textM} block mb-0.5`}>總可用分配</span>
-                        <span className="font-black text-sm text-emerald-600 dark:text-emerald-400">
+                      <div className="text-right shrink-0">
+                        <span className={`text-[9px] font-bold ${t.textM} block mb-0.5 whitespace-nowrap`}>總可用分配</span>
+                        <span className="font-black text-sm text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                           ${fourSteps.personal.usable.toLocaleString()}
                         </span>
                       </div>
                     </div>
                     <div
-                      className={`flex justify-between items-end pt-3 border-t border-dashed ${
+                      className={`flex justify-between items-end gap-2 pt-3 border-t border-dashed ${
                         ui.isDark ? 'border-emerald-500/20' : 'border-emerald-200'
                       }`}
                     >
-                      <span className={`text-[11px] font-bold ${t.textM}`}>剩餘可運用</span>
+                      <span className={`text-[11px] font-bold ${t.textM} whitespace-nowrap shrink-0`}>剩餘可運用</span>
                       <span
-                        className={`font-black text-[1.75rem] leading-none tracking-tight ${
+                        className={`font-black text-xl xl:text-[1.6rem] leading-none tracking-tight whitespace-nowrap ${
                           fourSteps.personal.remain < 0 ? 'text-rose-500' : t.text
                         }`}
                       >
-                        ${fourSteps.personal.remain.toLocaleString()}
+                        {fourSteps.personal.remain < 0 ? '−' : ''}${Math.abs(fourSteps.personal.remain).toLocaleString()}
                       </span>
                     </div>
                     {fourSteps.personal.usable > 0 && (
@@ -675,41 +675,41 @@ const HomeView = React.memo(
                 </div>
               ) : (
                 <div className="space-y-4 relative z-10">
-                  <div className="flex justify-between items-end">
-                    <span className={`text-xs font-bold ${t.textM}`}>帳戶總預算</span>
-                    <span className="font-black text-lg">${fourSteps.current.total.toLocaleString()}</span>
+                  <div className="flex justify-between items-end gap-2">
+                    <span className={`text-xs font-bold ${t.textM} whitespace-nowrap`}>帳戶總預算</span>
+                    <span className="font-black text-lg whitespace-nowrap">${fourSteps.current.total.toLocaleString()}</span>
                   </div>
-                  <div className="flex justify-between items-end text-rose-500">
-                    <span className="text-xs font-bold">已扣固定帳單</span>
-                    <span className="font-black text-lg">-${fourSteps.current.bills.toLocaleString()}</span>
+                  <div className="flex justify-between items-end gap-2 text-rose-500">
+                    <span className="text-xs font-bold whitespace-nowrap">已扣固定帳單</span>
+                    <span className="font-black text-lg whitespace-nowrap">−${fourSteps.current.bills.toLocaleString()}</span>
                   </div>
-                  <div className="flex justify-between items-end text-emerald-500 border-b border-dashed border-stone-200 dark:border-stone-700 pb-4">
-                    <span className="text-xs font-bold">已扣目標存款</span>
-                    <span className="font-black text-lg">-${fourSteps.current.savings.toLocaleString()}</span>
+                  <div className="flex justify-between items-end gap-2 text-emerald-500 border-b border-dashed border-stone-200 dark:border-stone-700 pb-4">
+                    <span className="text-xs font-bold whitespace-nowrap">已扣目標存款</span>
+                    <span className="font-black text-lg whitespace-nowrap">−${fourSteps.current.savings.toLocaleString()}</span>
                   </div>
-                  <div className="flex justify-between items-end pt-2">
-                    <span className={`text-sm font-bold ${t.text}`}>分配日常可用</span>
-                    <span className="font-black text-3xl text-indigo-500">
+                  <div className="flex justify-between items-end gap-2 pt-2">
+                    <span className={`text-sm font-bold ${t.text} whitespace-nowrap`}>分配日常可用</span>
+                    <span className="font-black text-2xl xl:text-3xl text-indigo-500 whitespace-nowrap">
                       ${fourSteps.current.usable.toLocaleString()}
                     </span>
                   </div>
                 </div>
               )}
 
-              <div className={`mt-4 p-5 rounded-2xl ${t.bg} border ${t.border} shadow-inner relative z-10`}>
-                <div className="flex justify-between items-center mb-3">
-                  <span className={`text-xs font-bold ${t.textM}`}>目前帳戶總剩餘</span>
+              <div className={`mt-4 p-4 sm:p-5 rounded-2xl ${t.bg} border ${t.border} shadow-inner relative z-10 space-y-2.5`}>
+                <div className="flex justify-between items-center gap-2">
+                  <span className={`text-xs font-bold ${t.textM} whitespace-nowrap shrink-0`}>目前帳戶總剩餘</span>
                   <span
-                    className={`font-black text-2xl ${
+                    className={`font-black text-xl xl:text-2xl whitespace-nowrap ${
                       fourSteps.current.remain < 0 ? 'text-rose-500' : t.text
                     }`}
                   >
-                    ${fourSteps.current.remain.toLocaleString()}
+                    {fourSteps.current.remain < 0 ? '−' : ''}${Math.abs(fourSteps.current.remain).toLocaleString()}
                   </span>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className={`text-xs font-bold ${t.textM}`}>建議每日安全額度</span>
-                  <span className="font-black text-xl text-emerald-500">
+                <div className="flex justify-between items-center gap-2">
+                  <span className={`text-xs font-bold ${t.textM} whitespace-nowrap shrink-0`}>建議每日安全額度</span>
+                  <span className="font-black text-lg xl:text-xl text-emerald-500 whitespace-nowrap">
                     ${fourSteps.safeDailySpend.toLocaleString()}
                   </span>
                 </div>
