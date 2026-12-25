@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 const BillForm = React.memo(({ accounts, onSave, initialData, t }) => {
   const [n, setN] = useState(initialData?.name || '');
@@ -7,6 +7,12 @@ const BillForm = React.memo(({ accounts, onSave, initialData, t }) => {
   const [accIds, setAccIds] = useState(
     initialData?.accountIds?.length > 0 ? initialData.accountIds : [accounts[0]?.id].filter(Boolean)
   );
+
+  useEffect(() => {
+    if (accIds.length === 0 && accounts?.[0]?.id) {
+      setAccIds([accounts[0].id]);
+    }
+  }, [accounts, accIds.length]);
 
   const toggleAcc = (id) =>
     setAccIds(

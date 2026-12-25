@@ -496,8 +496,17 @@ export default function App() {
   const handleBatchAiSave = useCallback(
     async (items) => {
       try {
+        const fallbackAcc = activeAccounts[0];
         for (const item of items) {
           const { recordDate, recordTime, ...payload } = item;
+          if (payload.type !== 'transfer' && !payload.accountId) {
+            if (!fallbackAcc) {
+              showToast('帳戶資料尚在載入中，請稍候一秒再儲存！', 'error');
+              return;
+            }
+            payload.accountId = fallbackAcc.id;
+            payload.payer = fallbackAcc.type || 'joint';
+          }
           const dStr = recordDate || getLocalYYYYMMDD(new Date());
           await addDoc(getCol('shared_ledger'), {
             ...payload,
@@ -516,12 +525,24 @@ export default function App() {
         showToast(`批次入帳失敗: ${err.message}`, 'error');
       }
     },
-    [user, showToast, updateUi]
+    [activeAccounts, user, showToast, updateUi]
   );
 
   const handleTxSave = useCallback(
     async (txData) => {
       const { id, _shoppingId, recordDate, recordTime, installment = 1, ...payload } = txData;
+      if (payload.type !== 'transfer' && !payload.accountId) {
+        const fallbackAcc =
+          (ui.filterAccount && ui.filterAccount !== 'all'
+            ? activeAccounts.find((a) => a.id === ui.filterAccount)
+            : null) || activeAccounts[0];
+        if (!fallbackAcc) {
+          showToast('帳戶資料尚在載入中，請稍候一秒再儲存！', 'error');
+          return;
+        }
+        payload.accountId = fallbackAcc.id;
+        payload.payer = fallbackAcc.type || 'joint';
+      }
       payload.updatedAt = serverTimestamp();
       const baseDateStr = recordDate || getLocalYYYYMMDD(ui.date);
       payload.recordTime = recordTime || getLocalHHmm(new Date());
@@ -580,7 +601,7 @@ export default function App() {
       }
       saveActual();
     },
-    [ui.date, doAction, user, showToast, updateUi, confirmAction, data.tx]
+    [ui.date, ui.filterAccount, activeAccounts, doAction, user, showToast, updateUi, confirmAction, data.tx]
   );
 
   // 批次管理與備份還原

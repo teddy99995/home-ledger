@@ -19,15 +19,28 @@ import {
   setDoc
 } from '../services/firebase';
 
+const ACCOUNTS_CACHE_KEY = 'homeLedgerCachedAccounts';
+
+const loadCachedAccounts = () => {
+  try {
+    const raw = localStorage.getItem(ACCOUNTS_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((a) => a && a.id && a.name) : [];
+  } catch {
+    return [];
+  }
+};
+
 export function useLedgerData({ showToast }) {
   const [user, setUser] = useState(null);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [hasPendingWrites, setHasPendingWrites] = useState(false);
 
-  const [data, setData] = useState({
+  const [data, setData] = useState(() => ({
     tx: [],
     trash: [],
-    accounts: [],
+    accounts: loadCachedAccounts(),
     bills: [],
     savings: [],
     notes: [],
@@ -38,7 +51,7 @@ export function useLedgerData({ showToast }) {
     recurringRules: [],
     templates: [],
     categories: DEFAULT_CATEGORIES
-  });
+  }));
 
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const processedRecurring = useRef(false);
@@ -88,11 +101,23 @@ export function useLedgerData({ showToast }) {
               setDoc(getDocRef('shared_accounts', d.id), { ...d, createdAt: serverTimestamp() })
             );
           } else {
+            const sortedAccounts = snap.docs
+              .map((d) => ({ id: d.id, ...d.data() }))
+              .sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+            try {
+              const cacheable = sortedAccounts.map((acc) => {
+                const copy = { ...acc };
+                delete copy.createdAt;
+                delete copy.updatedAt;
+                return copy;
+              });
+              localStorage.setItem(ACCOUNTS_CACHE_KEY, JSON.stringify(cacheable));
+            } catch {
+              // 忽略 storage 寫入例外
+            }
             setData((prev) => ({
               ...prev,
-              accounts: snap.docs
-                .map((d) => ({ id: d.id, ...d.data() }))
-                .sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0))
+              accounts: sortedAccounts
             }));
           }
         },

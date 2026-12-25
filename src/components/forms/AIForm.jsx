@@ -47,6 +47,9 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showTo
     if (!hasGeminiKey()) {
       return showToast('尚未設定 VITE_GEMINI_API_KEY 環境變數', 'error');
     }
+    if (!accounts || accounts.length === 0) {
+      return showToast('帳戶資料尚在載入中，請稍候一秒再試！', 'error');
+    }
     if (!text.trim()) return;
     setLoading(true);
     try {

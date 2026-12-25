@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 const SavingForm = React.memo(({ accounts, onSave, t }) => {
   const [n, setN] = useState('');
@@ -6,6 +6,12 @@ const SavingForm = React.memo(({ accounts, onSave, t }) => {
   const [d, setD] = useState(1);
   const [accId, setAccId] = useState(accounts[0]?.id || '');
   const [i, setI] = useState('💰');
+
+  useEffect(() => {
+    if (!accId && accounts?.[0]?.id) {
+      setAccId(accounts[0].id);
+    }
+  }, [accounts, accId]);
 
   return (
     <div className="space-y-6 pb-8 pt-4">
