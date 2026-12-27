@@ -5,7 +5,7 @@ import { getLocalYYYYMMDD } from '../../utils/formatters';
 import TxForm from './TxForm';
 
 const RecurringForm = React.memo(
-  ({ rules, accounts, cats, onSave, onUpdate, onTogglePause, onDelete, onBack, t, ui }) => {
+  ({ rules, accounts, cats, onSave, onUpdate, onTogglePause, onDelete, onBack, showToast, t, ui }) => {
     const [view, setView] = useState('list');
     const [step, setStep] = useState(1);
     const [editingId, setEditingId] = useState(null);
@@ -270,6 +270,7 @@ const RecurringForm = React.memo(
                 setR({ ...r, txData });
                 setStep(3);
               }}
+              showToast={showToast}
               t={t}
               ui={ui}
             />

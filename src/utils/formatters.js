@@ -204,3 +204,7 @@ export const calcCreditCardSummary = (card, allTxs = [], today = new Date()) => 
     daysUntilPayment
   };
 };
+
+export const PRIVACY_MASK = '••••';
+export const maskAmount = (formatted, isPrivacy) => (isPrivacy ? PRIVACY_MASK : formatted);
+

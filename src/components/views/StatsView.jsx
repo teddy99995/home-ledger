@@ -12,7 +12,7 @@ import {
   MessageSquare
 } from 'lucide-react';
 import { LineChart, MonthlyBarChart, NetWorthChart, PayerStatsCard } from '../charts/Charts';
-import { calcPercentChange } from '../../utils/formatters';
+import { calcPercentChange, maskAmount } from '../../utils/formatters';
 
 const QUICK_AI_QUESTIONS = [
   '近三個月哪個分類花最多？',
@@ -48,6 +48,8 @@ const StatsView = React.memo(
   }) => {
     const [aiQuestion, setAiQuestion] = useState('');
     const categoryBudgets = settings.categoryBudgets || {};
+    const isPrivacy = Boolean(ui.isPrivacy);
+    const mAmt = (val) => maskAmount(`$${val}`, isPrivacy);
 
     const handleSubmitQuestion = async (q) => {
       const trimmed = (q ?? aiQuestion).trim();
@@ -209,7 +211,7 @@ const StatsView = React.memo(
 
         {/* 互動式年度折線圖 */}
         {ui.statsView === 'year' && (
-          <LineChart data={yearTrendData} scopeLabel={selectedAccountName} t={t} />
+          <LineChart data={yearTrendData} scopeLabel={selectedAccountName} isPrivacy={isPrivacy} t={t} />
         )}
 
         {/* 近 6 個月收支長條對比 & 資產淨值/餘額趨勢 */}
@@ -219,6 +221,7 @@ const StatsView = React.memo(
               allTxs={filteredAllTxs}
               baseDate={ui.date}
               scopeLabel={selectedAccountName}
+              isPrivacy={isPrivacy}
               t={t}
             />
             <NetWorthChart
@@ -227,6 +230,7 @@ const StatsView = React.memo(
               baseDate={ui.date}
               filterAccount={ui.filterAccount}
               scopeLabel={selectedAccountName}
+              isPrivacy={isPrivacy}
               t={t}
             />
           </div>
@@ -301,18 +305,18 @@ const StatsView = React.memo(
                         <div className="mt-auto space-y-0.5 w-full overflow-hidden">
                           {dailyData[d]?.inc > 0 && (
                             <p
-                              title={`收入 $${dailyData[d].inc.toLocaleString()}`}
+                              title={isPrivacy ? '收入已隱藏' : `收入 $${dailyData[d].inc.toLocaleString()}`}
                               className="text-[8.5px] sm:text-[10px] font-black tracking-tighter text-emerald-500 bg-emerald-500/10 rounded px-[2px] sm:px-1 py-0.5 w-full text-center sm:text-right leading-tight whitespace-nowrap truncate"
                             >
-                              +{formatCalAmt(dailyData[d].inc)}
+                              {isPrivacy ? '•••' : `+${formatCalAmt(dailyData[d].inc)}`}
                             </p>
                           )}
                           {dailyData[d]?.exp > 0 && (
                             <p
-                              title={`支出 $${dailyData[d].exp.toLocaleString()}`}
+                              title={isPrivacy ? '支出已隱藏' : `支出 $${dailyData[d].exp.toLocaleString()}`}
                               className="text-[8.5px] sm:text-[10px] font-black tracking-tighter text-rose-500 bg-rose-500/10 rounded px-[2px] sm:px-1 py-0.5 w-full text-center sm:text-right leading-tight whitespace-nowrap truncate"
                             >
-                              -{formatCalAmt(dailyData[d].exp)}
+                              {isPrivacy ? '•••' : `-${formatCalAmt(dailyData[d].exp)}`}
                             </p>
                           )}
                         </div>
@@ -408,7 +412,7 @@ const StatsView = React.memo(
                 {ui.chartView === 'expense' ? '內圈 · 總支出' : '外圈 · 總收入'}
               </span>
               <span className={`text-3xl sm:text-4xl font-black mt-0.5 tracking-tight ${t.text}`}>
-                ${(ui.chartView === 'expense' ? tStats.exp : tStats.inc).toLocaleString()}
+                {mAmt((ui.chartView === 'expense' ? tStats.exp : tStats.inc).toLocaleString())}
               </span>
             </div>
           </div>
@@ -468,7 +472,7 @@ const StatsView = React.memo(
                                   : 'bg-emerald-500/10 text-emerald-500'
                               }`}
                             >
-                              預算 ${catBudget.toLocaleString()}
+                              預算 {mAmt(catBudget.toLocaleString())}
                             </span>
                           )}
                           {momPct !== null && (
@@ -493,7 +497,7 @@ const StatsView = React.memo(
                           />
                         </div>
                         <div className="font-black text-base shrink-0">
-                          ${item.value.toLocaleString()}{' '}
+                          {mAmt(item.value.toLocaleString())}{' '}
                           <span className={`text-xs font-bold ${t.textM} ml-0.5`}>({item.percentage}%)</span>
                         </div>
                       </div>
@@ -539,7 +543,7 @@ const StatsView = React.memo(
                                   ui.chartView === 'expense' ? 'text-rose-500' : 'text-emerald-500'
                                 }`}
                               >
-                                ${tx.amount.toLocaleString()}
+                                {mAmt(tx.amount.toLocaleString())}
                               </span>
                             </div>
                           ))}
@@ -553,7 +557,7 @@ const StatsView = React.memo(
         </div>
 
         {/* 家庭成員支出統計 */}
-        <PayerStatsCard payerStats={payerStats} t={t} />
+        <PayerStatsCard payerStats={payerStats} isPrivacy={isPrivacy} t={t} />
 
         {/* 代墊結算（升級：一鍵結清轉帳） */}
         <div className={`hl-card ${t.cardInner} rounded-[2rem] p-6 border ${t.border} space-y-5`}>
@@ -593,7 +597,7 @@ const StatsView = React.memo(
                   <div className="flex items-center justify-center w-full text-rose-500">
                     <ArrowRight className="w-5 h-5 mr-1 animate-pulse" strokeWidth={3} />
                     <span className="text-3xl font-black mx-1 tracking-tight">
-                      ${Math.round(settlement.amt).toLocaleString()}
+                      {mAmt(Math.round(settlement.amt).toLocaleString())}
                     </span>
                     <ArrowRight className="w-5 h-5 ml-1 animate-pulse" strokeWidth={3} />
                   </div>

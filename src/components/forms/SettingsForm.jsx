@@ -24,6 +24,7 @@ const SettingsForm = React.memo(
     onCategoryBudgets,
     onBackup,
     onTrash,
+    showToast,
     autoUpdate,
     t
   }) => {
@@ -152,11 +153,12 @@ const SettingsForm = React.memo(
             ]
           }));
           if (typeof customCode !== 'string') setNewCurr('');
+          showToast?.(`已加入 ${targetCurrency} 即時匯率`);
         } else {
-          alert('找不到該幣別，請輸入標準三碼（如 JPY、USD）');
+          showToast?.('找不到該幣別，請輸入標準三碼（如 JPY、USD）', 'error');
         }
       } catch {
-        alert('取得即時匯率失敗，請檢查網路連線');
+        showToast?.('取得即時匯率失敗，請檢查網路連線', 'error');
       } finally {
         setIsFetchingRate(false);
       }

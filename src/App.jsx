@@ -11,12 +11,14 @@ import {
   Moon,
   Sun,
   Bell,
-  Plane
+  Plane,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { getTheme } from './config/constants';
 import { getLocalYYYYMM, getLocalYYYYMMDD, getLocalHHmm } from './utils/formatters';
 import { deserializeValue } from './utils/backup';
-import { hapticSuccess } from './utils/haptics';
+import { hapticSuccess, hapticTap } from './utils/haptics';
 import {
   getCol,
   getDocRef,
@@ -94,6 +96,7 @@ export default function App() {
       searchDateStart: '',
       searchDateEnd: '',
       isDark: savedIsDark,
+      isPrivacy: localStorage.getItem('homeLedgerPrivacy') === 'true',
       confirm: null,
       selectedItem: null,
       toast: null,
@@ -119,6 +122,9 @@ export default function App() {
       if (Object.prototype.hasOwnProperty.call(updates, 'isDark')) {
         localStorage.setItem('homeLedgerTheme', updates.isDark ? 'dark' : 'light');
       }
+      if (Object.prototype.hasOwnProperty.call(updates, 'isPrivacy')) {
+        localStorage.setItem('homeLedgerPrivacy', updates.isPrivacy ? 'true' : 'false');
+      }
       if (Object.prototype.hasOwnProperty.call(updates, 'filterAccount')) {
         localStorage.setItem('homeLedgerDefaultAccount', updates.filterAccount);
       }
@@ -127,8 +133,17 @@ export default function App() {
   }, []);
 
   const showToast = useCallback(
-    (msg, type = 'success') => {
-      updateUi({ toast: { msg, type, id: Date.now() } });
+    (msg, type = 'success', options = {}) => {
+      updateUi({
+        toast: {
+          msg,
+          type,
+          id: Date.now(),
+          duration: options.duration || (options.onAction ? 5000 : 3200),
+          actionLabel: options.actionLabel || null,
+          onAction: options.onAction || null
+        }
+      });
     },
     [updateUi]
   );
@@ -136,7 +151,7 @@ export default function App() {
   // Toast 自動消失
   useEffect(() => {
     if (!ui.toast) return;
-    const timer = setTimeout(() => updateUi({ toast: null }), 3200);
+    const timer = setTimeout(() => updateUi({ toast: null }), ui.toast.duration || 3200);
     return () => clearTimeout(timer);
   }, [ui.toast, updateUi]);
 
@@ -253,13 +268,32 @@ export default function App() {
     [doAction, updateUi]
   );
 
+  const confirmFlow = useCallback(
+    (msg, onProceed, { requireText = null, confirmText = '確認繼續', tone = 'warning' } = {}) =>
+      updateUi({
+        confirm: {
+          message: msg,
+          requireText,
+          confirmText,
+          tone,
+          inputText: '',
+          onConfirm: () => {
+            updateUi({ confirm: null });
+            onProceed();
+          }
+        }
+      }),
+    [updateUi]
+  );
+
   const promptAction = useCallback(
-    (msg, defaultValue = '', inputType = 'text', onSubmit) =>
+    (msg, defaultValue = '', inputType = 'text', onSubmit, placeholder = '') =>
       updateUi({
         confirm: {
           message: msg,
           isPrompt: true,
           inputType,
+          placeholder,
           inputText: String(defaultValue),
           onPromptSubmit: onSubmit
         }
@@ -528,9 +562,85 @@ export default function App() {
     [activeAccounts, user, showToast, updateUi]
   );
 
+  const handleSoftDeleteTx = useCallback(
+    async (id) => {
+      try {
+        await updateDoc(getDocRef('shared_ledger', id), {
+          isDeleted: true,
+          deletedAt: serverTimestamp()
+        });
+        updateUi({ modal: null, confirm: null, selectedTx: null });
+        showToast('已移至垃圾桶', 'success', {
+          duration: 5000,
+          actionLabel: '復原',
+          onAction: async () => {
+            try {
+              await updateDoc(getDocRef('shared_ledger', id), {
+                isDeleted: false,
+                deletedAt: null
+              });
+              showToast('已復原紀錄');
+            } catch (e) {
+              showToast(`復原失敗: ${e.message}`, 'error');
+            }
+          }
+        });
+      } catch (e) {
+        showToast(`刪除失敗: ${e.message}`, 'error');
+      }
+    },
+    [showToast, updateUi]
+  );
+
+  const handleDuplicateTx = useCallback(
+    (tx) => {
+      const systemTags = ['代墊結清', '餘額校正'];
+      const cleanedTags = (tx.tags || []).filter((tg) => !systemTags.includes(tg));
+      const baseNote = (tx.note || '').replace(/\s*\(\d+\/\d+期\)$/, '');
+      const hasForeignInTravel =
+        settings.travelMode &&
+        tx.foreignCurrency?.code &&
+        (settings.travelCurrencies || []).some((c) => c.code === tx.foreignCurrency.code);
+
+      const duplicated = {
+        type: tx.type || 'expense',
+        category: tx.category || '',
+        accountId: tx.type === 'transfer' ? '' : tx.accountId || '',
+        fromAccountId: tx.type === 'transfer' ? tx.fromAccountId || '' : '',
+        toAccountId: tx.type === 'transfer' ? tx.toAccountId || '' : '',
+        amount: hasForeignInTravel ? String(tx.foreignCurrency.amount) : String(tx.amount || ''),
+        note: hasForeignInTravel
+          ? baseNote.replace(/^\[[^\]]+\s[A-Z]{3}\s[\d.]+\]\s*/, '')
+          : baseNote,
+        tags: cleanedTags,
+        isNonEssential: Boolean(tx.isNonEssential),
+        split: tx.split || 'none',
+        splitMode: tx.splitMode || 'ratio',
+        splitRatio: tx.splitRatio || null,
+        splitExact: tx.splitExact || null,
+        date: getLocalYYYYMMDD(new Date()),
+        recordTime: getLocalHHmm(new Date())
+      };
+      if (hasForeignInTravel) {
+        duplicated._prefillCurrency = tx.foreignCurrency.code;
+      }
+      updateUi({ modal: 'tx', selectedTx: duplicated });
+    },
+    [settings.travelMode, settings.travelCurrencies, updateUi]
+  );
+
   const handleTxSave = useCallback(
     async (txData) => {
-      const { id, _shoppingId, recordDate, recordTime, installment = 1, ...payload } = txData;
+      const {
+        id,
+        _shoppingId,
+        _keepOpen = false,
+        _onSaved = null,
+        recordDate,
+        recordTime,
+        installment = 1,
+        ...payload
+      } = txData;
       if (payload.type !== 'transfer' && !payload.accountId) {
         const fallbackAcc =
           (ui.filterAccount && ui.filterAccount !== 'all'
@@ -577,6 +687,12 @@ export default function App() {
               await updateDoc(getDocRef('shared_shopping', _shoppingId), { completed: true }).catch(() => {});
             }
             hapticSuccess();
+            if (_keepOpen) {
+              showToast('已儲存！可繼續記下一筆');
+              _onSaved?.();
+              updateUi({ confirm: null });
+              return;
+            }
             showToast(`記帳成功${installment > 1 ? ` (已分 ${installment} 期自動入帳)` : ''}`);
           } catch {
             showToast('儲存失敗', 'error');
@@ -585,9 +701,18 @@ export default function App() {
         }
       };
 
-      if (payload.amount >= 1000000) return confirmAction('金額高達百萬！請確認解鎖', saveActual, '確認解鎖');
+      if (payload.amount >= 1000000) {
+        return confirmFlow('金額高達百萬！請確認解鎖', saveActual, {
+          requireText: '確認解鎖',
+          confirmText: '解鎖並儲存',
+          tone: 'danger'
+        });
+      }
       if (baseDateStr > getLocalYYYYMMDD(new Date()) && installment === 1) {
-        return confirmAction('確定要記錄未來的帳務嗎？', saveActual);
+        return confirmFlow('確定要記錄未來的帳務嗎？', saveActual, {
+          confirmText: '確認記帳',
+          tone: 'warning'
+        });
       }
       const isDuplicate = data.tx.some(
         (tx) =>
@@ -597,11 +722,14 @@ export default function App() {
           tx.id !== id
       );
       if (isDuplicate && !id && installment === 1) {
-        return confirmAction('今天已有一筆一模一樣的紀錄，要重複記帳嗎？', saveActual);
+        return confirmFlow('今天已有一筆一模一樣的紀錄，要重複記帳嗎？', saveActual, {
+          confirmText: '仍要記帳',
+          tone: 'warning'
+        });
       }
       saveActual();
     },
-    [ui.date, ui.filterAccount, activeAccounts, doAction, user, showToast, updateUi, confirmAction, data.tx]
+    [ui.date, ui.filterAccount, activeAccounts, doAction, user, showToast, updateUi, confirmFlow, data.tx]
   );
 
   // 批次管理與備份還原
@@ -614,7 +742,24 @@ export default function App() {
           data: { isDeleted: true, deletedAt: serverTimestamp() }
         }))
       );
-      showToast(`已將 ${ids.length} 筆紀錄移至垃圾桶`);
+      showToast(`已將 ${ids.length} 筆紀錄移至垃圾桶`, 'success', {
+        duration: 5000,
+        actionLabel: '復原',
+        onAction: async () => {
+          try {
+            await commitInBatches(
+              ids.map((id) => ({
+                type: 'update',
+                ref: getDocRef('shared_ledger', id),
+                data: { isDeleted: false, deletedAt: null }
+              }))
+            );
+            showToast(`已復原 ${ids.length} 筆紀錄`);
+          } catch (e) {
+            showToast(`復原失敗: ${e.message}`, 'error');
+          }
+        }
+      });
     },
     [showToast]
   );
@@ -801,34 +946,55 @@ export default function App() {
               <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-[#E3B59B]/30 to-transparent" />
             )}
 
-            <div className="flex gap-1.5 sm:gap-2.5 shrink-0 sm:w-40 relative z-10">
+            <div className="flex gap-1 sm:gap-2.5 shrink-0 sm:w-44 relative z-10">
               <button
                 onClick={() => updateUi({ isDark: !ui.isDark })}
                 aria-label="切換深淺色主題"
-                className={`p-2 sm:p-2.5 rounded-2xl border ${t.border} ${
+                className={`p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border ${t.border} ${
                   ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
                 } active:scale-90 transition-all duration-200`}
               >
-                {ui.isDark ? <Sun className="w-[18px] h-[18px] sm:w-5 sm:h-5" /> : <Moon className="w-[18px] h-[18px] sm:w-5 sm:h-5" />}
+                {ui.isDark ? <Sun className="w-[17px] h-[17px] sm:w-5 sm:h-5" /> : <Moon className="w-[17px] h-[17px] sm:w-5 sm:h-5" />}
+              </button>
+              <button
+                onClick={() => {
+                  hapticTap();
+                  updateUi({ isPrivacy: !ui.isPrivacy });
+                }}
+                aria-label={ui.isPrivacy ? '關閉隱私模式' : '開啟隱私模式'}
+                title={ui.isPrivacy ? '關閉隱私模式（顯示金額）' : '開啟隱私模式（隱藏金額）'}
+                className={`p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border ${
+                  ui.isPrivacy
+                    ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-sm`
+                    : `${t.border} ${
+                        ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
+                      }`
+                } active:scale-90 transition-all duration-200`}
+              >
+                {ui.isPrivacy ? (
+                  <EyeOff className="w-[17px] h-[17px] sm:w-5 sm:h-5" />
+                ) : (
+                  <Eye className="w-[17px] h-[17px] sm:w-5 sm:h-5" />
+                )}
               </button>
               <button
                 onClick={() => updateUi({ modal: 'settings' })}
                 aria-label="系統設定"
-                className={`p-2 sm:p-2.5 rounded-2xl border ${t.border} ${
+                className={`p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border ${t.border} ${
                   ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
                 } active:scale-90 transition-all duration-200`}
               >
-                <Settings className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
+                <Settings className="w-[17px] h-[17px] sm:w-5 sm:h-5" />
               </button>
             </div>
 
             <div className="flex-1 min-w-0 text-center relative z-10 flex flex-col items-center">
-              <h1 className="text-[15px] sm:text-xl font-black tracking-tight sm:tracking-wider flex items-center justify-center gap-1 whitespace-nowrap">
-                {settings.travelMode && <Plane className="w-4 h-4 sm:w-5 sm:h-5 text-[#0EA5E9] shrink-0" />}
+              <h1 className="text-[14px] sm:text-xl font-black tracking-tight sm:tracking-wider flex items-center justify-center gap-1 whitespace-nowrap">
+                {settings.travelMode && <Plane className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#0EA5E9] shrink-0" />}
                 <span>Home Ledger</span>
-                {!settings.travelMode && <span className="text-rose-500 animate-pulse text-sm sm:text-base">♡</span>}
+                {!settings.travelMode && <span className="text-rose-500 animate-pulse text-xs sm:text-base">♡</span>}
               </h1>
-              <div className="mt-0.5 flex items-center justify-center gap-1.5">
+              <div className="mt-0.5 flex items-center justify-center gap-1">
                 <span className={`text-[10px] font-bold ${t.textM}`}>{greeting}</span>
                 <NetworkStatusBadge
                   isOnline={isOnline}
@@ -838,33 +1004,33 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex gap-1.5 sm:gap-2.5 shrink-0 sm:w-40 justify-end relative z-10">
+            <div className="flex gap-1 sm:gap-2.5 shrink-0 sm:w-44 justify-end relative z-10">
               {settings.travelMode && (
                 <button
                   onClick={() => updateUi({ modal: 'fx_calc' })}
                   aria-label="外匯計算機"
-                  className="p-2 sm:p-2.5 rounded-2xl border border-[#0EA5E9]/30 bg-[#0EA5E9]/10 text-[#0EA5E9] active:scale-90 shadow-sm hover:shadow-md transition-all"
+                  className="p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border border-[#0EA5E9]/30 bg-[#0EA5E9]/10 text-[#0EA5E9] active:scale-90 shadow-sm hover:shadow-md transition-all"
                 >
-                  <ArrowRightLeft className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
+                  <ArrowRightLeft className="w-[17px] h-[17px] sm:w-5 sm:h-5" />
                 </button>
               )}
               <button
                 onClick={() => updateUi({ modal: 'barcode' })}
                 aria-label="發票載具"
-                className={`p-2 sm:p-2.5 rounded-2xl border ${t.border} ${
+                className={`p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border ${t.border} ${
                   ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
                 } active:scale-90 transition-all duration-200`}
               >
-                <Barcode className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
+                <Barcode className="w-[17px] h-[17px] sm:w-5 sm:h-5" />
               </button>
               <button
                 onClick={() => updateUi({ modal: 'notify' })}
                 aria-label="通知中心"
-                className={`p-2 sm:p-2.5 rounded-2xl border ${t.border} ${
+                className={`p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border ${t.border} ${
                   ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
                 } active:scale-90 transition-all duration-200 relative`}
               >
-                <Bell className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
+                <Bell className="w-[17px] h-[17px] sm:w-5 sm:h-5" />
                 {activeAlerts.length > 0 && (
                   <span
                     className={`absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 border-2 ${
@@ -898,13 +1064,10 @@ export default function App() {
                   totalPages={totalPages}
                   setCurrentPage={setCurrentPage}
                   handleOpenTx={handleOpenTx}
+                  onDuplicateTx={handleDuplicateTx}
                   confirmDel={confirmDel}
-                  onDeleteTx={(id) =>
-                    updateDoc(getDocRef('shared_ledger', id), {
-                      isDeleted: true,
-                      deletedAt: serverTimestamp()
-                    })
-                  }
+                  confirmFlow={confirmFlow}
+                  onDeleteTx={handleSoftDeleteTx}
                   onBatchDelete={handleBatchDelete}
                   onBatchUpdateCategory={handleBatchUpdateCategory}
                   onBatchAddTag={handleBatchAddTag}
@@ -1116,6 +1279,9 @@ export default function App() {
             autoUpdate={autoUpdate}
             doAction={doAction}
             confirmDel={confirmDel}
+            confirmFlow={confirmFlow}
+            promptAction={promptAction}
+            onSoftDeleteTx={handleSoftDeleteTx}
             showToast={showToast}
             handleTxSave={handleTxSave}
             handleBatchAiSave={handleBatchAiSave}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Plus,
   X,
@@ -51,6 +51,10 @@ const TxForm = React.memo(
     initialData,
     templates,
     settings,
+    allTxs = [],
+    allowContinue = false,
+    confirmFlow = null,
+    promptAction = null,
     onAI,
     onAddTag,
     onSaveTemplate,
@@ -233,8 +237,31 @@ const TxForm = React.memo(
 
     const notify = (msg, type = 'error') => {
       if (showToast) showToast(msg, type);
-      else alert(msg);
     };
+
+    const noteSuggestions = useMemo(() => {
+      if (data.type === 'transfer' || !data.category || !allTxs || allTxs.length === 0) {
+        return [];
+      }
+      const counts = new Map();
+      const todayMs = Date.now();
+      allTxs.forEach((tx) => {
+        if (tx.type !== data.type || tx.category !== data.category || !tx.note) return;
+        const cleaned = String(tx.note)
+          .replace(/^\[[^\]]+\s[A-Z]{3}\s[\d.]+\]\s*/, '')
+          .replace(/\s*\(\d+\/\d+期\)$/, '')
+          .trim();
+        if (!cleaned || cleaned.length > 20 || cleaned === '餘額校正') return;
+        const txMs = tx.date ? new Date(`${tx.date}T00:00:00`).getTime() : todayMs;
+        const daysAgo = Number.isNaN(txMs) ? 30 : Math.max(0, (todayMs - txMs) / 86400000);
+        const weight = 1 + (daysAgo <= 30 ? 0.6 : daysAgo <= 90 ? 0.25 : 0);
+        counts.set(cleaned, (counts.get(cleaned) || 0) + weight);
+      });
+      return Array.from(counts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([label]) => label);
+    }, [allTxs, data.type, data.category]);
 
     const currentTotalAmount = Number(safeEvaluateMath(data.amount)) || 0;
     const activeCurrencyObj =
@@ -251,7 +278,22 @@ const TxForm = React.memo(
       else setData((prev) => ({ ...prev, amount: prev.amount + k }));
     };
 
-    const submit = () => {
+    const resetForNextEntry = () => {
+      setData((prev) => ({
+        ...prev,
+        id: undefined,
+        _shoppingId: undefined,
+        amount: '',
+        note: '',
+        isNonEssential: false,
+        recordTime: getLocalHHmm(new Date())
+      }));
+      setSplitBill(false);
+      setSplitExactH('');
+      setInstallment(1);
+    };
+
+    const submit = (keepOpen = false) => {
       let finalAmount = currentTotalAmount;
 
       if (!finalAmount || finalAmount <= 0 || Number.isNaN(finalAmount)) {
@@ -299,40 +341,8 @@ const TxForm = React.memo(
         foreignCurrency = initialData.foreignCurrency;
       }
 
-      if (data.type === 'expense') {
-        const selectedAccount = accounts.find((a) => a.id === effectiveAccountId);
-        if (selectedAccount) {
-          const { singleLimit, monthlyLimit, name } = selectedAccount;
-
-          if (singleLimit > 0 && finalAmount > singleLimit) {
-            const confirmSingle = window.confirm(
-              `⚠️ 額度警示：這筆金額 ($${finalAmount.toLocaleString()}) 超過「${name}」設定的單筆上限 ($${singleLimit.toLocaleString()})！\n\n確定仍要記這筆帳嗎？`
-            );
-            if (!confirmSingle) return;
-          }
-
-          if (monthlyLimit > 0) {
-            const currentAccMonthlyExp = mTx
-              ? mTx
-                  .filter(
-                    (tx) => tx.accountId === selectedAccount.id && tx.type === 'expense' && tx.id !== data.id
-                  )
-                  .reduce((sum, tx) => sum + tx.amount, 0)
-              : 0;
-
-            const projectedTotal = currentAccMonthlyExp + finalAmount;
-
-            if (projectedTotal > monthlyLimit) {
-              const confirmMonthly = window.confirm(
-                `⚠️ 額度警示：「${name}」本月累積消費將達 $${projectedTotal.toLocaleString()}，超過設定的每月上限 ($${monthlyLimit.toLocaleString()})！\n\n確定仍要記這筆帳嗎？`
-              );
-              if (!confirmMonthly) return;
-            }
-          }
-        }
-      }
-
-      if (finalAmount > 0) {
+      const finishSave = () => {
+        if (finalAmount <= 0) return;
         const acc = accounts.find((a) => a.id === effectiveAccountId);
         const autoPayer = acc ? acc.type : 'joint';
 
@@ -368,9 +378,46 @@ const TxForm = React.memo(
           splitMode: finalSplitMode,
           splitRatio: finalSplitRatio,
           splitExact: finalSplitExact,
-          installment
+          installment,
+          _keepOpen: keepOpen && !isEdit,
+          _onSaved: keepOpen && !isEdit ? resetForNextEntry : null
         });
+      };
+
+      const checkMonthlyLimit = () => {
+        if (data.type === 'expense' && confirmFlow && mTx) {
+          const selectedAccount = accounts.find((a) => a.id === effectiveAccountId);
+          if (selectedAccount && selectedAccount.monthlyLimit > 0) {
+            const currentAccMonthlyExp = mTx
+              .filter(
+                (tx) => tx.accountId === selectedAccount.id && tx.type === 'expense' && tx.id !== data.id
+              )
+              .reduce((sum, tx) => sum + tx.amount, 0);
+            const projectedTotal = currentAccMonthlyExp + finalAmount;
+            if (projectedTotal > selectedAccount.monthlyLimit) {
+              return confirmFlow(
+                `額度警示：「${selectedAccount.name}」本月累積消費將達 $${projectedTotal.toLocaleString()}，超過設定的每月上限 ($${selectedAccount.monthlyLimit.toLocaleString()})。\n\n確定仍要記這筆帳嗎？`,
+                finishSave,
+                { confirmText: '仍要記帳', tone: 'warning' }
+              );
+            }
+          }
+        }
+        finishSave();
+      };
+
+      if (data.type === 'expense' && confirmFlow) {
+        const selectedAccount = accounts.find((a) => a.id === effectiveAccountId);
+        if (selectedAccount && selectedAccount.singleLimit > 0 && finalAmount > selectedAccount.singleLimit) {
+          return confirmFlow(
+            `額度警示：這筆金額 ($${finalAmount.toLocaleString()}) 超過「${selectedAccount.name}」設定的單筆上限 ($${selectedAccount.singleLimit.toLocaleString()})。\n\n確定仍要記這筆帳嗎？`,
+            checkMonthlyLimit,
+            { confirmText: '仍要記帳', tone: 'warning' }
+          );
+        }
       }
+
+      checkMonthlyLimit();
     };
 
     const handleAddNewTag = () => {
@@ -384,8 +431,9 @@ const TxForm = React.memo(
 
     const handleSaveTemplate = () => {
       if (!data.amount || !data.category) return notify('請先點擊下方輸入金額與選擇分類！');
-      const name = window.prompt('請為這個一鍵記帳範本命名 (例如：買咖啡)：');
-      if (name) {
+      const saveWithName = (rawName) => {
+        const name = (rawName || '').trim();
+        if (!name) return;
         const acc = accounts.find((a) => a.id === data.accountId);
         const autoPayer = acc ? acc.type : 'joint';
         const autoSplit = splitBill ? 'custom' : 'none';
@@ -410,6 +458,11 @@ const TxForm = React.memo(
             splitExact: payloadSplitExact
           }
         });
+      };
+      if (promptAction) {
+        promptAction('請為這個一鍵記帳範本命名：', '', 'text', saveWithName, '例如：買咖啡');
+      } else {
+        notify('目前模式不支援儲存範本');
       }
     };
 
@@ -850,6 +903,35 @@ const TxForm = React.memo(
                   />
                 </div>
 
+                {/* 智慧歷史備註快選 */}
+                {data.type !== 'transfer' && noteSuggestions.length > 0 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pt-0.5">
+                    <span className={`shrink-0 text-[10px] font-bold ${t.textM} opacity-75 pr-0.5`}>
+                      常用
+                    </span>
+                    {noteSuggestions.map((label) => {
+                      const active = data.note === label;
+                      return (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => {
+                            hapticTap();
+                            setData((prev) => ({ ...prev, note: label }));
+                          }}
+                          className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all active:scale-95 ${
+                            active
+                              ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-sm`
+                              : `${t.bg} ${t.border} ${t.textM} ${t.hoverPrimaryText}`
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
                 {/* Tags */}
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   <div
@@ -1002,7 +1084,7 @@ const TxForm = React.memo(
           <div
             className={`transition-all duration-300 ease-in-out ${
               showK
-                ? 'max-h-[360px] opacity-100 px-4 pb-4 pt-3'
+                ? 'max-h-[420px] opacity-100 px-4 pb-4 pt-3'
                 : 'max-h-0 opacity-0 overflow-hidden py-0 px-4 pt-0'
             }`}
           >
@@ -1026,7 +1108,7 @@ const TxForm = React.memo(
                       key={i}
                       onClick={(e) => {
                         e.stopPropagation();
-                        k === 'OK' ? submit() : handleKey(k);
+                        k === 'OK' ? submit(false) : handleKey(k);
                       }}
                       className={`h-[50px] sm:h-[58px] rounded-2xl font-black text-[20px] sm:text-[22px] active:scale-90 transition-all duration-150 ${
                         k === 'OK'
@@ -1040,6 +1122,18 @@ const TxForm = React.memo(
                 }
               )}
             </div>
+            {!isEdit && allowContinue && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  submit(true);
+                }}
+                className={`mt-2 w-full py-2.5 rounded-xl text-xs font-extrabold border ${t.border} ${t.bg} ${t.primaryText} hover:brightness-95 active:scale-[0.98] transition-all`}
+              >
+                儲存並繼續記下一筆
+              </button>
+            )}
           </div>
 
           {/* 鍵盤收合時顯示確認按鈕 */}
@@ -1048,12 +1142,32 @@ const TxForm = React.memo(
               !showK ? 'max-h-[100px] opacity-100 pb-5 pt-3' : 'max-h-0 opacity-0 overflow-hidden py-0'
             }`}
           >
-            <button
-              onClick={submit}
-              className={`w-full py-4 rounded-[1.35rem] font-black text-lg ${t.primaryBtnText} shadow-lg active:scale-[0.98] transition-all hover:brightness-105 ${t.primary}`}
-            >
-              確認{isEdit ? '修改' : '記帳'}
-            </button>
+            {!isEdit && allowContinue ? (
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => submit(true)}
+                  className={`flex-[0.9] py-4 rounded-[1.35rem] font-extrabold text-sm sm:text-base border ${t.border} ${t.bg} ${t.primaryText} shadow-sm active:scale-[0.98] transition-all hover:brightness-95`}
+                >
+                  儲存並續記
+                </button>
+                <button
+                  type="button"
+                  onClick={() => submit(false)}
+                  className={`flex-[1.3] py-4 rounded-[1.35rem] font-black text-base sm:text-lg ${t.primaryBtnText} shadow-lg active:scale-[0.98] transition-all hover:brightness-105 ${t.primary}`}
+                >
+                  確認記帳
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => submit(false)}
+                className={`w-full py-4 rounded-[1.35rem] font-black text-lg ${t.primaryBtnText} shadow-lg active:scale-[0.98] transition-all hover:brightness-105 ${t.primary}`}
+              >
+                確認{isEdit ? '修改' : '記帳'}
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronLeft, Plus, Trash2 } from 'lucide-react';
 
-const CategoryForm = React.memo(({ categories, onSave, onBack, t }) => {
+const CategoryForm = React.memo(({ categories, onSave, onBack, showToast, t }) => {
   const [cats, setCats] = useState({
     expense: [...(categories.expense || [])],
     income: [...(categories.income || [])]
@@ -12,7 +12,7 @@ const CategoryForm = React.memo(({ categories, onSave, onBack, t }) => {
 
   const handleAdd = () => {
     if (!newName.trim() || cats[tab].find((c) => c.name === newName.trim())) {
-      return alert('分類名稱不能重複或空白！');
+      return showToast?.('分類名稱不能重複或空白！', 'error');
     }
     const newCategory = { name: newName.trim(), icon: newIcon, color: '#A3B18A' };
     setCats((prev) => ({ ...prev, [tab]: [...prev[tab], newCategory] }));

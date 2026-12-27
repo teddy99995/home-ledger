@@ -13,7 +13,7 @@ import {
   CheckCircle2,
   ReceiptText
 } from 'lucide-react';
-import { getLocalYYYYMM, calculateDaysDiff } from '../../utils/formatters';
+import { getLocalYYYYMM, calculateDaysDiff, maskAmount } from '../../utils/formatters';
 
 const LifeView = React.memo(
   ({
@@ -32,6 +32,8 @@ const LifeView = React.memo(
     confirmDel,
     t
   }) => {
+    const isPrivacy = Boolean(ui.isPrivacy);
+    const mAmt = (val) => maskAmount(`$${val}`, isPrivacy);
     return (
       <div className="space-y-6 animate-in fade-in duration-300">
         {/* 生活導覽列 */}
@@ -100,7 +102,7 @@ const LifeView = React.memo(
                     </div>
                     <div className="flex gap-2.5 items-center shrink-0">
                       <span className="font-black text-lg text-indigo-500 dark:text-indigo-400">
-                        ${Number(s.amount).toLocaleString()}
+                        {mAmt(Number(s.amount).toLocaleString())}
                       </span>
                       {!s.isSaved && (
                         <button
@@ -171,7 +173,7 @@ const LifeView = React.memo(
                       </div>
                     </div>
                     <div className="flex gap-2 items-center shrink-0">
-                      <span className="font-black text-lg pr-1">${Number(b.amount).toLocaleString()}</span>
+                      <span className="font-black text-lg pr-1">{mAmt(Number(b.amount).toLocaleString())}</span>
                       {!b.isPaid && (
                         <button
                           onClick={() => handleOneClickPay(b)}
@@ -410,10 +412,10 @@ const LifeView = React.memo(
                       </div>
                       <div className="flex justify-between items-end mb-3 relative z-10">
                         <span className="text-3xl sm:text-4xl font-black tracking-tight">
-                          ${g.currentAmount.toLocaleString()}
+                          {mAmt(g.currentAmount.toLocaleString())}
                         </span>
                         <span className={`text-xs sm:text-sm font-bold ${t.textM}`}>
-                          / ${g.targetAmount.toLocaleString()}
+                          / {mAmt(g.targetAmount.toLocaleString())}
                         </span>
                       </div>
                       <div className={`h-2.5 w-full ${t.bg} rounded-full overflow-hidden mb-5 relative z-10`}>

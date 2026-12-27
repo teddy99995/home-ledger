@@ -108,6 +108,9 @@ const AppModals = React.memo(
     autoUpdate,
     doAction,
     confirmDel,
+    confirmFlow,
+    promptAction,
+    onSoftDeleteTx,
     showToast,
     handleTxSave,
     handleBatchAiSave,
@@ -183,24 +186,36 @@ const AppModals = React.memo(
                 initialData={ui.selectedTx}
                 templates={data.templates}
                 settings={settings}
+                allTxs={data.tx}
+                allowContinue={true}
+                confirmFlow={confirmFlow}
+                promptAction={promptAction}
                 onAI={() => updateUi({ modal: 'ai' })}
                 onAddTag={handleAddGlobalTag}
-                onSaveTemplate={(tpl) =>
-                  doAction(
-                    () => addDoc(getCol('shared_templates'), { ...tpl, createdAt: serverTimestamp() }),
-                    '範本已儲存'
-                  )
-                }
+                onSaveTemplate={async (tpl) => {
+                  try {
+                    await addDoc(getCol('shared_templates'), { ...tpl, createdAt: serverTimestamp() });
+                    showToast('範本已儲存');
+                  } catch (e) {
+                    showToast(`儲存範本失敗: ${e.message}`, 'error');
+                  }
+                }}
                 onDeleteTemplate={(id) =>
-                  confirmDel('確定要刪除範本嗎？', () => deleteDoc(getDocRef('shared_templates', id)))
+                  confirmFlow('確定要刪除這個範本嗎？', async () => {
+                    try {
+                      await deleteDoc(getDocRef('shared_templates', id));
+                      showToast('範本已刪除');
+                    } catch (e) {
+                      showToast(`刪除範本失敗: ${e.message}`, 'error');
+                    }
+                  }, { confirmText: '刪除範本', tone: 'danger' })
                 }
                 onSave={handleTxSave}
                 onDeleteTx={(id) =>
-                  confirmDel('確定要刪除這筆紀錄嗎？ (將移至垃圾桶保留 15 天)', () =>
-                    updateDoc(getDocRef('shared_ledger', id), {
-                      isDeleted: true,
-                      deletedAt: serverTimestamp()
-                    })
+                  confirmFlow(
+                    '確定要刪除這筆紀錄嗎？\n(將移至垃圾桶保留 15 天)',
+                    () => onSoftDeleteTx(id),
+                    { confirmText: '移至垃圾桶', tone: 'danger' }
                   )
                 }
                 showToast={showToast}
@@ -277,6 +292,7 @@ const AppModals = React.memo(
                       onCategoryBudgets={() => updateUi({ modal: 'category_budgets' })}
                       onBackup={() => updateUi({ modal: 'backup' })}
                       onTrash={() => updateUi({ modal: 'trash' })}
+                      showToast={showToast}
                       autoUpdate={autoUpdate}
                       t={t}
                     />
@@ -386,6 +402,7 @@ const AppModals = React.memo(
                         doAction(() => setDoc(getDocRef('shared_settings', 'categories'), cats), '分類已儲存')
                       }
                       onBack={() => updateUi({ modal: 'settings' })}
+                      showToast={showToast}
                       t={t}
                     />
                   )}
@@ -409,6 +426,7 @@ const AppModals = React.memo(
                         confirmDel('刪除此規則？', () => deleteDoc(getDocRef('recurring_rules', id)))
                       }
                       onBack={() => updateUi({ modal: 'settings' })}
+                      showToast={showToast}
                       t={t}
                       ui={ui}
                     />

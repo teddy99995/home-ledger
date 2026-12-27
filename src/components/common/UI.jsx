@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { AlertTriangle, CheckCircle2, Lock, Wifi, WifiOff, Cloud, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Lock, Wifi, WifiOff, Cloud, RefreshCw, X, Edit3 } from 'lucide-react';
+import { hapticTap } from '../../utils/haptics';
 
 export const UpdateBanner = React.memo(({ visible, countdown, onUpdate, onDismiss, t }) => {
   if (!visible) return null;
@@ -94,7 +95,7 @@ export const Toast = React.memo(({ toast, t }) => {
   return (
     <div className="fixed top-6 left-0 right-0 z-[100] flex justify-center px-4 pointer-events-none">
       <div
-        className={`hl-fade-up flex items-center gap-3 px-5 py-3.5 rounded-full shadow-[0_12px_32px_-8px_rgba(0,0,0,0.3)] border ${t.cardInner} ${t.border} ${t.text} backdrop-blur-xl bg-opacity-95`}
+        className={`pointer-events-auto hl-fade-up flex items-center gap-3 px-5 py-3 rounded-full shadow-[0_12px_32px_-8px_rgba(0,0,0,0.3)] border ${t.cardInner} ${t.border} ${t.text} backdrop-blur-xl bg-opacity-95 max-w-md`}
       >
         {isError ? (
           <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0" />
@@ -104,6 +105,18 @@ export const Toast = React.memo(({ toast, t }) => {
         <span className="font-bold text-sm truncate max-w-xs sm:max-w-md">
           {toast.msg}
         </span>
+        {toast.actionLabel && toast.onAction && (
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              toast.onAction();
+            }}
+            className={`ml-1 px-3 py-1 rounded-full text-xs font-black ${t.primary} ${t.primaryBtnText} shadow-sm active:scale-95 transition-all shrink-0`}
+          >
+            {toast.actionLabel}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -111,7 +124,13 @@ export const Toast = React.memo(({ toast, t }) => {
 
 export const ConfirmModal = React.memo(({ confirm, updateUi, t }) => {
   if (!confirm) return null;
+
+  const tone = confirm.tone || (confirm.isPrompt ? 'primary' : 'danger');
+  const isWarning = tone === 'warning';
+  const isPrimary = tone === 'primary';
+
   const handleConfirm = () => {
+    hapticTap();
     const currentVal = confirm.inputText;
     if (confirm.isPrompt) {
       const handler = confirm.onPromptSubmit;
@@ -122,23 +141,41 @@ export const ConfirmModal = React.memo(({ confirm, updateUi, t }) => {
     }
   };
 
+  const gradientClass = confirm.requireText
+    ? 'from-rose-500/10'
+    : isWarning
+      ? 'from-amber-500/10'
+      : isPrimary
+        ? 'from-indigo-500/10'
+        : 'from-red-500/10';
+
+  const confirmBtnClass = isPrimary
+    ? `${t.primary} ${t.primaryBtnText}`
+    : isWarning
+      ? 'bg-amber-500 hover:bg-amber-600 text-white'
+      : 'bg-red-500 hover:bg-red-600 text-white';
+
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 animate-in fade-in duration-200">
       <div
         className={`hl-sheet ${t.cardInner} rounded-[2rem] p-7 w-full max-w-sm shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)] text-center border ${t.border} relative overflow-hidden`}
       >
         <div
-          className={`absolute inset-0 bg-gradient-to-b ${
-            confirm.requireText ? 'from-rose-500/10' : 'from-red-500/10'
-          } to-transparent opacity-50 pointer-events-none`}
+          className={`absolute inset-0 bg-gradient-to-b ${gradientClass} to-transparent opacity-50 pointer-events-none`}
         />
         <div className="relative z-10">
           {confirm.requireText ? (
-            <Lock className="w-16 h-16 text-rose-500 mx-auto mb-5 bg-rose-500/10 p-3 rounded-full" />
+            <Lock className="w-16 h-16 text-rose-500 mx-auto mb-5 bg-rose-500/10 p-3.5 rounded-full" />
+          ) : confirm.isPrompt ? (
+            <Edit3 className={`w-16 h-16 ${t.primaryText} mx-auto mb-5 ${t.bg} border ${t.border} p-3.5 rounded-full shadow-sm`} />
+          ) : isWarning ? (
+            <AlertTriangle className="w-16 h-16 text-amber-500 mx-auto mb-5 bg-amber-500/10 p-3.5 rounded-full" />
           ) : (
-            <AlertTriangle className="w-16 h-16 text-red-500 mx-auto mb-5 bg-red-500/10 p-3 rounded-full" />
+            <AlertTriangle className="w-16 h-16 text-red-500 mx-auto mb-5 bg-red-500/10 p-3.5 rounded-full" />
           )}
-          <h3 className={`text-xl font-bold ${t.text} mb-4`}>{confirm.message}</h3>
+          <h3 className={`text-lg sm:text-xl font-bold ${t.text} mb-4 whitespace-pre-line leading-relaxed`}>
+            {confirm.message}
+          </h3>
 
           {confirm.requireText && (
             <div className="mb-6 text-left">
@@ -164,19 +201,25 @@ export const ConfirmModal = React.memo(({ confirm, updateUi, t }) => {
                 type={confirm.inputType || 'text'}
                 inputMode={confirm.inputType === 'number' ? 'decimal' : 'text'}
                 autoFocus
+                placeholder={confirm.placeholder || ''}
                 value={confirm.inputText ?? ''}
                 onChange={(e) => updateUi({ confirm: { ...confirm, inputText: e.target.value } })}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleConfirm();
                 }}
-                className={`w-full p-4 rounded-xl border ${t.border} ${t.bg} focus:ring-2 ${t.ring} outline-none font-black text-2xl text-center transition-all`}
+                className={`w-full p-4 rounded-xl border ${t.border} ${t.bg} focus:ring-2 ${t.ring} outline-none font-black ${
+                  confirm.inputType === 'number' ? 'text-2xl' : 'text-lg'
+                } text-center transition-all`}
               />
             </div>
           )}
 
           <div className="flex gap-4 mt-6">
             <button
-              onClick={() => updateUi({ confirm: null })}
+              onClick={() => {
+                hapticTap();
+                updateUi({ confirm: null });
+              }}
               className={`flex-1 py-4 rounded-xl font-bold text-base ${t.textM} ${t.bg} active:scale-95 transition-all hover:brightness-95`}
             >
               取消
@@ -184,11 +227,9 @@ export const ConfirmModal = React.memo(({ confirm, updateUi, t }) => {
             <button
               onClick={handleConfirm}
               disabled={confirm.requireText && confirm.inputText !== confirm.requireText}
-              className={`flex-1 py-4 rounded-xl font-bold text-base text-white ${
-                confirm.isPrompt ? t.primary : 'bg-red-500 hover:bg-red-600'
-              } shadow-md active:scale-95 disabled:opacity-50 disabled:grayscale transition-all`}
+              className={`flex-1 py-4 rounded-xl font-bold text-base ${confirmBtnClass} shadow-md active:scale-95 disabled:opacity-50 disabled:grayscale transition-all`}
             >
-              確認執行
+              {confirm.confirmText || '確認執行'}
             </button>
           </div>
         </div>
@@ -225,12 +266,13 @@ export const ViewLoadingFallback = React.memo(({ t }) => (
   </div>
 ));
 
-export const AnimatedNumber = React.memo(({ value = 0, duration = 420 }) => {
+export const AnimatedNumber = React.memo(({ value = 0, duration = 420, masked = false }) => {
   const numericTarget = Number(value) || 0;
   const [display, setDisplay] = useState(numericTarget);
   const currentRef = useRef(numericTarget);
 
   useEffect(() => {
+    if (masked) return;
     const startVal = currentRef.current;
     const endVal = numericTarget;
     if (startVal === endVal) return;
@@ -264,8 +306,9 @@ export const AnimatedNumber = React.memo(({ value = 0, duration = 420 }) => {
 
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [numericTarget, duration]);
+  }, [numericTarget, duration, masked]);
 
+  if (masked) return <>{'••••'}</>;
   return <>{display.toLocaleString()}</>;
 });
 

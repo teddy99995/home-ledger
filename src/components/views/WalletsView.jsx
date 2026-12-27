@@ -11,7 +11,7 @@ import {
   CreditCard,
   CalendarClock
 } from 'lucide-react';
-import { calcCreditCardSummary } from '../../utils/formatters';
+import { calcCreditCardSummary, maskAmount } from '../../utils/formatters';
 import { AnimatedNumber } from '../common/UI';
 
 const WalletsView = React.memo(
@@ -30,6 +30,8 @@ const WalletsView = React.memo(
     onDeleteAccount,
     t
   }) => {
+    const isPrivacy = Boolean(ui.isPrivacy);
+    const mAmt = (val) => maskAmount(`$${val}`, isPrivacy);
     const unpaidBills = data.bills.filter((b) => !b.isPaid);
     const unpaidSavings = data.savings.filter((s) => !s.isSaved);
     const unpaidBillsTotal = unpaidBills.reduce((sum, b) => sum + Number(b.amount), 0);
@@ -65,7 +67,8 @@ const WalletsView = React.memo(
             <div className="min-w-0">
               <p className={`text-xs font-extrabold tracking-wider ${t.textM} mb-1.5`}>全帳號總資產</p>
               <h2 className="text-2xl sm:text-3xl font-black tracking-tight truncate">
-                $<AnimatedNumber value={totalAssets} />
+                {isPrivacy ? '' : '$'}
+                <AnimatedNumber value={totalAssets} masked={isPrivacy} />
               </h2>
             </div>
             <div className="text-right min-w-0">
@@ -73,7 +76,8 @@ const WalletsView = React.memo(
                 實際可動資金 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
               </p>
               <h2 className={`text-3xl sm:text-4xl font-black tracking-tight ${t.primaryText} truncate`}>
-                $<AnimatedNumber value={liquidCash} />
+                {isPrivacy ? '' : '$'}
+                <AnimatedNumber value={liquidCash} masked={isPrivacy} />
               </h2>
             </div>
           </div>
@@ -87,7 +91,7 @@ const WalletsView = React.memo(
               }`}
             >
               <p className={`text-[10px] font-bold ${t.textM} tracking-wider`}>待繳固定開銷</p>
-              <p className="text-lg font-black text-rose-500 mt-0.5">${unpaidBillsTotal.toLocaleString()}</p>
+              <p className="text-lg font-black text-rose-500 mt-0.5">{mAmt(unpaidBillsTotal.toLocaleString())}</p>
             </div>
             <div
               className={`px-4 py-3 rounded-2xl border ${
@@ -97,7 +101,7 @@ const WalletsView = React.memo(
               }`}
             >
               <p className={`text-[10px] font-bold ${t.textM} tracking-wider`}>待存不可動資金</p>
-              <p className="text-lg font-black text-emerald-500 mt-0.5">${unpaidSavingsTotal.toLocaleString()}</p>
+              <p className="text-lg font-black text-emerald-500 mt-0.5">{mAmt(unpaidSavingsTotal.toLocaleString())}</p>
             </div>
           </div>
         </div>
@@ -169,7 +173,7 @@ const WalletsView = React.memo(
                           已出帳 ({summary.billedRange})
                         </p>
                         <p className="font-black text-lg text-rose-500 mt-0.5">
-                          ${summary.billedAmount.toLocaleString()}
+                          {mAmt(summary.billedAmount.toLocaleString())}
                         </p>
                       </div>
                       <div className={`p-3 rounded-2xl ${t.bg} border ${t.border}`}>
@@ -177,7 +181,7 @@ const WalletsView = React.memo(
                           未出帳 ({summary.unbilledRange})
                         </p>
                         <p className={`font-black text-lg ${t.text} mt-0.5`}>
-                          ${summary.unbilledAmount.toLocaleString()}
+                          {mAmt(summary.unbilledAmount.toLocaleString())}
                         </p>
                       </div>
                     </div>
@@ -187,7 +191,9 @@ const WalletsView = React.memo(
                         <div className="flex justify-between text-[10px] font-bold">
                           <span className={t.textM}>額度使用率</span>
                           <span className={limitPct >= 80 ? 'text-rose-500 font-black' : t.textM}>
-                            ${totalCycleSpend.toLocaleString()} / ${card.monthlyLimit.toLocaleString()} ({limitPct}%)
+                            {isPrivacy
+                              ? `•••• (${limitPct}%)`
+                              : `$${totalCycleSpend.toLocaleString()} / $${card.monthlyLimit.toLocaleString()} (${limitPct}%)`}
                           </span>
                         </div>
                         <div className={`h-1.5 w-full rounded-full ${t.bg} overflow-hidden`}>
@@ -204,7 +210,7 @@ const WalletsView = React.memo(
                     {summary.futureInstallmentCount > 0 && (
                       <div className="relative z-10 flex justify-between items-center text-[11px] font-bold px-3 py-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
                         <span>剩餘分期：{summary.futureInstallmentCount} 期</span>
-                        <span>待繳 ${summary.futureInstallmentAmount.toLocaleString()}</span>
+                        <span>待繳 {mAmt(summary.futureInstallmentAmount.toLocaleString())}</span>
                       </div>
                     )}
                   </div>
@@ -235,7 +241,7 @@ const WalletsView = React.memo(
                     <div className="min-w-0">
                       <div className="font-extrabold text-sm truncate">{b.name}</div>
                       <div className="text-[11px] font-bold text-rose-500 mt-0.5">
-                        待繳 ${Number(b.amount).toLocaleString()} · 每月 {b.dueDate} 號
+                        待繳 {mAmt(Number(b.amount).toLocaleString())} · 每月 {b.dueDate} 號
                       </div>
                     </div>
                   </div>
@@ -261,7 +267,7 @@ const WalletsView = React.memo(
                     <div className="min-w-0">
                       <div className="font-extrabold text-sm truncate">{s.name}</div>
                       <div className="text-[11px] font-bold text-emerald-500 mt-0.5">
-                        待存 ${Number(s.amount).toLocaleString()} · 每月 {s.dueDate} 號
+                        待存 {mAmt(Number(s.amount).toLocaleString())} · 每月 {s.dueDate} 號
                       </div>
                     </div>
                   </div>
@@ -320,14 +326,14 @@ const WalletsView = React.memo(
                   </div>
 
                   <div className={`text-xl font-black tracking-tight mb-1 truncate ${bal < 0 ? 'text-rose-500' : t.text}`}>
-                    ${bal.toLocaleString()}
+                    {maskAmount(`${bal < 0 ? '−' : ''}$${Math.abs(bal).toLocaleString()}`, isPrivacy)}
                   </div>
 
                   <div className={`text-[10px] font-bold ${t.textM} h-3.5 truncate mb-2.5`}>
                     {a.singleLimit > 0 || a.monthlyLimit > 0
                       ? a.monthlyLimit > 0
-                        ? `月限 $${a.monthlyLimit.toLocaleString()}`
-                        : `單筆 $${a.singleLimit.toLocaleString()}`
+                        ? `月限 ${mAmt(a.monthlyLimit.toLocaleString())}`
+                        : `單筆 ${mAmt(a.singleLimit.toLocaleString())}`
                       : ''}
                   </div>
 
@@ -391,7 +397,7 @@ const WalletsView = React.memo(
                     <span className="text-2xl">{a.icon}</span>
                     <span className="font-bold text-sm truncate">{a.name}</span>
                   </div>
-                  <div className="text-xl font-black">${(accBal[a.id] || 0).toLocaleString()}</div>
+                  <div className="text-xl font-black">{mAmt((accBal[a.id] || 0).toLocaleString())}</div>
                   <div className="flex justify-end mt-3 pt-2.5 border-t border-dashed border-stone-200 dark:border-white/10 gap-1.5">
                     <button
                       onClick={() => onArchiveAccount(a.id, false)}

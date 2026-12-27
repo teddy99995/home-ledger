@@ -1,9 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { TrendingUp, BarChart3, Users, Landmark } from 'lucide-react';
-import { getLocalYYYYMM } from '../../utils/formatters';
+import { getLocalYYYYMM, maskAmount } from '../../utils/formatters';
 
 // 互動式年度收支趨勢折線圖（支援滑鼠懸停與觸控點擊 Tooltip）
-export const LineChart = React.memo(({ data, scopeLabel, t }) => {
+export const LineChart = React.memo(({ data, scopeLabel, isPrivacy = false, t }) => {
   const [activeIdx, setActiveIdx] = useState(null);
 
   if (!data || data.length === 0) return null;
@@ -47,10 +47,14 @@ export const LineChart = React.memo(({ data, scopeLabel, t }) => {
           <>
             <span className={t.text}>{activeItem.month} 月明細</span>
             <div className="flex gap-3">
-              <span className="text-emerald-500">收 ${activeItem.inc.toLocaleString()}</span>
-              <span className="text-rose-500">支 ${activeItem.exp.toLocaleString()}</span>
+              <span className="text-emerald-500">
+                收 {maskAmount(`$${activeItem.inc.toLocaleString()}`, isPrivacy)}
+              </span>
+              <span className="text-rose-500">
+                支 {maskAmount(`$${activeItem.exp.toLocaleString()}`, isPrivacy)}
+              </span>
               <span className={activeItem.inc - activeItem.exp >= 0 ? 'text-sky-500' : 'text-amber-500'}>
-                結餘 ${(activeItem.inc - activeItem.exp).toLocaleString()}
+                結餘 {maskAmount(`$${(activeItem.inc - activeItem.exp).toLocaleString()}`, isPrivacy)}
               </span>
             </div>
           </>
@@ -154,7 +158,7 @@ export const LineChart = React.memo(({ data, scopeLabel, t }) => {
 });
 
 // 互動式近 6 個月收支長條對比圖
-export const MonthlyBarChart = React.memo(({ allTxs, baseDate, scopeLabel, t }) => {
+export const MonthlyBarChart = React.memo(({ allTxs, baseDate, scopeLabel, isPrivacy = false, t }) => {
   const [selectedIdx, setSelectedIdx] = useState(5);
 
   const months = useMemo(() => {
@@ -197,10 +201,14 @@ export const MonthlyBarChart = React.memo(({ allTxs, baseDate, scopeLabel, t }) 
         <div className={`flex justify-between items-center p-3 rounded-xl ${t.bg} border ${t.border} text-xs font-bold`}>
           <span className={t.text}>{current.ym}</span>
           <div className="flex gap-3">
-            <span className="text-emerald-500">+${current.inc.toLocaleString()}</span>
-            <span className="text-rose-500">-${current.exp.toLocaleString()}</span>
+            <span className="text-emerald-500">
+              {maskAmount(`+$${current.inc.toLocaleString()}`, isPrivacy)}
+            </span>
+            <span className="text-rose-500">
+              {maskAmount(`-$${current.exp.toLocaleString()}`, isPrivacy)}
+            </span>
             <span className={current.net >= 0 ? 'text-indigo-500' : 'text-amber-500'}>
-              淨額 {current.net >= 0 ? '+' : ''}${current.net.toLocaleString()}
+              淨額 {maskAmount(`${current.net >= 0 ? '+' : ''}$${current.net.toLocaleString()}`, isPrivacy)}
             </span>
           </div>
         </div>
@@ -242,7 +250,7 @@ export const MonthlyBarChart = React.memo(({ allTxs, baseDate, scopeLabel, t }) 
 });
 
 // 資產淨值 / 單一帳戶餘額近 6 個月成長曲線（由目前餘額反推各月底數值）
-export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filterAccount, scopeLabel, t }) => {
+export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filterAccount, scopeLabel, isPrivacy = false, t }) => {
   const [hoverIdx, setHoverIdx] = useState(null);
   const isSingleAccount = Boolean(filterAccount && filterAccount !== 'all');
 
@@ -315,7 +323,7 @@ export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filter
             delta >= 0 ? 'bg-emerald-500/10 text-emerald-500' : 'bg-rose-500/10 text-rose-500'
           }`}
         >
-          6個月 {delta >= 0 ? '+' : ''}${delta.toLocaleString()}
+          6個月 {maskAmount(`${delta >= 0 ? '+' : ''}$${delta.toLocaleString()}`, isPrivacy)}
         </span>
       </div>
 
@@ -323,7 +331,9 @@ export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filter
         <span className={`text-xs font-bold ${t.textM}`}>
           {active.ym} {isSingleAccount ? '餘額' : '淨值'}
         </span>
-        <span className={`text-2xl font-black ${t.text}`}>${active.value.toLocaleString()}</span>
+        <span className={`text-2xl font-black ${t.text}`}>
+          {maskAmount(`$${active.value.toLocaleString()}`, isPrivacy)}
+        </span>
       </div>
 
       <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto overflow-visible">
@@ -382,7 +392,7 @@ export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filter
 });
 
 // 家庭成員付款統計卡片（老公 / 老婆 / 共同）
-export const PayerStatsCard = React.memo(({ payerStats, t }) => {
+export const PayerStatsCard = React.memo(({ payerStats, isPrivacy = false, t }) => {
   const total = payerStats.total || 1;
   const members = [
     {
@@ -418,7 +428,7 @@ export const PayerStatsCard = React.memo(({ payerStats, t }) => {
           <Users className="w-5 h-5 text-indigo-500" /> 家庭成員支出統計
         </h3>
         <span className={`text-xs font-bold ${t.textM}`}>
-          總計 ${payerStats.total.toLocaleString()}
+          總計 {maskAmount(`$${payerStats.total.toLocaleString()}`, isPrivacy)}
         </span>
       </div>
 
@@ -432,7 +442,7 @@ export const PayerStatsCard = React.memo(({ payerStats, t }) => {
               key={m.key}
               className={`${m.color} h-full transition-all duration-700`}
               style={{ width: `${pct}%` }}
-              title={`${m.label}: $${m.data.amount.toLocaleString()}`}
+              title={isPrivacy ? `${m.label}: 已隱藏` : `${m.label}: $${m.data.amount.toLocaleString()}`}
             />
           );
         })}
@@ -446,7 +456,7 @@ export const PayerStatsCard = React.memo(({ payerStats, t }) => {
               <div className="text-xl">{m.icon}</div>
               <p className={`text-[11px] font-bold ${t.textM}`}>{m.label}</p>
               <p className={`font-black text-sm ${m.textColor} truncate`}>
-                ${m.data.amount.toLocaleString()}
+                {maskAmount(`$${m.data.amount.toLocaleString()}`, isPrivacy)}
               </p>
               <p className={`text-[10px] font-bold ${t.textM}`}>
                 {pct}% · {m.data.count} 筆
