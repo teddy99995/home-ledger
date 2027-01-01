@@ -399,7 +399,7 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
     const calcForAccs = (accs) => {
       const total = accs.reduce((sum, a) => sum + Number(a.budget || 0), 0);
       const bills = data.bills
-        .filter((b) => !b.isPaid)
+        .filter((b) => !b.isPaid && b.kind !== 'transfer')
         .reduce((sum, b) => {
           const accIds =
             b.accountIds && b.accountIds.length > 0 ? b.accountIds : [activeAccounts[0]?.id];

@@ -22,6 +22,7 @@ const LifeView = React.memo(
     data,
     activeAccounts,
     handleOneClickPay,
+    handleOneClickTransfer,
     onMarkSavingDone,
     onResetAllBillsAndSavings,
     onAddShoppingItem,
@@ -176,7 +177,9 @@ const LifeView = React.memo(
                       <span className="font-black text-lg pr-1">{mAmt(Number(b.amount).toLocaleString())}</span>
                       {!b.isPaid && (
                         <button
-                          onClick={() => handleOneClickPay(b)}
+                          onClick={() =>
+                            b.kind === 'transfer' ? handleOneClickTransfer(b) : handleOneClickPay(b)
+                          }
                           aria-label="一鍵繳費"
                           className={`p-2 rounded-xl ${t.primary} ${t.primaryBtnText} shadow-sm active:scale-90 transition-all`}
                         >

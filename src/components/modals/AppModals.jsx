@@ -526,7 +526,7 @@ const AppModals = React.memo(
                                   }}
                                   className="mt-3 w-full py-2 bg-rose-500/10 text-rose-500 rounded-xl font-bold hover:bg-rose-500/20 active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5 border border-rose-500/20"
                                 >
-                                  🧾 一鍵繳費並寫入帳本
+                                  {a.bill.kind === 'transfer' ? '🔁 一鍵轉帳並寫入帳本' : '🧾 一鍵繳費並寫入帳本'}
                                 </button>
                               )}
                               {a.action === 'do_saving' && a.saving && (

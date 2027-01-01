@@ -47,7 +47,9 @@ const WalletsView = React.memo(
     const unpaidBills = data.bills.filter((b) => !b.isPaid);
     const unpaidSavings = data.savings.filter((s) => !s.isSaved);
     const pendingCount = unpaidBills.length + unpaidSavings.length;
-    const unpaidBillsTotal = unpaidBills.reduce((sum, b) => sum + Number(b.amount), 0);
+    const unpaidBillsTotal = unpaidBills
+      .filter((b) => b.kind !== 'transfer')
+      .reduce((sum, b) => sum + Number(b.amount), 0);
     const unpaidSavingsTotal = unpaidSavings.reduce((sum, s) => sum + Number(s.amount), 0);
     const usableBal = activeAccounts
       .filter((a) => !a.isUntouchable)
@@ -55,6 +57,11 @@ const WalletsView = React.memo(
     const liquidCash = usableBal - unpaidBillsTotal - unpaidSavingsTotal;
 
     const archivedAccounts = data.accounts.filter((a) => a.isArchived);
+
+    const twdAccounts = useMemo(
+      () => activeAccounts.filter((a) => !a.isCredit),
+      [activeAccounts]
+    );
 
     const creditCards = useMemo(() => {
       return activeAccounts
@@ -128,7 +135,7 @@ const WalletsView = React.memo(
           <div className="grid grid-cols-2 gap-3 relative z-10">
             <button
               type="button"
-              onClick={() => switchTab('cards')}
+              onClick={() => switchTab('todos')}
               className={`text-left px-4 py-3 rounded-2xl border transition-all active:scale-[0.98] ${
                 ui.isDark
                   ? 'border-rose-500/15 bg-rose-500/[0.06] hover:bg-rose-500/[0.11]'
@@ -140,7 +147,7 @@ const WalletsView = React.memo(
             </button>
             <button
               type="button"
-              onClick={() => switchTab('cards')}
+              onClick={() => switchTab('todos')}
               className={`text-left px-4 py-3 rounded-2xl border transition-all active:scale-[0.98] ${
                 ui.isDark
                   ? 'border-emerald-500/15 bg-emerald-500/[0.06] hover:bg-emerald-500/[0.11]'
@@ -190,23 +197,30 @@ const WalletsView = React.memo(
           )}
         </div>
 
-        {/* 三分頁精品切換列：台幣帳戶 / 信用卡與待辦 / 外幣儲備 */}
+        {/* 四分頁切換列：台幣帳戶 / 信用卡 / 待辦 / 外幣儲備 */}
         <div
-          className={`hl-card grid grid-cols-3 p-1.5 rounded-[1.35rem] border ${t.border} ${t.cardInner} gap-1`}
+          className={`hl-card grid grid-cols-2 sm:grid-cols-4 p-1.5 rounded-[1.35rem] border ${t.border} ${t.cardInner} gap-1`}
         >
           {[
             {
               id: 'accounts',
               label: '台幣帳戶',
               Icon: Wallet,
-              badge: activeAccounts.length,
+              badge: twdAccounts.length,
               activeTone: `${t.primary} ${t.primaryBtnText} shadow-md`
             },
             {
               id: 'cards',
-              label: '信用卡/待辦',
+              label: '信用卡',
               Icon: CreditCard,
-              badge: pendingCount > 0 ? pendingCount : creditCards.length,
+              badge: creditCards.length,
+              activeTone: `${t.primary} ${t.primaryBtnText} shadow-md`
+            },
+            {
+              id: 'todos',
+              label: '待辦',
+              Icon: AlertTriangle,
+              badge: pendingCount,
               hasAlert: pendingCount > 0,
               activeTone: `${t.primary} ${t.primaryBtnText} shadow-md`
             },
@@ -248,20 +262,18 @@ const WalletsView = React.memo(
           })}
         </div>
 
-        {/* 分頁二：信用卡與本月待辦 */}
+        {/* 分頁二：信用卡 */}
         {walletTab === 'cards' && (
           <div className="space-y-5 animate-in fade-in duration-200">
-            {creditCards.length === 0 && pendingCount === 0 && (
+            {creditCards.length === 0 ? (
               <EmptyState
-                icon="🎉"
-                title="本月待辦已全數完成"
-                description="目前沒有待繳帳單、待存計畫或信用卡週期需要處理"
+                icon="💳"
+                title="尚未建立信用卡帳戶"
+                description="到台幣帳戶點「新增帳戶」並切換為信用卡即可在此管理"
                 t={t}
                 compact
               />
-            )}
-            {/* 信用卡帳單週期儀表板 */}
-            {creditCards.length > 0 && (
+            ) : (
               <div className="space-y-3">
                 <h3 className={`font-extrabold text-xs tracking-wider ${t.textM} px-2 flex items-center gap-1.5`}>
                   <CreditCard className="w-4 h-4 text-indigo-500" /> 信用卡帳單週期與分期總覽
@@ -274,196 +286,253 @@ const WalletsView = React.memo(
                       card.monthlyLimit > 0
                         ? Math.min(100, Math.round((totalCycleSpend / card.monthlyLimit) * 100))
                         : 0;
-                const isDueSoon =
-                  summary.daysUntilPayment !== null && summary.daysUntilPayment <= 5;
+                    const isDueSoon =
+                      summary.daysUntilPayment !== null && summary.daysUntilPayment <= 5;
 
-                return (
-                  <div
-                    key={card.id}
-                    className={`hl-card p-5 rounded-[1.85rem] border ${t.border} ${t.cardInner} relative overflow-hidden space-y-3.5 transition-all hover:-translate-y-0.5`}
-                  >
-                    <div
-                      className={`absolute -top-10 -right-10 w-32 h-32 rounded-full blur-[36px] pointer-events-none ${
-                        isDueSoon ? 'bg-rose-500/10' : 'bg-indigo-500/10'
-                      }`}
-                    />
-                    <div className="flex justify-between items-center relative z-10 gap-2">
-                      <div className="flex items-center gap-3 min-w-0">
+                    return (
+                      <div
+                        key={card.id}
+                        className={`hl-card p-5 rounded-[1.85rem] border ${t.border} ${t.cardInner} relative overflow-hidden space-y-3.5 transition-all hover:-translate-y-0.5`}
+                      >
                         <div
-                          className={`w-11 h-11 rounded-[0.95rem] flex items-center justify-center text-2xl shrink-0 ${
-                            ui.isDark
-                              ? 'bg-indigo-500/15 ring-1 ring-indigo-500/20'
-                              : 'bg-indigo-50 ring-1 ring-indigo-100'
+                          className={`absolute -top-10 -right-10 w-32 h-32 rounded-full blur-[36px] pointer-events-none ${
+                            isDueSoon ? 'bg-rose-500/10' : 'bg-indigo-500/10'
                           }`}
-                        >
-                          {card.icon}
+                        />
+                        <div className="flex justify-between items-center relative z-10 gap-2">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className={`w-11 h-11 rounded-[0.95rem] flex items-center justify-center text-2xl shrink-0 ${
+                                ui.isDark
+                                  ? 'bg-indigo-500/15 ring-1 ring-indigo-500/20'
+                                  : 'bg-indigo-50 ring-1 ring-indigo-100'
+                              }`}
+                            >
+                              {card.icon}
+                            </div>
+                            <div className="min-w-0">
+                              <h4 className="font-black text-sm truncate">{card.name}</h4>
+                              <p className={`text-[10px] font-bold ${t.textM} mt-0.5`}>
+                                結帳 {card.billingDay || '-'} 號 · 繳款 {card.paymentDay || '-'} 號
+                              </p>
+                              {(() => {
+                                const bal = accBal[card.id] || 0;
+                                if (bal === 0) return null;
+                                const isOverpaid = bal > 0;
+                                return (
+                                  <span
+                                    className={`inline-block text-[10px] font-black px-2 py-0.5 rounded-full mt-1 ${
+                                      isOverpaid
+                                        ? 'bg-emerald-500/15 text-emerald-500'
+                                        : 'bg-rose-500/15 text-rose-500'
+                                    }`}
+                                  >
+                                    {isOverpaid ? '溢繳' : '欠款'}{' '}
+                                    {maskAmount(`$${Math.abs(bal).toLocaleString()}`, isPrivacy)}
+                                  </span>
+                                );
+                              })()}
+                            </div>
+                          </div>
+                          {card.lastPaidStatement === summary.statementKey ? (
+                            <span className="shrink-0 text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 bg-emerald-500/15 text-emerald-500">
+                              <Check className="w-3 h-3" /> 本期已結清
+                            </span>
+                          ) : (
+                            summary.daysUntilPayment !== null && (
+                              <span
+                                className={`shrink-0 text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 ${
+                                  isDueSoon
+                                    ? 'bg-rose-500/15 text-rose-500'
+                                    : 'bg-indigo-500/10 text-indigo-500 dark:text-indigo-400'
+                                }`}
+                              >
+                                <CalendarClock className="w-3 h-3" />
+                                {summary.daysUntilPayment === 0
+                                  ? '今天繳款'
+                                  : `${summary.daysUntilPayment} 天後`}
+                              </span>
+                            )
+                          )}
                         </div>
-                        <div className="min-w-0">
-                          <h4 className="font-black text-sm truncate">{card.name}</h4>
-                          <p className={`text-[10px] font-bold ${t.textM} mt-0.5`}>
-                            結帳 {card.billingDay || '-'} 號 · 繳款 {card.paymentDay || '-'} 號
-                          </p>
+
+                        <div className="grid grid-cols-2 gap-2.5 relative z-10">
+                          <div className={`p-3 rounded-2xl ${t.bg} border ${t.border}`}>
+                            <p className={`text-[10px] font-bold ${t.textM} truncate`}>
+                              已出帳 ({summary.billedRange})
+                            </p>
+                            <p className="font-black text-lg text-rose-500 mt-0.5">
+                              {mAmt(summary.billedAmount.toLocaleString())}
+                            </p>
+                          </div>
+                          <div className={`p-3 rounded-2xl ${t.bg} border ${t.border}`}>
+                            <p className={`text-[10px] font-bold ${t.textM} truncate`}>
+                              未出帳 ({summary.unbilledRange})
+                            </p>
+                            <p className={`font-black text-lg ${t.text} mt-0.5`}>
+                              {mAmt(summary.unbilledAmount.toLocaleString())}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                      {card.lastPaidStatement === summary.statementKey ? (
-                        <span className="shrink-0 text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 bg-emerald-500/15 text-emerald-500">
-                          <Check className="w-3 h-3" /> 本期已結清
-                        </span>
-                      ) : (
-                        summary.daysUntilPayment !== null && (
-                          <span
-                            className={`shrink-0 text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 ${
-                              isDueSoon
-                                ? 'bg-rose-500/15 text-rose-500'
-                                : 'bg-indigo-500/10 text-indigo-500 dark:text-indigo-400'
+
+                        {card.monthlyLimit > 0 && (
+                          <div className="space-y-1.5 relative z-10">
+                            <div className="flex justify-between text-[10px] font-bold">
+                              <span className={t.textM}>額度使用率</span>
+                              <span className={limitPct >= 80 ? 'text-rose-500 font-black' : t.textM}>
+                                {isPrivacy
+                                  ? `•••• (${limitPct}%)`
+                                  : `$${totalCycleSpend.toLocaleString()} / $${card.monthlyLimit.toLocaleString()} (${limitPct}%)`}
+                              </span>
+                            </div>
+                            <div className={`h-1.5 w-full rounded-full ${t.bg} overflow-hidden`}>
+                              <div
+                                className={`h-full rounded-full transition-all duration-500 ${
+                                  limitPct >= 80 ? 'bg-rose-500' : 'bg-indigo-500'
+                                }`}
+                                style={{ width: `${limitPct}%` }}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {summary.futureInstallmentCount > 0 && (
+                          <div className="relative z-10 flex justify-between items-center text-[11px] font-bold px-3 py-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                            <span>剩餘分期：{summary.futureInstallmentCount} 期</span>
+                            <span>待繳 {mAmt(summary.futureInstallmentAmount.toLocaleString())}</span>
+                          </div>
+                        )}
+
+                        <div className="relative z-10 pt-1 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateUi({
+                                modal: 'card_settle',
+                                selectedItem: { card, summary }
+                              })
+                            }
+                            className={`flex-1 py-2.5 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all ${
+                              card.lastPaidStatement === summary.statementKey
+                                ? `${t.bg} border ${t.border} ${t.textM} hover:text-indigo-500`
+                                : 'bg-indigo-500/12 text-indigo-500 border border-indigo-500/20 hover:bg-indigo-500/20'
                             }`}
                           >
-                            <CalendarClock className="w-3 h-3" />
-                            {summary.daysUntilPayment === 0
-                              ? '今天繳款'
-                              : `${summary.daysUntilPayment} 天後`}
-                          </span>
-                        )
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5 relative z-10">
-                      <div className={`p-3 rounded-2xl ${t.bg} border ${t.border}`}>
-                        <p className={`text-[10px] font-bold ${t.textM} truncate`}>
-                          已出帳 ({summary.billedRange})
-                        </p>
-                        <p className="font-black text-lg text-rose-500 mt-0.5">
-                          {mAmt(summary.billedAmount.toLocaleString())}
-                        </p>
-                      </div>
-                      <div className={`p-3 rounded-2xl ${t.bg} border ${t.border}`}>
-                        <p className={`text-[10px] font-bold ${t.textM} truncate`}>
-                          未出帳 ({summary.unbilledRange})
-                        </p>
-                        <p className={`font-black text-lg ${t.text} mt-0.5`}>
-                          {mAmt(summary.unbilledAmount.toLocaleString())}
-                        </p>
-                      </div>
-                    </div>
-
-                    {card.monthlyLimit > 0 && (
-                      <div className="space-y-1.5 relative z-10">
-                        <div className="flex justify-between text-[10px] font-bold">
-                          <span className={t.textM}>額度使用率</span>
-                          <span className={limitPct >= 80 ? 'text-rose-500 font-black' : t.textM}>
-                            {isPrivacy
-                              ? `•••• (${limitPct}%)`
-                              : `$${totalCycleSpend.toLocaleString()} / $${card.monthlyLimit.toLocaleString()} (${limitPct}%)`}
-                          </span>
-                        </div>
-                        <div className={`h-1.5 w-full rounded-full ${t.bg} overflow-hidden`}>
-                          <div
-                            className={`h-full rounded-full transition-all duration-500 ${
-                              limitPct >= 80 ? 'bg-rose-500' : 'bg-indigo-500'
-                            }`}
-                            style={{ width: `${limitPct}%` }}
-                          />
+                            <Check className="w-3.5 h-3.5" />
+                            {card.lastPaidStatement === summary.statementKey
+                              ? '已結清 · 補記繳款'
+                              : '一鍵結清本期帳單'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateUi({ modal: 'account', selectedItem: card })}
+                            aria-label="編輯信用卡"
+                            className={`p-2 rounded-xl ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              confirmAction('確定要封存此信用卡嗎？', () => onArchiveAccount(card.id, true))
+                            }
+                            aria-label="封存信用卡"
+                            className={`p-2 rounded-xl ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
+                          >
+                            <Archive className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              confirmDel('危險操作：確定要刪除信用卡嗎？', () => onDeleteAccount(card.id))
+                            }
+                            aria-label="刪除信用卡"
+                            className={`p-2 rounded-xl ${t.bg} border ${t.border} ${t.textM} hover:text-rose-500 active:scale-90 transition-all`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
-                    )}
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
-                    {summary.futureInstallmentCount > 0 && (
-                      <div className="relative z-10 flex justify-between items-center text-[11px] font-bold px-3 py-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                        <span>剩餘分期：{summary.futureInstallmentCount} 期</span>
-                        <span>待繳 {mAmt(summary.futureInstallmentAmount.toLocaleString())}</span>
+        {/* 分頁三：本月待辦 */}
+        {walletTab === 'todos' && (
+          <div className="space-y-5 animate-in fade-in duration-200">
+            {pendingCount === 0 ? (
+              <EmptyState
+                icon="🎉"
+                title="本月待辦已全數完成"
+                description="目前沒有待繳帳單、固定轉帳或待存計畫需要處理"
+                t={t}
+                compact
+              />
+            ) : (
+              <div className="space-y-2.5">
+                <h3 className={`font-extrabold text-xs tracking-wider ${t.textM} px-2 flex items-center gap-1.5`}>
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-500" /> 本月待處理事項
+                </h3>
+                <div className={`hl-card rounded-[1.75rem] border ${t.border} ${t.cardInner} flex flex-col overflow-hidden`}>
+                  {unpaidBills.map((b, i, arr) => (
+                    <div
+                      key={b.id}
+                      className={`p-3.5 sm:p-4 flex justify-between items-center gap-3 ${
+                        i !== arr.length - 1 || unpaidSavings.length > 0 ? `border-b ${t.border}` : ''
+                      } hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors`}
+                    >
+                      <div className="flex gap-3 items-center min-w-0">
+                        <div className="text-xl bg-rose-500/10 ring-1 ring-rose-500/15 w-11 h-11 flex justify-center items-center rounded-[0.9rem] shrink-0">
+                          {b.icon}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-extrabold text-sm truncate">{b.name}</div>
+                          <div className="text-[11px] font-bold text-rose-500 mt-0.5">
+                            {b.kind === 'transfer' ? '固定轉帳' : '待繳'} {mAmt(Number(b.amount).toLocaleString())} · 每月 {b.dueDate} 號
+                          </div>
+                        </div>
                       </div>
-                    )}
-
-                    <div className="relative z-10 pt-1">
                       <button
-                        type="button"
-                        onClick={() =>
-                          updateUi({
-                            modal: 'card_settle',
-                            selectedItem: { card, summary }
-                          })
-                        }
-                        className={`w-full py-2.5 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all ${
-                          card.lastPaidStatement === summary.statementKey
-                            ? `${t.bg} border ${t.border} ${t.textM} hover:text-indigo-500`
-                            : 'bg-indigo-500/12 text-indigo-500 border border-indigo-500/20 hover:bg-indigo-500/20'
-                        }`}
+                        onClick={() => handleOneClickPay(b)}
+                        className="shrink-0 px-3.5 py-2 rounded-xl text-xs font-black bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 active:scale-95 transition-all flex items-center gap-1"
                       >
-                        <Check className="w-3.5 h-3.5" />
-                        {card.lastPaidStatement === summary.statementKey
-                          ? '已結清 · 補記繳款'
-                          : '一鍵結清本期帳單'}
+                        <Check className="w-3.5 h-3.5" /> {b.kind === 'transfer' ? '轉帳' : '繳費'}
                       </button>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* 待處理快捷清單 */}
-        {(unpaidBills.length > 0 || unpaidSavings.length > 0) && (
-          <div className="space-y-2.5">
-            <h3 className={`font-extrabold text-xs tracking-wider ${t.textM} px-2 flex items-center gap-1.5`}>
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-500" /> 本月待處理事項
-            </h3>
-            <div className={`hl-card rounded-[1.75rem] border ${t.border} ${t.cardInner} flex flex-col overflow-hidden`}>
-              {unpaidBills.map((b, i, arr) => (
-                <div
-                  key={b.id}
-                  className={`p-3.5 sm:p-4 flex justify-between items-center gap-3 ${
-                    i !== arr.length - 1 || unpaidSavings.length > 0 ? `border-b ${t.border}` : ''
-                  } hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors`}
-                >
-                  <div className="flex gap-3 items-center min-w-0">
-                    <div className="text-xl bg-rose-500/10 ring-1 ring-rose-500/15 w-11 h-11 flex justify-center items-center rounded-[0.9rem] shrink-0">
-                      {b.icon}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-extrabold text-sm truncate">{b.name}</div>
-                      <div className="text-[11px] font-bold text-rose-500 mt-0.5">
-                        待繳 {mAmt(Number(b.amount).toLocaleString())} · 每月 {b.dueDate} 號
+                  ))}
+                  {unpaidSavings.map((s, i, arr) => (
+                    <div
+                      key={s.id}
+                      className={`p-3.5 sm:p-4 flex justify-between items-center gap-3 ${
+                        i !== arr.length - 1 ? `border-b ${t.border}` : ''
+                      } hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors`}
+                    >
+                      <div className="flex gap-3 items-center min-w-0">
+                        <div className="text-xl bg-emerald-500/10 ring-1 ring-emerald-500/15 w-11 h-11 flex justify-center items-center rounded-[0.9rem] shrink-0">
+                          {s.icon}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-extrabold text-sm truncate">{s.name}</div>
+                          <div className="text-[11px] font-bold text-emerald-500 mt-0.5">
+                            待存 {mAmt(Number(s.amount).toLocaleString())} · 每月 {s.dueDate} 號
+                          </div>
+                        </div>
                       </div>
+                      <button
+                        onClick={() => handleOneClickSaving(s)}
+                        className="shrink-0 px-3.5 py-2 rounded-xl text-xs font-black bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 active:scale-95 transition-all flex items-center gap-1"
+                      >
+                        <Check className="w-3.5 h-3.5" /> 存入
+                      </button>
                     </div>
-                  </div>
-                  <button
-                    onClick={() => handleOneClickPay(b)}
-                    className="shrink-0 px-3.5 py-2 rounded-xl text-xs font-black bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 active:scale-95 transition-all flex items-center gap-1"
-                  >
-                    <Check className="w-3.5 h-3.5" /> 繳費
-                  </button>
+                  ))}
                 </div>
-              ))}
-              {unpaidSavings.map((s, i, arr) => (
-                <div
-                  key={s.id}
-                  className={`p-3.5 sm:p-4 flex justify-between items-center gap-3 ${
-                    i !== arr.length - 1 ? `border-b ${t.border}` : ''
-                  } hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors`}
-                >
-                  <div className="flex gap-3 items-center min-w-0">
-                    <div className="text-xl bg-emerald-500/10 ring-1 ring-emerald-500/15 w-11 h-11 flex justify-center items-center rounded-[0.9rem] shrink-0">
-                      {s.icon}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-extrabold text-sm truncate">{s.name}</div>
-                      <div className="text-[11px] font-bold text-emerald-500 mt-0.5">
-                        待存 {mAmt(Number(s.amount).toLocaleString())} · 每月 {s.dueDate} 號
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => handleOneClickSaving(s)}
-                    className="shrink-0 px-3.5 py-2 rounded-xl text-xs font-black bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 active:scale-95 transition-all flex items-center gap-1"
-                  >
-                    <Check className="w-3.5 h-3.5" /> 存入
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+              </div>
+            )}
           </div>
         )}
 
@@ -486,7 +555,7 @@ const WalletsView = React.memo(
                 )}
               </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
-            {activeAccounts.map((a) => {
+            {twdAccounts.map((a) => {
               const bal = accBal[a.id] || 0;
               const tileClass = a.isCredit
                 ? ui.isDark

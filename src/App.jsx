@@ -330,8 +330,53 @@ export default function App() {
   );
 
   // 一鍵繳費與存錢
+  const handleOneClickTransfer = useCallback(
+    (bill) => {
+      promptAction(`請確認「${bill.name}」本期轉帳金額：`, bill.amount, 'number', (input) => {
+        const actualAmount = Number(input);
+        if (!actualAmount || actualAmount <= 0 || Number.isNaN(actualAmount)) {
+          return showToast('請輸入有效的金額', 'error');
+        }
+        if (!bill.fromAccountId || !bill.toAccountId || bill.fromAccountId === bill.toAccountId) {
+          return showToast('請先設定有效的轉出與轉入帳戶', 'error');
+        }
+        doAction(async () => {
+          const today = new Date();
+          let effectiveMonthStr = getLocalYYYYMM(today);
+          if (today.getDate() >= 20 && bill.dueDate <= 15) {
+            effectiveMonthStr = getLocalYYYYMM(new Date(today.getFullYear(), today.getMonth() + 1, 1));
+          }
+          await addDoc(getCol('shared_ledger'), {
+            type: 'transfer',
+            category: '固定轉帳',
+            accountId: null,
+            fromAccountId: bill.fromAccountId,
+            toAccountId: bill.toAccountId,
+            amount: actualAmount,
+            note: bill.name,
+            date: getLocalYYYYMMDD(today),
+            month: getLocalYYYYMM(today),
+            recordTime: getLocalHHmm(today),
+            payer: activeAccounts.find((a) => a.id === bill.fromAccountId)?.type || 'joint',
+            split: 'none',
+            tags: ['固定轉帳'],
+            createdAt: serverTimestamp(),
+            createdBy: user ? user.uid : 'unknown'
+          });
+          await updateDoc(getDocRef('shared_bills', bill.id), {
+            isPaid: true,
+            lastPaidMonth: effectiveMonthStr,
+            lastPaidDate: getLocalYYYYMMDD(today)
+          });
+        }, `「${bill.name}」已轉帳並寫入帳本`);
+      });
+    },
+    [promptAction, showToast, doAction, activeAccounts, user]
+  );
+
   const handleOneClickPay = useCallback(
     (bill) => {
+      if (bill.kind === 'transfer') return handleOneClickTransfer(bill);
       promptAction(`請確認「${bill.name}」本期繳款金額：`, bill.amount, 'number', (input) => {
         const actualAmount = Number(input);
         if (!actualAmount || actualAmount <= 0 || Number.isNaN(actualAmount)) {
@@ -373,9 +418,9 @@ export default function App() {
         }, `「${bill.name}」已繳費並寫入帳本`);
       });
     },
-    [promptAction, showToast, doAction, activeAccounts, user]
+    [handleOneClickTransfer, promptAction, showToast, doAction, activeAccounts, user]
   );
-
+  
   const handleOneClickSaving = useCallback(
     (saving) => {
       promptAction(`請確認「${saving.name}」本期存入金額：`, saving.amount, 'number', (input) => {
@@ -418,7 +463,7 @@ export default function App() {
     },
     [promptAction, showToast, doAction, activeAccounts, user]
   );
-
+  
   // AI 財務總評 & 自然語言問答
   const handleCallAI = useCallback(async () => {
     if (!hasGeminiKey()) return showToast('尚未設定 VITE_GEMINI_API_KEY 環境變數', 'error');
@@ -1246,6 +1291,7 @@ export default function App() {
                   onRefreshFxRates={handleRefreshFxReserveRates}
                   isRefreshingFxRates={isRefreshingFxRates}
                   handleOneClickPay={handleOneClickPay}
+                  handleOneClickTransfer={handleOneClickTransfer}
                   handleOneClickSaving={handleOneClickSaving}
                   confirmAction={confirmAction}
                   confirmDel={confirmDel}
@@ -1292,6 +1338,7 @@ export default function App() {
                   data={data}
                   activeAccounts={activeAccounts}
                   handleOneClickPay={handleOneClickPay}
+                  handleOneClickTransfer={handleOneClickTransfer}
                   onMarkSavingDone={(id) =>
                     doAction(
                       () =>
