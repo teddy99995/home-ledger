@@ -9,9 +9,14 @@ import {
   Trash2,
   Plus,
   CreditCard,
-  CalendarClock
+  CalendarClock,
+  Globe,
+  RefreshCw,
+  TrendingUp,
+  TrendingDown
 } from 'lucide-react';
-import { calcCreditCardSummary, maskAmount } from '../../utils/formatters';
+import { CURRENCY_COUNTRY_CODE, getCurrencyUnitName } from '../../config/constants';
+import { calcCreditCardSummary, calcFxReserveSummary, maskAmount } from '../../utils/formatters';
 import { AnimatedNumber } from '../common/UI';
 
 const WalletsView = React.memo(
@@ -22,6 +27,9 @@ const WalletsView = React.memo(
     activeAccounts,
     accBal,
     totalAssets,
+    fxReserves = [],
+    onRefreshFxRates,
+    isRefreshingFxRates = false,
     handleOneClickPay,
     handleOneClickSaving,
     confirmAction,
@@ -51,6 +59,31 @@ const WalletsView = React.memo(
           summary: calcCreditCardSummary(card, data.tx)
         }));
     }, [activeAccounts, data.tx]);
+
+    const fxItems = useMemo(
+      () =>
+        (fxReserves || []).map((r) => ({
+          ...r,
+          code: r.code || r.id,
+          summary: calcFxReserveSummary(r, data.tx)
+        })),
+      [fxReserves, data.tx]
+    );
+    const totalFxTwd = useMemo(
+      () => fxItems.reduce((sum, item) => sum + (item.summary.estTwdValue || 0), 0),
+      [fxItems]
+    );
+    const fxPnlItems = useMemo(
+      () => fxItems.filter((item) => item.summary.unrealizedDiffTwd !== null),
+      [fxItems]
+    );
+    const totalFxUnrealized = useMemo(
+      () =>
+        fxPnlItems.length > 0
+          ? fxPnlItems.reduce((sum, item) => sum + (item.summary.unrealizedDiffTwd || 0), 0)
+          : null,
+      [fxPnlItems]
+    );
 
     return (
       <div className="space-y-6 animate-in fade-in duration-300">
@@ -104,6 +137,41 @@ const WalletsView = React.memo(
               <p className="text-lg font-black text-emerald-500 mt-0.5">{mAmt(unpaidSavingsTotal.toLocaleString())}</p>
             </div>
           </div>
+
+          {fxItems.length > 0 && (
+            <div
+              className={`relative z-10 px-4 py-3 rounded-2xl border flex items-center justify-between gap-2 flex-wrap ${
+                ui.isDark
+                  ? 'border-[#0EA5E9]/20 bg-[#0EA5E9]/[0.07]'
+                  : 'border-[#0EA5E9]/20 bg-[#E0F2FE]/50'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Globe className="w-4 h-4 text-[#0EA5E9] shrink-0" />
+                <span className={`text-xs font-extrabold ${t.text} truncate`}>
+                  外幣儲備估值 ({fxItems.length} 幣別)
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-base font-black text-[#0EA5E9]">
+                  {isPrivacy ? '••••' : `≈ NT$${totalFxTwd.toLocaleString()}`}
+                </span>
+                {totalFxUnrealized !== null && (
+                  <span
+                    className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                      totalFxUnrealized >= 0
+                        ? 'bg-emerald-500/15 text-emerald-500'
+                        : 'bg-rose-500/15 text-rose-500'
+                    }`}
+                  >
+                    {isPrivacy
+                      ? '••••'
+                      : `${totalFxUnrealized >= 0 ? '+' : '−'}NT$${Math.abs(totalFxUnrealized).toLocaleString()}`}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* 信用卡帳單週期儀表板 */}
@@ -379,6 +447,203 @@ const WalletsView = React.memo(
               <span className="text-xs font-extrabold">新增帳戶</span>
             </button>
           </div>
+        </div>
+
+        {/* 外幣儲備（分批換匯均價 / 本身自有 / 即時匯率損益） */}
+        <div className="space-y-3 pt-1">
+          <div className="flex items-center justify-between gap-2 px-2">
+            <h3 className={`font-extrabold text-xs tracking-wider ${t.textM} flex items-center gap-1.5`}>
+              <Globe className="w-4 h-4 text-[#0EA5E9]" /> 外幣儲備
+            </h3>
+            <div className="flex items-center gap-1.5">
+              {fxItems.length > 0 && onRefreshFxRates && (
+                <button
+                  type="button"
+                  onClick={onRefreshFxRates}
+                  disabled={isRefreshingFxRates}
+                  className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[#0EA5E9]/10 text-[#0EA5E9] hover:bg-[#0EA5E9]/20 active:scale-95 transition-all disabled:opacity-50 flex items-center gap-1"
+                >
+                  <RefreshCw className={`w-3 h-3 ${isRefreshingFxRates ? 'animate-spin' : ''}`} />
+                  {isRefreshingFxRates ? '更新中...' : '更新匯率'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => updateUi({ modal: 'fx_reserve', selectedItem: null })}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-black ${t.primary} ${t.primaryBtnText} shadow-sm active:scale-95 transition-all flex items-center gap-1`}
+              >
+                <Plus className="w-3 h-3" /> 新增幣別
+              </button>
+            </div>
+          </div>
+
+          {fxItems.length === 0 ? (
+            <button
+              type="button"
+              onClick={() => updateUi({ modal: 'fx_reserve', selectedItem: null })}
+              className={`w-full p-6 rounded-[1.85rem] border-2 border-dashed ${t.border} ${t.cardInner} flex flex-col items-center justify-center gap-1.5 ${t.textM} hover:border-[#0EA5E9]/60 hover:text-[#0EA5E9] active:scale-[0.99] transition-all`}
+            >
+              <div className="w-11 h-11 rounded-2xl bg-[#0EA5E9]/10 text-[#0EA5E9] flex items-center justify-center mb-1">
+                <Globe className="w-5 h-5" />
+              </div>
+              <span className={`text-sm font-black ${t.text}`}>+ 新增外幣儲備</span>
+              <span className={`text-[11px] font-bold ${t.textM}`}>
+                記錄多次分批換匯均價與本身自有外幣
+              </span>
+            </button>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {fxItems.map((item) => {
+                const { summary } = item;
+                const flagCode = CURRENCY_COUNTRY_CODE[item.code] || 'un';
+                const hasPnl = summary.unrealizedDiffTwd !== null;
+                const isProfit = (summary.unrealizedDiffTwd || 0) >= 0;
+                const pillLabel =
+                  summary.exchangeCount > 0 && summary.ownedFreeQty > 0
+                    ? `${summary.exchangeCount} 批 · 含自有`
+                    : summary.exchangeCount > 0
+                      ? `${summary.exchangeCount} 批換匯`
+                      : summary.ownedCount > 0
+                        ? '本身自有'
+                        : '尚無紀錄';
+
+                return (
+                  <div
+                    key={item.code}
+                    onClick={() => updateUi({ modal: 'fx_reserve', selectedItem: { code: item.code } })}
+                    className={`hl-card p-4 sm:p-5 rounded-[1.85rem] border ${t.border} ${t.cardInner} relative overflow-hidden space-y-3 cursor-pointer hover:-translate-y-0.5 transition-all active:scale-[0.99]`}
+                  >
+                    <div
+                      className={`absolute -top-10 -right-10 w-28 h-28 rounded-full blur-[34px] pointer-events-none ${
+                        ui.isDark ? 'bg-[#0EA5E9]/10' : 'bg-[#0EA5E9]/10'
+                      }`}
+                    />
+                    <div className="flex items-center justify-between gap-2 relative z-10">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src={`https://flagcdn.com/w80/${flagCode}.png`}
+                          alt={item.code}
+                          className="w-10 h-10 rounded-full object-cover shadow-sm ring-1 ring-black/10 shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className={`font-black text-sm ${t.text} truncate`}>
+                              {getCurrencyUnitName(item.code)} · {item.code}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1 flex-wrap mt-0.5">
+                            <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#0EA5E9]/10 text-[#0EA5E9]">
+                              {pillLabel}
+                            </span>
+                            {summary.isOverdrawn && (
+                              <span className="inline-block text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500">
+                                不足
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          updateUi({ modal: 'fx_reserve', selectedItem: { code: item.code } });
+                        }}
+                        className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[10px] font-black border ${t.border} ${t.bg} text-[#0EA5E9] hover:brightness-95 active:scale-95 transition-all`}
+                      >
+                        + 記一筆
+                      </button>
+                    </div>
+
+                    <div className="flex items-end justify-between gap-2 relative z-10">
+                      <div className="min-w-0">
+                        <span
+                          className={`text-2xl font-black tracking-tight ${
+                            summary.isOverdrawn ? 'text-rose-500' : t.text
+                          } block truncate`}
+                        >
+                          {summary.isOverdrawn && !isPrivacy ? '−' : ''}
+                          {maskAmount(
+                            Math.abs(summary.holding).toLocaleString(undefined, { maximumFractionDigits: 2 }),
+                            isPrivacy
+                          )}{' '}
+                          <span className={`text-xs font-extrabold ${t.textM}`}>{item.code}</span>
+                        </span>
+                        <span
+                          className={`text-[11px] font-bold block mt-0.5 ${
+                            summary.isOverdrawn ? 'text-rose-500' : 'text-[#0EA5E9]'
+                          }`}
+                        >
+                          {summary.isOverdrawn
+                            ? '餘額不足，請補記換匯或自有'
+                            : summary.estTwdValue > 0
+                              ? isPrivacy
+                                ? '≈ NT$••••'
+                                : `≈ NT$${summary.estTwdValue.toLocaleString()}`
+                              : '點擊記錄換匯或自有數量'}
+                        </span>
+                        {summary.txSpendCount > 0 && (
+                          <span className={`text-[10px] font-bold ${t.textM} block mt-0.5`}>
+                            已扣消費{' '}
+                            {maskAmount(
+                              summary.spentFromTx.toLocaleString(undefined, { maximumFractionDigits: 2 }),
+                              isPrivacy
+                            )}{' '}
+                            {item.code}（{summary.txSpendCount} 筆）
+                          </span>
+                        )}
+                      </div>
+                      {hasPnl && (
+                        <span
+                          className={`shrink-0 inline-flex items-center gap-0.5 text-[10px] font-black px-2 py-0.5 rounded-full ${
+                            isProfit ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
+                          }`}
+                        >
+                          {isProfit ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                          {isPrivacy
+                            ? `••••`
+                            : `${isProfit ? '+' : '−'}${Math.abs(summary.unrealizedDiffTwd).toLocaleString()} (${isProfit ? '+' : ''}${summary.unrealizedDiffPct}%)`}
+                        </span>
+                      )}
+                    </div>
+
+                    <div
+                      className={`relative z-10 pt-2.5 border-t border-dashed ${
+                        ui.isDark ? 'border-white/10' : 'border-stone-200'
+                      } grid grid-cols-3 gap-1.5 text-center`}
+                    >
+                      <div>
+                        <span className={`text-[9px] font-bold ${t.textM} block`}>均匯率</span>
+                        <span className={`text-xs font-black ${t.primaryText}`}>
+                          {summary.avgRate > 0 ? summary.avgRate : '自有'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className={`text-[9px] font-bold ${t.textM} block`}>即時匯率</span>
+                        <span className="text-xs font-black text-[#0EA5E9]">
+                          {summary.marketRate > 0 ? summary.marketRate : '—'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className={`text-[9px] font-bold ${t.textM} block`}>
+                          {summary.costTwd > 0 ? '換匯成本' : '無成本自有'}
+                        </span>
+                        <span className={`text-xs font-black ${t.text} truncate block`}>
+                          {summary.costTwd > 0
+                            ? isPrivacy
+                              ? '••••'
+                              : mAmt(summary.costTwd.toLocaleString())
+                            : summary.ownedFreeQty > 0
+                              ? maskAmount(summary.ownedFreeQty.toLocaleString(), isPrivacy)
+                              : '—'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* 已封存帳戶 */}

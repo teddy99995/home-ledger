@@ -11,12 +11,14 @@ import {
   ArchiveRestore,
   List,
   Target,
-  Database
+  Database,
+  Globe
 } from 'lucide-react';
 import {
   getLocalYYYYMM,
   getLocalYYYYMMDD,
-  getLocalHHmm
+  getLocalHHmm,
+  resolveEffectiveTravelCurrencies
 } from '../../utils/formatters';
 import {
   getCol,
@@ -47,6 +49,7 @@ const EventForm = lazy(() => import('../forms/EventForm'));
 const GoalForm = lazy(() => import('../forms/GoalForm'));
 const FundForm = lazy(() => import('../forms/GoalForm').then((m) => ({ default: m.FundForm })));
 const FxCalcModal = lazy(() => import('../forms/FxCalcModal'));
+const FxReserveModal = lazy(() => import('../forms/FxReserveModal'));
 
 const getModalTitle = (ui) => {
   switch (ui.modal) {
@@ -60,6 +63,8 @@ const getModalTitle = (ui) => {
       return '選擇年份與月份';
     case 'fx_calc':
       return '外匯計算機';
+    case 'fx_reserve':
+      return ui.selectedItem?.code ? '外幣儲備管理' : '新增外幣儲備';
     case 'saving':
       return '新增存錢計畫';
     case 'bill':
@@ -119,6 +124,8 @@ const AppModals = React.memo(
     handleDeleteGlobalTag,
     handleOneClickPay,
     handleOneClickSaving,
+    handleSaveFxReserve,
+    handleDeleteFxReserve,
     handleRestoreJSON,
     handleImportCSV,
     setDismissedAlerts,
@@ -140,6 +147,12 @@ const AppModals = React.memo(
       settlement,
       activeAlerts
     } = stats;
+
+    const effectiveTravelCurrencies = resolveEffectiveTravelCurrencies(
+      settings,
+      data.fxReserves,
+      data.tx
+    );
 
     return (
       <div
@@ -166,6 +179,7 @@ const AppModals = React.memo(
               {ui.modal === 'backup' && <Database className="w-6 h-6 text-sky-500" />}
               {ui.modal === 'trash' && <ArchiveRestore className={`w-6 h-6 ${t.textM}`} />}
               {ui.modal === 'saving' && <Coins className={`w-6 h-6 ${t.textM}`} />}
+              {ui.modal === 'fx_reserve' && <Globe className="w-6 h-6 text-[#0EA5E9]" />}
               {getModalTitle(ui)}
             </h3>
             <button
@@ -187,6 +201,7 @@ const AppModals = React.memo(
                 templates={data.templates}
                 settings={settings}
                 allTxs={data.tx}
+                fxReserves={data.fxReserves || []}
                 allowContinue={true}
                 confirmFlow={confirmFlow}
                 promptAction={promptAction}
@@ -264,7 +279,7 @@ const AppModals = React.memo(
                   )}
                   {ui.modal === 'fx_calc' && (
                     <FxCalcModal
-                      currencies={settings.travelCurrencies || []}
+                      currencies={effectiveTravelCurrencies}
                       onQuickLog={({ currency, amount }) =>
                         updateUi({
                           modal: 'tx',
@@ -278,9 +293,32 @@ const AppModals = React.memo(
                       t={t}
                     />
                   )}
+                  {ui.modal === 'fx_reserve' && (
+                    <FxReserveModal
+                      reserve={
+                        ui.selectedItem?.code
+                          ? (data.fxReserves || []).find((r) => (r.code || r.id) === ui.selectedItem.code) || null
+                          : null
+                      }
+                      allReserves={data.fxReserves || []}
+                      allTxs={data.tx || []}
+                      onSelectReserve={(code) => updateUi({ selectedItem: code ? { code } : null })}
+                      onSaveReserve={handleSaveFxReserve}
+                      onDeleteReserve={handleDeleteFxReserve}
+                      confirmFlow={confirmFlow}
+                      showToast={showToast}
+                      t={t}
+                      ui={ui}
+                    />
+                  )}
                   {ui.modal === 'settings' && (
                     <SettingsForm
                       settings={settings}
+                      fxReserves={data.fxReserves || []}
+                      allTxs={data.tx || []}
+                      onOpenFxReserve={(code) =>
+                        updateUi({ modal: 'fx_reserve', selectedItem: code ? { code } : null })
+                      }
                       onSave={(s) =>
                         doAction(
                           () => setDoc(getDocRef('shared_settings', 'main'), s, { merge: true }),

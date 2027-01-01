@@ -50,6 +50,7 @@ export function useLedgerData({ showToast }) {
     tags: [],
     recurringRules: [],
     templates: [],
+    fxReserves: [],
     categories: DEFAULT_CATEGORIES
   }));
 
@@ -269,6 +270,22 @@ export function useLedgerData({ showToast }) {
           }));
         },
         onSnapErr('events')
+      ),
+      onSnapshot(
+        getCol('shared_fx_reserves'),
+        (snap) => {
+          setData((p) => ({
+            ...p,
+            fxReserves: snap.docs
+              .map((d) => ({ id: d.id, ...d.data() }))
+              .sort(
+                (a, b) =>
+                  (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0) ||
+                  String(a.code || a.id || '').localeCompare(String(b.code || b.id || ''))
+              )
+          }));
+        },
+        onSnapErr('fx_reserves')
       )
     ];
 

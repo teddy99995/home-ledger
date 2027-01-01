@@ -51,10 +51,15 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
       ui.filterMaxAmount
   );
 
+  const monthTxs = useMemo(
+    () => data.tx.filter((tx) => tx.month === cMonth),
+    [data.tx, cMonth]
+  );
+
   const mTx = useMemo(() => {
     if (settings.travelMode && travelTxs) return travelTxs;
-    return data.tx.filter((tx) => tx.month === cMonth);
-  }, [data.tx, cMonth, travelTxs, settings.travelMode]);
+    return monthTxs;
+  }, [monthTxs, travelTxs, settings.travelMode]);
 
   const yTx = useMemo(
     () => data.tx.filter((tx) => tx.date?.startsWith(cYear)),
@@ -68,11 +73,13 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
 
   const baseTxs =
     ui.tab === 'stats'
-      ? ui.statsView === 'month' || ui.statsView === 'calendar'
-        ? mTx
-        : ui.statsView === 'year'
-          ? yTx
-          : cTx
+      ? ui.statsView === 'calendar'
+        ? monthTxs
+        : ui.statsView === 'month'
+          ? mTx
+          : ui.statsView === 'year'
+            ? yTx
+            : cTx
       : mTx;
 
   const filteredBaseTxs = useMemo(() => {

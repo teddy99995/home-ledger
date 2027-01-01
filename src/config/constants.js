@@ -30,16 +30,105 @@ export const CURRENCY_COUNTRY_CODE = {
   SGD: 'sg',
   MYR: 'my',
   VND: 'vn',
-  AED: 'ae'
+  AED: 'ae',
+  CHF: 'ch',
+  CAD: 'ca',
+  NZD: 'nz'
+};
+
+export const CURRENCY_UNIT_NAME = {
+  JPY: '日圓',
+  USD: '美元',
+  EUR: '歐元',
+  KRW: '韓元',
+  HKD: '港幣',
+  THB: '泰銖',
+  GBP: '英鎊',
+  AUD: '澳幣',
+  CNY: '人民幣',
+  SGD: '新幣',
+  MYR: '馬幣',
+  VND: '越南盾',
+  AED: '迪拉姆',
+  EGP: '埃及鎊',
+  CHF: '瑞郎',
+  CAD: '加幣',
+  NZD: '紐幣'
 };
 
 export const getCurrencyName = (code) =>
   POPULAR_CURRENCIES.find((c) => c.code === code)?.name || code;
 
+export const getCurrencyUnitName = (code) =>
+  CURRENCY_UNIT_NAME[code] || code;
+
 export const getCurrencyLabel = (code) => {
   if (code === 'TWD') return '台灣 (TWD)';
   const name = getCurrencyName(code);
   return name && name !== code ? `${name} (${code})` : code;
+};
+
+export const resolveCurrencyCode = (raw) => {
+  const cleaned = String(raw || '').trim().toUpperCase();
+  if (!cleaned) return '';
+  if (/^[A-Z]{3}$/.test(cleaned)) return cleaned;
+  const map = [
+    ['日圓', 'JPY'],
+    ['日幣', 'JPY'],
+    ['日', 'JPY'],
+    ['JPY', 'JPY'],
+    ['美金', 'USD'],
+    ['美元', 'USD'],
+    ['美', 'USD'],
+    ['USD', 'USD'],
+    ['歐元', 'EUR'],
+    ['歐', 'EUR'],
+    ['EUR', 'EUR'],
+    ['韓元', 'KRW'],
+    ['韓幣', 'KRW'],
+    ['韓', 'KRW'],
+    ['KRW', 'KRW'],
+    ['港幣', 'HKD'],
+    ['港', 'HKD'],
+    ['HKD', 'HKD'],
+    ['泰銖', 'THB'],
+    ['泰', 'THB'],
+    ['THB', 'THB'],
+    ['英鎊', 'GBP'],
+    ['英', 'GBP'],
+    ['GBP', 'GBP'],
+    ['澳幣', 'AUD'],
+    ['澳', 'AUD'],
+    ['AUD', 'AUD'],
+    ['人民幣', 'CNY'],
+    ['中', 'CNY'],
+    ['CNY', 'CNY'],
+    ['新幣', 'SGD'],
+    ['新', 'SGD'],
+    ['SGD', 'SGD'],
+    ['馬幣', 'MYR'],
+    ['馬', 'MYR'],
+    ['MYR', 'MYR'],
+    ['越南盾', 'VND'],
+    ['越', 'VND'],
+    ['VND', 'VND'],
+    ['埃及鎊', 'EGP'],
+    ['埃', 'EGP'],
+    ['EGP', 'EGP'],
+    ['瑞郎', 'CHF'],
+    ['瑞', 'CHF'],
+    ['CHF', 'CHF'],
+    ['加幣', 'CAD'],
+    ['加', 'CAD'],
+    ['CAD', 'CAD'],
+    ['紐幣', 'NZD'],
+    ['紐', 'NZD'],
+    ['NZD', 'NZD']
+  ];
+  for (const [k, code] of map) {
+    if (cleaned.includes(k)) return code;
+  }
+  return cleaned;
 };
 
 // 預設家庭帳本分類設定
@@ -256,17 +345,17 @@ export const getTheme = (isDark, travelMode = false, palette = 'milktea') => {
   if (travelMode) {
     theme = {
       ...theme,
-      bg: isDark ? 'bg-[#0B101E]' : 'bg-[#E0F2FE]',
-      cardInner: isDark ? 'bg-[#172033]' : 'bg-[#FFFFFF]',
+      bg: isDark ? 'bg-[#0E1522]' : 'bg-[#F0F7FC]',
+      cardInner: isDark ? 'bg-[#162032]' : 'bg-[#FFFFFF]',
       primary: isDark ? 'bg-[#0EA5E9]' : 'bg-[#0284C7]',
-      primaryText: isDark ? 'text-[#0EA5E9]' : 'text-[#0284C7]',
-      hoverPrimaryText: isDark ? 'hover:text-[#0EA5E9]' : 'hover:text-[#0284C7]',
-      groupHoverPrimaryText: isDark ? 'group-hover:text-[#0EA5E9]' : 'group-hover:text-[#0284C7]',
+      primaryText: isDark ? 'text-[#38BDF8]' : 'text-[#0284C7]',
+      hoverPrimaryText: isDark ? 'hover:text-[#38BDF8]' : 'hover:text-[#0284C7]',
+      groupHoverPrimaryText: isDark ? 'group-hover:text-[#38BDF8]' : 'group-hover:text-[#0284C7]',
       primaryBtnText: 'text-white',
-      border: isDark ? 'border-[#1E293B]' : 'border-[#BAE6FD]',
-      bgHex: isDark ? '#0B101E' : '#E0F2FE',
+      border: isDark ? 'border-[#23324A]' : 'border-[#D5E8F6]',
+      bgHex: isDark ? '#0E1522' : '#F0F7FC',
       accentHex: isDark ? '#0EA5E9' : '#0284C7',
-      borderHex: isDark ? '#1E293B' : '#BAE6FD'
+      borderHex: isDark ? '#23324A' : '#D5E8F6'
     };
   }
 

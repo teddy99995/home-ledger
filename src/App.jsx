@@ -112,6 +112,7 @@ export default function App() {
   const [aiAnalysis, setAiAnalysis] = useState('');
   const [isAiQaLoading, setIsAiQaLoading] = useState(false);
   const [aiQaAnswer, setAiQaAnswer] = useState('');
+  const [isRefreshingFxRates, setIsRefreshingFxRates] = useState(false);
 
   const updateUi = useCallback((updates) => {
     if (PAGE_RESET_KEYS.some((k) => Object.prototype.hasOwnProperty.call(updates, k))) {
@@ -857,6 +858,115 @@ export default function App() {
     [user, showToast, updateUi]
   );
 
+  // 外幣儲備管理（多次分批換匯 / 本身自有 / 即時匯率更新）
+  const handleSaveFxReserve = useCallback(
+    async (code, payload, { isNew = false, successMsg } = {}) => {
+      const cleanCode = String(code || '').trim().toUpperCase();
+      if (!cleanCode) return false;
+      const sanitized = { ...payload, code: cleanCode };
+      Object.keys(sanitized).forEach((k) => {
+        if (sanitized[k] === undefined) delete sanitized[k];
+      });
+      try {
+        await setDoc(
+          getDocRef('shared_fx_reserves', cleanCode),
+          {
+            ...sanitized,
+            ...(isNew ? { createdAt: serverTimestamp() } : {}),
+            updatedAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+        hapticSuccess();
+        if (successMsg) showToast(successMsg);
+        return true;
+      } catch (err) {
+        showToast(`外幣儲備儲存失敗：${err.message}`, 'error');
+        return false;
+      }
+    },
+    [showToast]
+  );
+
+  const handleDeleteFxReserve = useCallback(
+    async (code) => {
+      try {
+        await deleteDoc(getDocRef('shared_fx_reserves', code));
+        updateUi({ modal: null, selectedItem: null });
+        showToast(`已刪除 ${code} 外幣儲備`);
+      } catch (err) {
+        showToast(`刪除失敗：${err.message}`, 'error');
+      }
+    },
+    [showToast, updateUi]
+  );
+
+  const handleRefreshFxReserveRates = useCallback(async () => {
+    const list = data.fxReserves || [];
+    if (list.length === 0 || isRefreshingFxRates) return;
+    setIsRefreshingFxRates(true);
+    try {
+      const todayStr = getLocalYYYYMMDD(new Date());
+      const results = await Promise.all(
+        list.map(async (r) => {
+          const code = r.code || r.id;
+          if (!code) return null;
+          try {
+            const res = await fetch(`https://open.er-api.com/v6/latest/${code}`);
+            const json = await res.json();
+            if (json.result === 'success' && json.rates?.TWD) {
+              return {
+                code,
+                marketRate: Number(json.rates.TWD.toFixed(4))
+              };
+            }
+          } catch {
+            // 忽略單一幣別抓取失敗
+          }
+          return null;
+        })
+      );
+      const valid = results.filter(Boolean);
+      if (valid.length === 0) {
+        showToast('取得即時匯率失敗，請檢查網路連線', 'error');
+        return;
+      }
+      await commitInBatches(
+        valid.map((item) => ({
+          type: 'set',
+          ref: getDocRef('shared_fx_reserves', item.code),
+          data: {
+            marketRate: item.marketRate,
+            marketRateUpdatedAt: todayStr,
+            updatedAt: serverTimestamp()
+          },
+          options: { merge: true }
+        }))
+      );
+      hapticSuccess();
+      showToast(`已更新 ${valid.length} 種外幣即時匯率`);
+    } catch (err) {
+      showToast(`更新匯率失敗：${err.message}`, 'error');
+    } finally {
+      setIsRefreshingFxRates(false);
+    }
+  }, [data.fxReserves, isRefreshingFxRates, showToast]);
+
+  const handleEndTravelMode = useCallback(() => {
+    confirmFlow(
+      '確定結束旅行模式並回到日常帳本嗎？\n（外幣儲備剩餘金額已自動結算並保留）',
+      async () => {
+        try {
+          await setDoc(getDocRef('shared_settings', 'main'), { travelMode: false }, { merge: true });
+          showToast('已結束旅行模式，外幣儲備餘額已保留');
+        } catch (err) {
+          showToast(`操作失敗：${err.message}`, 'error');
+        }
+      },
+      { confirmText: '結束旅程', tone: 'primary' }
+    );
+  }, [confirmFlow, showToast]);
+
   const rootFontSize =
     settings.uiFontSize === 'sm' ? '14px' : settings.uiFontSize === 'lg' ? '18px' : '16px';
   const hour = new Date().getHours();
@@ -938,8 +1048,12 @@ export default function App() {
           <header
             className={`sticky top-0 px-3 sm:px-6 pt-safe pb-3.5 flex justify-between items-center gap-2 z-30 transition-all ${
               ui.isDark
-                ? 'bg-gradient-to-b from-[#14171F]/95 to-[#14171F]/80 border-b border-white/5 shadow-[0_4px_30px_rgba(0,0,0,0.5)]'
-                : 'bg-gradient-to-b from-white/95 to-white/80 border-b border-white/50 shadow-[0_4px_30px_rgba(0,0,0,0.03)]'
+                ? settings.travelMode
+                  ? 'bg-gradient-to-b from-[#0E1522]/95 to-[#0E1522]/80 border-b border-[#38BDF8]/15 shadow-[0_4px_30px_rgba(0,0,0,0.5)]'
+                  : 'bg-gradient-to-b from-[#14171F]/95 to-[#14171F]/80 border-b border-white/5 shadow-[0_4px_30px_rgba(0,0,0,0.5)]'
+                : settings.travelMode
+                  ? 'bg-gradient-to-b from-[#F0F7FC]/95 to-[#F0F7FC]/85 border-b border-[#D5E8F6]/80 shadow-[0_4px_30px_rgba(2,132,199,0.06)]'
+                  : 'bg-gradient-to-b from-white/95 to-white/80 border-b border-white/50 shadow-[0_4px_30px_rgba(0,0,0,0.03)]'
             } backdrop-blur-2xl`}
           >
             {!ui.isDark && (
@@ -1055,6 +1169,7 @@ export default function App() {
                   data={data}
                   activeAccounts={activeAccounts}
                   mTx={mTx}
+                  filteredBaseTxs={filteredBaseTxs}
                   hStats={hStats}
                   prevMonthStats={prevMonthStats}
                   fourSteps={fourSteps}
@@ -1065,6 +1180,7 @@ export default function App() {
                   setCurrentPage={setCurrentPage}
                   handleOpenTx={handleOpenTx}
                   onDuplicateTx={handleDuplicateTx}
+                  onEndTravelMode={handleEndTravelMode}
                   confirmDel={confirmDel}
                   confirmFlow={confirmFlow}
                   onDeleteTx={handleSoftDeleteTx}
@@ -1084,6 +1200,9 @@ export default function App() {
                   activeAccounts={activeAccounts}
                   accBal={accBal}
                   totalAssets={totalAssets}
+                  fxReserves={data.fxReserves}
+                  onRefreshFxRates={handleRefreshFxReserveRates}
+                  isRefreshingFxRates={isRefreshingFxRates}
                   handleOneClickPay={handleOneClickPay}
                   handleOneClickSaving={handleOneClickSaving}
                   confirmAction={confirmAction}
@@ -1193,7 +1312,13 @@ export default function App() {
                   onClick={() => handleOpenTx(null)}
                   aria-label="新增記帳"
                   className={`relative h-[70px] w-[70px] ${t.primary} ${t.primaryBtnText} rounded-full flex items-center justify-center shadow-[0_12px_28px_-6px_rgba(0,0,0,0.35)] active:scale-90 transition-all duration-200 border-[5px] ${
-                    ui.isDark ? 'border-[#14171F]' : 'border-[#FBF8F3]'
+                    ui.isDark
+                      ? settings.travelMode
+                        ? 'border-[#0E1522]'
+                        : 'border-[#14171F]'
+                      : settings.travelMode
+                        ? 'border-[#F0F7FC]'
+                        : 'border-[#FBF8F3]'
                   } hover:scale-105 hover:rotate-90 z-10 overflow-hidden`}
                 >
                   <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-white/30 to-transparent rounded-t-full" />
@@ -1204,8 +1329,12 @@ export default function App() {
               <nav
                 className={`w-full ${
                   ui.isDark
-                    ? 'bg-[#1E2230]/80 border-white/[0.06] shadow-[0_20px_40px_-12px_rgba(0,0,0,0.7)]'
-                    : 'bg-white/75 border-white/70 shadow-[0_20px_40px_-14px_rgba(63,51,40,0.25)]'
+                    ? settings.travelMode
+                      ? 'bg-[#162032]/85 border-[#38BDF8]/15 shadow-[0_20px_40px_-12px_rgba(0,0,0,0.7)]'
+                      : 'bg-[#1E2230]/80 border-white/[0.06] shadow-[0_20px_40px_-12px_rgba(0,0,0,0.7)]'
+                    : settings.travelMode
+                      ? 'bg-white/80 border-[#D5E8F6]/80 shadow-[0_20px_40px_-14px_rgba(2,132,199,0.14)]'
+                      : 'bg-white/75 border-white/70 shadow-[0_20px_40px_-14px_rgba(63,51,40,0.25)]'
                 } backdrop-blur-2xl backdrop-saturate-150 border px-3 sm:px-5 flex justify-between items-center h-[72px] rounded-[2.25rem] transition-all duration-500 relative overflow-hidden`}
               >
                 <div
@@ -1290,6 +1419,8 @@ export default function App() {
             handleDeleteGlobalTag={handleDeleteGlobalTag}
             handleOneClickPay={handleOneClickPay}
             handleOneClickSaving={handleOneClickSaving}
+            handleSaveFxReserve={handleSaveFxReserve}
+            handleDeleteFxReserve={handleDeleteFxReserve}
             handleRestoreJSON={handleRestoreJSON}
             handleImportCSV={handleImportCSV}
             setDismissedAlerts={setDismissedAlerts}

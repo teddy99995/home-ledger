@@ -11,10 +11,16 @@ import {
   Loader2,
   Save,
   Keyboard,
-  Calendar
+  Calendar,
+  Link2
 } from 'lucide-react';
 import { getCurrencyName } from '../../config/constants';
-import { getLocalYYYYMMDD, getLocalHHmm, safeEvaluateMath } from '../../utils/formatters';
+import {
+  getLocalYYYYMMDD,
+  getLocalHHmm,
+  safeEvaluateMath,
+  resolveEffectiveTravelCurrencies
+} from '../../utils/formatters';
 import { hapticTap } from '../../utils/haptics';
 import { hasGeminiKey, parseReceiptImage } from '../../services/ai';
 
@@ -52,6 +58,7 @@ const TxForm = React.memo(
     templates,
     settings,
     allTxs = [],
+    fxReserves = [],
     allowContinue = false,
     confirmFlow = null,
     promptAction = null,
@@ -67,9 +74,10 @@ const TxForm = React.memo(
     mTx
   }) => {
     const isEdit = Boolean(initialData?.id);
-    const safeTravelCurrencies =
-      settings.travelCurrencies ||
-      (settings.travelCurrency ? [{ code: settings.travelCurrency, rate: settings.travelRate }] : []);
+    const safeTravelCurrencies = useMemo(
+      () => resolveEffectiveTravelCurrencies(settings, fxReserves, allTxs),
+      [settings, fxReserves, allTxs]
+    );
 
     const [currency, setCurrency] = useState(() => {
       const targetType = initialData?.type || 'expense';
@@ -105,6 +113,12 @@ const TxForm = React.memo(
         return safeTravelCurrencies[0].code;
       }
       return 'TWD';
+    });
+
+    const [deductFromReserve, setDeductFromReserve] = useState(() => {
+      if (isEdit) return Boolean(initialData?.foreignCurrency?.deductFromReserve);
+      const target = safeTravelCurrencies.find((c) => c.code === currency);
+      return Boolean(target?.linkedReserve);
     });
 
     const [data, setData] = useState(() => {
@@ -200,6 +214,10 @@ const TxForm = React.memo(
 
     const handleSelectCurrency = (code) => {
       setCurrency(code);
+      if (!isEdit) {
+        const target = safeTravelCurrencies.find((c) => c.code === code);
+        setDeductFromReserve(Boolean(target?.linkedReserve));
+      }
       try {
         localStorage.setItem('homeLedgerLastCurrency', code);
       } catch {
@@ -269,6 +287,16 @@ const TxForm = React.memo(
         ? safeTravelCurrencies.find((x) => x.code === currency) || null
         : null;
     const previewTwdAmount = activeCurrencyObj ? Math.round(currentTotalAmount * activeCurrencyObj.rate) : null;
+    const currentReserveHolding = activeCurrencyObj?.reserveSummary?.holding ?? 0;
+    const editPrevDeducted =
+      isEdit &&
+      initialData?.type === 'expense' &&
+      initialData?.foreignCurrency?.deductFromReserve === true &&
+      String(initialData?.foreignCurrency?.code || '').toUpperCase() === activeCurrencyObj?.code
+        ? Number(initialData.foreignCurrency.amount) || 0
+        : 0;
+    const reserveBeforeThisTx = Number((currentReserveHolding + editPrevDeducted).toFixed(2));
+    const projectedReserveAfter = Number((reserveBeforeThisTx - currentTotalAmount).toFixed(2));
 
     const handleKey = (k) => {
       hapticTap();
@@ -332,7 +360,8 @@ const TxForm = React.memo(
           code: activeCurrencyObj.code,
           amount: currentTotalAmount,
           rate: activeCurrencyObj.rate,
-          twdAmount: finalAmount
+          twdAmount: finalAmount,
+          deductFromReserve: Boolean(deductFromReserve && activeCurrencyObj.linkedReserve)
         };
         const cleanNote = (nextNote || '').replace(/^\[[^\]]+\s[A-Z]{3}\s[\d.]+\]\s*/, '');
         nextNote = `[${cName} ${activeCurrencyObj.code} ${amtStr}] ${cleanNote}`.trim();
@@ -659,6 +688,7 @@ const TxForm = React.memo(
                           if (!isEdit && settings.travelMode && data.type === 'expense' && safeTravelCurrencies.length > 0) {
                             if (a.isCredit) {
                               setCurrency('TWD');
+                              setDeductFromReserve(false);
                             } else if (currency === 'TWD') {
                               let preferred = safeTravelCurrencies[0].code;
                               try {
@@ -670,6 +700,8 @@ const TxForm = React.memo(
                                 // 忽略 storage 例外
                               }
                               setCurrency(preferred);
+                              const target = safeTravelCurrencies.find((c) => c.code === preferred);
+                              setDeductFromReserve(Boolean(target?.linkedReserve));
                             }
                           }
                         }}
@@ -1034,6 +1066,41 @@ const TxForm = React.memo(
                   {getCurrencyName(c.code)} ({c.code})
                 </button>
               ))}
+            </div>
+          )}
+
+          {activeCurrencyObj?.linkedReserve && (
+            <div className="px-5 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  setDeductFromReserve((v) => !v);
+                }}
+                className={`w-full px-3 py-2 rounded-xl border text-[11px] font-bold flex items-center justify-between flex-wrap gap-x-2 gap-y-0.5 transition-all active:scale-[0.99] ${
+                  deductFromReserve
+                    ? projectedReserveAfter < 0
+                      ? 'border-rose-500/40 bg-rose-500/10 text-rose-500'
+                      : 'border-[#0EA5E9]/40 bg-[#0EA5E9]/10 text-[#0EA5E9]'
+                    : `${t.bg} ${t.border} ${t.textM}`
+                }`}
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <Link2 className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {deductFromReserve
+                      ? `扣除 ${activeCurrencyObj.code} 儲備`
+                      : `不扣除 ${activeCurrencyObj.code} 儲備（點此開啟）`}
+                  </span>
+                </span>
+                {deductFromReserve && (
+                  <span className="shrink-0 font-black">
+                    {currentTotalAmount > 0
+                      ? `剩餘 ${reserveBeforeThisTx.toLocaleString(undefined, { maximumFractionDigits: 2 })} → ${projectedReserveAfter.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${activeCurrencyObj.code}`
+                      : `剩餘 ${reserveBeforeThisTx.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${activeCurrencyObj.code}`}
+                  </span>
+                )}
+              </button>
             </div>
           )}
 

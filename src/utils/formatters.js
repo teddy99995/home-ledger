@@ -208,3 +208,189 @@ export const calcCreditCardSummary = (card, allTxs = [], today = new Date()) => 
 export const PRIVACY_MASK = '••••';
 export const maskAmount = (formatted, isPrivacy) => (isPrivacy ? PRIVACY_MASK : formatted);
 
+// 計算外幣儲備持有總額、移動加權平均匯率（無成本之本身自有外幣不稀釋換匯均價）、自動扣減旅行消費與未實現匯兌損益
+export const calcFxReserveSummary = (reserve, allTxs = []) => {
+  const code = String(reserve?.code || reserve?.id || '').trim().toUpperCase();
+  const rawRecords = Array.isArray(reserve?.records) ? reserve.records : [];
+
+  // 收集有勾選「從外幣儲備扣除」的記帳支出（刪除或取消勾選後自動恢復餘額）
+  const linkedSpends = [];
+  if (code && Array.isArray(allTxs) && allTxs.length > 0) {
+    allTxs.forEach((tx) => {
+      if (
+        tx?.type === 'expense' &&
+        !tx?.isDeleted &&
+        tx?.foreignCurrency?.deductFromReserve === true &&
+        String(tx.foreignCurrency.code || '').toUpperCase() === code &&
+        Number(tx.foreignCurrency.amount) > 0
+      ) {
+        linkedSpends.push({
+          id: `tx_${tx.id}`,
+          txId: tx.id,
+          kind: 'tx_spend',
+          foreignAmt: Number(tx.foreignCurrency.amount),
+          rate: Number(tx.foreignCurrency.rate) || 0,
+          twdAmt: Number(tx.amount) || 0,
+          date: tx.date || '',
+          note: String(tx.note || '').replace(/^\[[^\]]+\s[A-Z]{3}\s[\d.]+\]\s*/, '').trim(),
+          category: tx.category || '',
+          createdAt: tx.createdAt?.toMillis?.() || Number(tx.createdAt) || 0
+        });
+      }
+    });
+  }
+
+  const combined = [...rawRecords, ...linkedSpends];
+  const isInflow = (k) => k === 'exchange' || k === 'owned';
+  const sorted = combined.sort((a, b) => {
+    const da = a?.date || '';
+    const db = b?.date || '';
+    if (da !== db) return da.localeCompare(db);
+    // 同日先計入換匯／自有，再計入提取／消費，避免同日機場換匯立即消費誤判透支
+    const pa = isInflow(a?.kind) ? 0 : 1;
+    const pb = isInflow(b?.kind) ? 0 : 1;
+    if (pa !== pb) return pa - pb;
+    return (Number(a?.createdAt) || 0) - (Number(b?.createdAt) || 0);
+  });
+
+  let holding = 0;
+  let costedQty = 0;
+  let costTwd = 0;
+  let ownedFreeQty = 0;
+  let exchangeCount = 0;
+  let ownedCount = 0;
+  let withdrawCount = 0;
+  let txSpendCount = 0;
+  let spentFromTx = 0;
+
+  sorted.forEach((r) => {
+    const amt = Number(r?.foreignAmt) || 0;
+    if (amt <= 0) return;
+    const rate = Number(r?.rate) || 0;
+    const twd = Number(r?.twdAmt) || (rate > 0 ? Math.round(amt * rate) : 0);
+
+    if (r.kind === 'exchange') {
+      exchangeCount += 1;
+      holding += amt;
+      if (twd > 0) {
+        costedQty += amt;
+        costTwd += twd;
+      } else {
+        ownedFreeQty += amt;
+      }
+    } else if (r.kind === 'owned') {
+      ownedCount += 1;
+      holding += amt;
+      if (twd > 0) {
+        costedQty += amt;
+        costTwd += twd;
+      } else {
+        ownedFreeQty += amt;
+      }
+    } else if (r.kind === 'withdraw' || r.kind === 'tx_spend') {
+      if (r.kind === 'tx_spend') {
+        txSpendCount += 1;
+        spentFromTx += amt;
+      } else {
+        withdrawCount += 1;
+      }
+      if (holding > 0) {
+        const actualCovered = Math.min(amt, holding);
+        const ratio = actualCovered / holding;
+        costTwd -= costTwd * ratio;
+        costedQty -= costedQty * ratio;
+        ownedFreeQty -= ownedFreeQty * ratio;
+      }
+      holding -= amt;
+      if (holding <= 1e-6) {
+        costedQty = 0;
+        costTwd = 0;
+        ownedFreeQty = 0;
+        if (Math.abs(holding) < 1e-6) holding = 0;
+      }
+    }
+  });
+
+  const safeHolding = Number(holding.toFixed(2));
+  const safeCostedQty = Number(costedQty.toFixed(2));
+  const safeOwnedFreeQty = Number(ownedFreeQty.toFixed(2));
+  const roundedCostTwd = Math.round(costTwd);
+  const avgRate = safeCostedQty > 0 ? Number((costTwd / safeCostedQty).toFixed(4)) : 0;
+  const marketRate = Number(reserve?.marketRate) || 0;
+  const effectiveRate = marketRate > 0 ? marketRate : avgRate;
+  const estTwdValue = safeHolding > 0 && effectiveRate > 0 ? Math.round(safeHolding * effectiveRate) : 0;
+  const hasPnl = avgRate > 0 && marketRate > 0 && safeCostedQty > 0;
+  const unrealizedDiffTwd = hasPnl ? Math.round(safeCostedQty * marketRate) - roundedCostTwd : null;
+  const unrealizedDiffPct = hasPnl ? Number((((marketRate - avgRate) / avgRate) * 100).toFixed(1)) : null;
+
+  const sortedLinkedSpends = [...linkedSpends].sort((a, b) => {
+    const da = a.date || '';
+    const db = b.date || '';
+    if (da !== db) return db.localeCompare(da);
+    return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+  });
+
+  return {
+    holding: safeHolding,
+    costedQty: safeCostedQty,
+    ownedFreeQty: safeOwnedFreeQty,
+    costTwd: roundedCostTwd,
+    avgRate,
+    marketRate,
+    effectiveRate,
+    estTwdValue,
+    unrealizedDiffTwd,
+    unrealizedDiffPct,
+    exchangeCount,
+    ownedCount,
+    withdrawCount,
+    txSpendCount,
+    spentFromTx: Number(spentFromTx.toFixed(2)),
+    linkedSpends: sortedLinkedSpends,
+    isOverdrawn: safeHolding < 0,
+    recordCount: rawRecords.length
+  };
+};
+
+// 解析旅行模式實際生效幣別清單（若幣別存在於外幣儲備，自動套用儲備即時均價與連結資訊）
+export const resolveEffectiveTravelCurrencies = (settings, fxReserves = [], allTxs = []) => {
+  const reserveMap = new Map();
+  (fxReserves || []).forEach((r) => {
+    const code = String(r?.code || r?.id || '').trim().toUpperCase();
+    if (!code) return;
+    reserveMap.set(code, {
+      reserve: r,
+      summary: calcFxReserveSummary(r, allTxs)
+    });
+  });
+
+  const rawList =
+    settings?.travelCurrencies ||
+    (settings?.travelCurrency ? [{ code: settings.travelCurrency, rate: settings.travelRate }] : []);
+
+  return rawList.map((c) => {
+    const code = String(c?.code || '').trim().toUpperCase();
+    const resEntry = reserveMap.get(code) || null;
+    if (resEntry) {
+      return {
+        ...c,
+        code,
+        rate: resEntry.summary.avgRate || resEntry.summary.marketRate || Number(c?.rate) || 1,
+        linkedReserve: true,
+        reserveSummary: resEntry.summary,
+        reserve: resEntry.reserve
+      };
+    }
+    return {
+      ...c,
+      code,
+      rate: Number(c?.rate) || 1,
+      linkedReserve: false,
+      reserveSummary: null,
+      reserve: null
+    };
+  });
+};
+
+
+

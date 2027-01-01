@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Globe,
   Loader2,
@@ -10,14 +10,19 @@ import {
   Target,
   Database,
   RefreshCw,
-  Check
+  Check,
+  Link2
 } from 'lucide-react';
 import { DEFAULT_SETTINGS, THEME_PALETTES } from '../../config/constants';
+import { calcFxReserveSummary } from '../../utils/formatters';
 import { ToggleSwitch } from '../common/UI';
 
 const SettingsForm = React.memo(
   ({
     settings,
+    fxReserves = [],
+    allTxs = [],
+    onOpenFxReserve,
     onSave,
     onRecurring,
     onCategories,
@@ -38,6 +43,16 @@ const SettingsForm = React.memo(
     const [expandedCurr, setExpandedCurr] = useState(null);
     const [batchDraft, setBatchDraft] = useState({ foreignAmt: '', rate: '', twdAmt: '' });
     const isDark = Boolean(t.isDark);
+
+    const reserveMap = useMemo(() => {
+      const map = new Map();
+      (fxReserves || []).forEach((r) => {
+        const code = String(r?.code || r?.id || '').trim().toUpperCase();
+        if (!code) return;
+        map.set(code, { reserve: r, summary: calcFxReserveSummary(r, allTxs) });
+      });
+      return map;
+    }, [fxReserves, allTxs]);
 
     const POPULAR_CURRENCIES = [
       { code: 'JPY', label: '🇯🇵 日圓' },
@@ -171,7 +186,8 @@ const SettingsForm = React.memo(
       try {
         const updated = await Promise.all(
           list.map(async (item) => {
-            // 若該幣別已建立分批換匯紀錄，保留實際加權平均換匯成本，不被市場匯率覆蓋
+            // 若該幣別已連動外幣儲備或建立分批換匯紀錄，保留實際加權平均換匯成本，不被市場匯率覆蓋
+            if (reserveMap.has(String(item.code || '').toUpperCase())) return item;
             if (item.exchanges && item.exchanges.length > 0) return item;
             try {
               const res = await fetch(`https://open.er-api.com/v6/latest/${item.code}`);
@@ -290,7 +306,34 @@ const SettingsForm = React.memo(
             </span>
             <ToggleSwitch
               checked={s.travelMode}
-              onChange={(val) => setS({ ...s, travelMode: val })}
+              onChange={(val) => {
+                if (val) {
+                  const existing = s.travelCurrencies || [];
+                  if (existing.length === 0 && (fxReserves || []).length > 0) {
+                    const usable = (fxReserves || [])
+                      .map((r) => ({
+                        code: String(r.code || r.id || '').trim().toUpperCase(),
+                        summary: calcFxReserveSummary(r, allTxs)
+                      }))
+                      .filter((x) => x.code && x.summary.holding > 0);
+                    if (usable.length > 0) {
+                      setS((prev) => ({
+                        ...prev,
+                        travelMode: true,
+                        travelCurrencies: usable.map(({ code, summary }) => ({
+                          code,
+                          rate: summary.avgRate || summary.marketRate || 1,
+                          cashBudget: summary.holding,
+                          exchanges: []
+                        }))
+                      }));
+                      showToast?.('已自動連結外幣儲備至旅行模式');
+                      return;
+                    }
+                  }
+                }
+                setS((prev) => ({ ...prev, travelMode: val }));
+              }}
               isDark={isDark}
               activeClass="bg-[#0EA5E9]"
             />
@@ -357,6 +400,61 @@ const SettingsForm = React.memo(
                 })}
               </div>
 
+              {/* 從外幣儲備快速帶入 */}
+              {(() => {
+                const usableReserves = (fxReserves || [])
+                  .map((r) => ({ code: String(r.code || r.id || '').trim().toUpperCase(), summary: calcFxReserveSummary(r, allTxs) }))
+                  .filter((x) => x.code && x.summary.holding > 0);
+                if (usableReserves.length === 0) return null;
+                return (
+                  <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-0.5">
+                    <span className={`shrink-0 text-[10px] font-extrabold ${t.textM}`}>從儲備帶入</span>
+                    {usableReserves.map(({ code, summary }) => {
+                      const alreadyLinked = (s.travelCurrencies || []).some(
+                        (c) => String(c.code || '').toUpperCase() === code
+                      );
+                      return (
+                        <button
+                          key={code}
+                          type="button"
+                          onClick={() => {
+                            const rate = summary.avgRate || summary.marketRate || 1;
+                            setS((prev) => {
+                              const list = prev.travelCurrencies || [];
+                              const exists = list.some((c) => String(c.code || '').toUpperCase() === code);
+                              const nextItem = {
+                                code,
+                                rate,
+                                cashBudget: summary.holding,
+                                exchanges: []
+                              };
+                              return {
+                                ...prev,
+                                travelCurrencies: exists
+                                  ? list.map((c) =>
+                                      String(c.code || '').toUpperCase() === code ? { ...c, ...nextItem } : c
+                                    )
+                                  : [...list, nextItem]
+                              };
+                            });
+                            showToast?.(
+                              `已連結外幣儲備 ${code}（均價 ${rate} / 剩餘 ${summary.holding.toLocaleString()}）`
+                            );
+                          }}
+                          className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border active:scale-95 transition-all ${
+                            alreadyLinked
+                              ? 'border-[#0EA5E9]/40 bg-[#0EA5E9]/10 text-[#0EA5E9]'
+                              : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          {code} · {summary.holding.toLocaleString()} {alreadyLinked ? '✓' : ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
               <div className="flex gap-2">
                 <input
                   value={newCurr}
@@ -391,6 +489,63 @@ const SettingsForm = React.memo(
                     </button>
                   </div>
                   {(s.travelCurrencies || []).map((c) => {
+                    const linkedEntry = reserveMap.get(String(c.code || '').toUpperCase());
+                    if (linkedEntry) {
+                      const rs = linkedEntry.summary;
+                      const effectiveRate = rs.avgRate || rs.marketRate || c.rate;
+                      return (
+                        <div
+                          key={c.code}
+                          className={`p-3 rounded-xl border border-[#0EA5E9]/30 ${t.cardInner} shadow-sm space-y-2`}
+                        >
+                          <div className="flex justify-between items-center gap-2">
+                            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                              <span className={`font-black text-xs ${t.text}`}>{c.code}</span>
+                              <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-[#0EA5E9]/15 text-[#0EA5E9]">
+                                <Link2 className="w-3 h-3" /> 已連動外幣儲備
+                              </span>
+                              {rs.isOverdrawn && (
+                                <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-500">
+                                  不足
+                                </span>
+                              )}
+                            </div>
+                            <Trash2
+                              onClick={() => handleRemoveCurrency(c.code)}
+                              className="w-3.5 h-3.5 text-stone-400 hover:text-red-500 cursor-pointer shrink-0"
+                              title="從旅行清單移除（不刪除外幣儲備）"
+                            />
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-dashed border-stone-200 dark:border-white/10">
+                            <div className="space-y-0.5 min-w-0">
+                              <p className={`text-xs font-black ${rs.isOverdrawn ? 'text-rose-500' : t.text}`}>
+                                剩餘 {rs.isOverdrawn ? '−' : ''}
+                                {Math.abs(rs.holding).toLocaleString(undefined, { maximumFractionDigits: 2 })} {c.code}
+                                <span className={`text-[10px] font-bold ${t.textM} ml-1.5`}>
+                                  均價 {effectiveRate}
+                                </span>
+                              </p>
+                              {rs.txSpendCount > 0 && (
+                                <p className={`text-[10px] font-bold ${t.textM}`}>
+                                  已自動扣除消費 {rs.spentFromTx.toLocaleString(undefined, { maximumFractionDigits: 2 })} {c.code}（{rs.txSpendCount} 筆）
+                                </p>
+                              )}
+                            </div>
+                            {onOpenFxReserve && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenFxReserve(c.code)}
+                                className="shrink-0 text-[10px] font-black px-2.5 py-1.5 rounded-lg bg-[#0EA5E9]/10 text-[#0EA5E9] hover:bg-[#0EA5E9]/20 active:scale-95 transition-all"
+                              >
+                                管理儲備 / 加記換匯
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    }
+
                     const batches = c.exchanges || [];
                     const hasBatches = batches.length > 0;
                     const totalTwdCost = batches.reduce((sum, ex) => sum + (Number(ex.twdAmt) || 0), 0);

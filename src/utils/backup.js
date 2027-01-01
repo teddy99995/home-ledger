@@ -211,6 +211,7 @@ export const exportFullBackupJSON = (data, settings) => {
       shared_goals: serializeValue(data.goals || []),
       shared_events: serializeValue(data.events || []),
       shared_templates: serializeValue(data.templates || []),
+      shared_fx_reserves: serializeValue(data.fxReserves || []),
       recurring_rules: serializeValue(data.recurringRules || [])
     },
     categories: serializeValue(data.categories),

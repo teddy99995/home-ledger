@@ -11,8 +11,8 @@ import {
   Target,
   AlertTriangle
 } from 'lucide-react';
-import { CURRENCY_COUNTRY_CODE, getCurrencyName } from '../../../config/constants';
-import { calcPercentChange, maskAmount } from '../../../utils/formatters';
+import { CURRENCY_COUNTRY_CODE, getCurrencyName, getCurrencyUnitName } from '../../../config/constants';
+import { calcPercentChange, maskAmount, resolveEffectiveTravelCurrencies } from '../../../utils/formatters';
 import { hapticTap } from '../../../utils/haptics';
 import { AnimatedNumber } from '../../common/UI';
 
@@ -21,12 +21,15 @@ const HomeDashboard = React.memo(
     ui,
     updateUi,
     settings,
+    data,
     activeAccounts,
     mTx,
+    filteredBaseTxs,
     hStats,
     prevMonthStats,
     fourSteps,
     categoryBudgetItems,
+    onEndTravelMode,
     t
   }) => {
     const isPrivacy = Boolean(ui.isPrivacy);
@@ -37,20 +40,49 @@ const HomeDashboard = React.memo(
 
     return (
       <div className="w-full md:w-[37%] lg:w-[35%] md:min-w-[290px] flex flex-col gap-5 shrink-0">
-        {/* 日期標題（含快速切換上/下月與回本月） */}
+        {/* 日期標題（日常模式：快切上/下月；旅行模式：旅程名稱與結束旅程） */}
         <div
           className={`hl-card px-4 sm:px-5 py-4 rounded-[2rem] border ${t.border} ${t.cardInner} relative overflow-hidden`}
         >
           <div
             className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${
-              ui.isDark ? 'from-indigo-500/10' : 'from-[#E3B59B]/20'
+              settings.travelMode
+                ? 'from-[#0EA5E9]/15'
+                : ui.isDark
+                  ? 'from-indigo-500/10'
+                  : 'from-[#E3B59B]/20'
             } to-transparent rounded-full blur-[40px] pointer-events-none`}
           />
           {settings.travelMode ? (
-            <div className="flex justify-center items-center py-1 relative z-10">
-              <span className={`font-black text-2xl ${t.text}`}>
-                {`${settings.travelStartDate?.substring(5) || '起'} ~ ${settings.travelEndDate?.substring(5) || '迄'}`}
-              </span>
+            <div className="flex items-center justify-between gap-2.5 relative z-10">
+              <button
+                type="button"
+                onClick={() => updateUi({ modal: 'settings' })}
+                className="flex items-center gap-2.5 min-w-0 flex-1 text-left active:scale-[0.98] transition-transform"
+              >
+                <span className="w-9 h-9 rounded-xl bg-[#0EA5E9]/15 text-[#0EA5E9] flex items-center justify-center shrink-0">
+                  <Plane className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className={`font-black text-base sm:text-lg leading-tight truncate ${t.text}`}>
+                    {settings.travelTitle?.trim() || '旅行模式'}
+                  </p>
+                  <p className={`text-[11px] font-bold ${t.textM} mt-0.5 truncate`}>
+                    {settings.travelStartDate || settings.travelEndDate
+                      ? `${settings.travelStartDate?.substring(5) || '不限'} ~ ${settings.travelEndDate?.substring(5) || '不限'}`
+                      : `${ui.date.getFullYear()}年${ui.date.getMonth() + 1}月`}
+                  </p>
+                </div>
+              </button>
+              {onEndTravelMode && (
+                <button
+                  type="button"
+                  onClick={onEndTravelMode}
+                  className="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black border border-[#0EA5E9]/30 bg-[#0EA5E9]/10 text-[#0284C7] dark:text-[#38BDF8] hover:bg-[#0EA5E9]/20 active:scale-95 transition-all"
+                >
+                  結束旅程
+                </button>
+              )}
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2 relative z-10">
@@ -102,171 +134,172 @@ const HomeDashboard = React.memo(
           )}
         </div>
 
-        {/* 總收入與總支出（含本月 vs 上月對比；平板左欄自動直排避免數字被截斷） */}
-        {(() => {
-          const incMom =
-            !settings.travelMode && prevMonthStats ? calcPercentChange(hStats.inc, prevMonthStats.inc) : null;
-          const expMom =
-            !settings.travelMode && prevMonthStats ? calcPercentChange(hStats.exp, prevMonthStats.exp) : null;
-          return (
-            <div className="grid grid-cols-2 md:grid-cols-1 xl:grid-cols-2 gap-3 relative z-10">
-              <div
-                className={`hl-card p-3.5 sm:p-4 rounded-[1.75rem] border ${
-                  ui.isDark
-                    ? 'border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.12] via-[#1E2230] to-[#1E2230]'
-                    : 'border-emerald-200/70 bg-gradient-to-br from-emerald-50/90 via-white to-white'
-                } relative overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5`}
-              >
+        {/* 總收入與總支出（日常模式顯示，旅行模式改由專屬旅程儀表板統整） */}
+        {!settings.travelMode &&
+          (() => {
+            const incMom = prevMonthStats ? calcPercentChange(hStats.inc, prevMonthStats.inc) : null;
+            const expMom = prevMonthStats ? calcPercentChange(hStats.exp, prevMonthStats.exp) : null;
+            return (
+              <div className="grid grid-cols-2 md:grid-cols-1 xl:grid-cols-2 gap-3 relative z-10">
                 <div
-                  className={`absolute -right-5 -bottom-5 w-24 h-24 ${
-                    ui.isDark ? 'bg-emerald-500/15' : 'bg-emerald-400/15'
-                  } rounded-full blur-[24px] pointer-events-none`}
-                />
-                <div className="flex items-center justify-between mb-2.5 relative z-10 gap-1">
-                  <span
-                    className={`text-[11px] font-extrabold tracking-wide ${
-                      ui.isDark ? 'text-emerald-400/90' : 'text-emerald-700/80'
-                    }`}
-                  >
-                    總收入
-                  </span>
-                  <span
-                    className={`p-1.5 rounded-xl shrink-0 ${
-                      ui.isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-500/10 text-emerald-600'
-                    }`}
-                  >
-                    <TrendingUp className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-                <h2
-                  className={`text-[1.25rem] sm:text-[1.45rem] md:text-[1.65rem] xl:text-[1.35rem] leading-tight font-black ${
-                    ui.isDark ? 'text-emerald-400' : 'text-emerald-600'
-                  } tracking-tight relative z-10 whitespace-nowrap`}
-                >
-                  {isPrivacy ? '' : '$'}
-                  <AnimatedNumber value={hStats.inc} masked={isPrivacy} />
-                </h2>
-                {incMom !== null && (
-                  <span
-                    className={`mt-2 self-start text-[10px] font-black px-2 py-0.5 rounded-full relative z-10 whitespace-nowrap ${
-                      incMom >= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
-                    }`}
-                  >
-                    較上月 {incMom >= 0 ? `+${incMom}%` : `${incMom}%`}
-                  </span>
-                )}
-              </div>
-
-              <div
-                className={`hl-card p-3.5 sm:p-4 rounded-[1.75rem] border ${
-                  ui.isDark
-                    ? 'border-rose-500/20 bg-gradient-to-br from-rose-500/[0.12] via-[#1E2230] to-[#1E2230]'
-                    : 'border-rose-200/70 bg-gradient-to-br from-rose-50/90 via-white to-white'
-                } relative overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5`}
-              >
-                <div
-                  className={`absolute -right-5 -bottom-5 w-24 h-24 ${
-                    ui.isDark ? 'bg-rose-500/15' : 'bg-rose-400/15'
-                  } rounded-full blur-[24px] pointer-events-none`}
-                />
-                <div className="flex items-center justify-between mb-2.5 relative z-10 gap-1">
-                  <span
-                    className={`text-[11px] font-extrabold tracking-wide ${
-                      ui.isDark ? 'text-rose-400/90' : 'text-rose-700/80'
-                    }`}
-                  >
-                    總支出
-                  </span>
-                  <span
-                    className={`p-1.5 rounded-xl shrink-0 ${
-                      ui.isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-500/10 text-rose-500'
-                    }`}
-                  >
-                    <TrendingDown className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-                <h2
-                  className={`text-[1.25rem] sm:text-[1.45rem] md:text-[1.65rem] xl:text-[1.35rem] leading-tight font-black ${
-                    ui.isDark ? 'text-rose-400' : 'text-rose-500'
-                  } tracking-tight relative z-10 whitespace-nowrap`}
-                >
-                  {isPrivacy ? '' : '$'}
-                  <AnimatedNumber value={hStats.exp} masked={isPrivacy} />
-                </h2>
-                {expMom !== null && (
-                  <span
-                    className={`mt-2 self-start text-[10px] font-black px-2 py-0.5 rounded-full relative z-10 whitespace-nowrap ${
-                      expMom <= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
-                    }`}
-                  >
-                    較上月 {expMom >= 0 ? `+${expMom}%` : `${expMom}%`}
-                  </span>
-                )}
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* 實際結餘 */}
-        {(() => {
-          const net = hStats.inc - hStats.exp;
-          const savingRate = hStats.inc > 0 ? Math.round((net / hStats.inc) * 100) : null;
-          const expRatio =
-            hStats.inc > 0 ? Math.min(100, Math.round((hStats.exp / hStats.inc) * 100)) : hStats.exp > 0 ? 100 : 0;
-          return (
-            <div
-              className={`hl-card relative overflow-hidden px-5 py-5 rounded-[2rem] border ${t.border} ${t.cardInner}`}
-            >
-              <div
-                className={`absolute -top-12 -right-10 w-40 h-40 rounded-full blur-[50px] pointer-events-none ${
-                  net >= 0 ? (ui.isDark ? 'bg-[#E3B59B]/15' : 'bg-[#F5A623]/15') : 'bg-rose-500/15'
-                }`}
-              />
-              <div className="flex items-center justify-between relative z-10 mb-1.5">
-                <span className={`text-[11px] font-extrabold tracking-wider ${t.textM}`}>實際餘額</span>
-                {savingRate !== null && (
-                  <span
-                    className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                      savingRate >= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
-                    }`}
-                  >
-                    儲蓄率 {savingRate}%
-                  </span>
-                )}
-              </div>
-              <h2
-                className={`relative z-10 text-[2.75rem] sm:text-[3.25rem] leading-none font-black tracking-tighter ${
-                  net >= 0 ? t.text : 'text-[#F43F5E]'
-                }`}
-              >
-                {!isPrivacy && (
-                  <span className={`text-[0.55em] align-top mr-0.5 ${t.textM}`}>$</span>
-                )}
-                <AnimatedNumber value={net} masked={isPrivacy} />
-              </h2>
-              <div className="relative z-10 mt-4 space-y-1.5">
-                <div
-                  className={`w-full h-1.5 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.06]' : 'bg-stone-100'}`}
+                  className={`hl-card p-3.5 sm:p-4 rounded-[1.75rem] border ${
+                    ui.isDark
+                      ? 'border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.12] via-[#1E2230] to-[#1E2230]'
+                      : 'border-emerald-200/70 bg-gradient-to-br from-emerald-50/90 via-white to-white'
+                  } relative overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5`}
                 >
                   <div
-                    className={`h-full rounded-full transition-all duration-700 ${
-                      expRatio >= 100 ? 'bg-rose-500' : expRatio >= 80 ? 'bg-amber-500' : 'bg-emerald-500'
-                    }`}
-                    style={{ width: `${expRatio}%` }}
+                    className={`absolute -right-5 -bottom-5 w-24 h-24 ${
+                      ui.isDark ? 'bg-emerald-500/15' : 'bg-emerald-400/15'
+                    } rounded-full blur-[24px] pointer-events-none`}
                   />
+                  <div className="flex items-center justify-between mb-2.5 relative z-10 gap-1">
+                    <span
+                      className={`text-[11px] font-extrabold tracking-wide ${
+                        ui.isDark ? 'text-emerald-400/90' : 'text-emerald-700/80'
+                      }`}
+                    >
+                      總收入
+                    </span>
+                    <span
+                      className={`p-1.5 rounded-xl shrink-0 ${
+                        ui.isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-500/10 text-emerald-600'
+                      }`}
+                    >
+                      <TrendingUp className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  <h2
+                    className={`text-[1.25rem] sm:text-[1.45rem] md:text-[1.65rem] xl:text-[1.35rem] leading-tight font-black ${
+                      ui.isDark ? 'text-emerald-400' : 'text-emerald-600'
+                    } tracking-tight relative z-10 whitespace-nowrap`}
+                  >
+                    {isPrivacy ? '' : '$'}
+                    <AnimatedNumber value={hStats.inc} masked={isPrivacy} />
+                  </h2>
+                  {incMom !== null && (
+                    <span
+                      className={`mt-2 self-start text-[10px] font-black px-2 py-0.5 rounded-full relative z-10 whitespace-nowrap ${
+                        incMom >= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
+                      }`}
+                    >
+                      較上月 {incMom >= 0 ? `+${incMom}%` : `${incMom}%`}
+                    </span>
+                  )}
                 </div>
-                <div className={`flex justify-between text-[10px] font-bold ${t.textM}`}>
-                  <span>支出佔收入 {hStats.inc > 0 ? `${Math.round((hStats.exp / hStats.inc) * 100)}%` : '—'}</span>
-                  <span>{net >= 0 ? '收支健康' : '本期入不敷出'}</span>
+
+                <div
+                  className={`hl-card p-3.5 sm:p-4 rounded-[1.75rem] border ${
+                    ui.isDark
+                      ? 'border-rose-500/20 bg-gradient-to-br from-rose-500/[0.12] via-[#1E2230] to-[#1E2230]'
+                      : 'border-rose-200/70 bg-gradient-to-br from-rose-50/90 via-white to-white'
+                  } relative overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5`}
+                >
+                  <div
+                    className={`absolute -right-5 -bottom-5 w-24 h-24 ${
+                      ui.isDark ? 'bg-rose-500/15' : 'bg-rose-400/15'
+                    } rounded-full blur-[24px] pointer-events-none`}
+                  />
+                  <div className="flex items-center justify-between mb-2.5 relative z-10 gap-1">
+                    <span
+                      className={`text-[11px] font-extrabold tracking-wide ${
+                        ui.isDark ? 'text-rose-400/90' : 'text-rose-700/80'
+                      }`}
+                    >
+                      總支出
+                    </span>
+                    <span
+                      className={`p-1.5 rounded-xl shrink-0 ${
+                        ui.isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-500/10 text-rose-500'
+                      }`}
+                    >
+                      <TrendingDown className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  <h2
+                    className={`text-[1.25rem] sm:text-[1.45rem] md:text-[1.65rem] xl:text-[1.35rem] leading-tight font-black ${
+                      ui.isDark ? 'text-rose-400' : 'text-rose-500'
+                    } tracking-tight relative z-10 whitespace-nowrap`}
+                  >
+                    {isPrivacy ? '' : '$'}
+                    <AnimatedNumber value={hStats.exp} masked={isPrivacy} />
+                  </h2>
+                  {expMom !== null && (
+                    <span
+                      className={`mt-2 self-start text-[10px] font-black px-2 py-0.5 rounded-full relative z-10 whitespace-nowrap ${
+                        expMom <= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
+                      }`}
+                    >
+                      較上月 {expMom >= 0 ? `+${expMom}%` : `${expMom}%`}
+                    </span>
+                  )}
                 </div>
               </div>
-            </div>
-          );
-        })()}
+            );
+          })()}
 
-        {/* 旅程專屬外幣儀表板 */}
+        {/* 實際結餘（僅日常模式顯示，避免旅行模式誤顯示「本期入不敷出」） */}
+        {!settings.travelMode &&
+          (() => {
+            const net = hStats.inc - hStats.exp;
+            const savingRate = hStats.inc > 0 ? Math.round((net / hStats.inc) * 100) : null;
+            const expRatio =
+              hStats.inc > 0 ? Math.min(100, Math.round((hStats.exp / hStats.inc) * 100)) : hStats.exp > 0 ? 100 : 0;
+            return (
+              <div
+                className={`hl-card relative overflow-hidden px-5 py-5 rounded-[2rem] border ${t.border} ${t.cardInner}`}
+              >
+                <div
+                  className={`absolute -top-12 -right-10 w-40 h-40 rounded-full blur-[50px] pointer-events-none ${
+                    net >= 0 ? (ui.isDark ? 'bg-[#E3B59B]/15' : 'bg-[#F5A623]/15') : 'bg-rose-500/15'
+                  }`}
+                />
+                <div className="flex items-center justify-between relative z-10 mb-1.5">
+                  <span className={`text-[11px] font-extrabold tracking-wider ${t.textM}`}>實際餘額</span>
+                  {savingRate !== null && (
+                    <span
+                      className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                        savingRate >= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
+                      }`}
+                    >
+                      儲蓄率 {savingRate}%
+                    </span>
+                  )}
+                </div>
+                <h2
+                  className={`relative z-10 text-[2.75rem] sm:text-[3.25rem] leading-none font-black tracking-tighter ${
+                    net >= 0 ? t.text : 'text-[#F43F5E]'
+                  }`}
+                >
+                  {!isPrivacy && (
+                    <span className={`text-[0.55em] align-top mr-0.5 ${t.textM}`}>$</span>
+                  )}
+                  <AnimatedNumber value={net} masked={isPrivacy} />
+                </h2>
+                <div className="relative z-10 mt-4 space-y-1.5">
+                  <div
+                    className={`w-full h-1.5 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.06]' : 'bg-stone-100'}`}
+                  >
+                    <div
+                      className={`h-full rounded-full transition-all duration-700 ${
+                        expRatio >= 100 ? 'bg-rose-500' : expRatio >= 80 ? 'bg-amber-500' : 'bg-emerald-500'
+                      }`}
+                      style={{ width: `${expRatio}%` }}
+                    />
+                  </div>
+                  <div className={`flex justify-between text-[10px] font-bold ${t.textM}`}>
+                    <span>支出佔收入 {hStats.inc > 0 ? `${Math.round((hStats.exp / hStats.inc) * 100)}%` : '—'}</span>
+                    <span>{net >= 0 ? '收支健康' : '本期入不敷出'}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+        {/* 旅程專屬外幣儀表板（直接連動外幣儲備，即時顯示儲備剩餘） */}
         {settings.travelMode &&
           (() => {
+            const sourceTxs = filteredBaseTxs || mTx || [];
             const travelBudget = Number(settings.travelBudget) || 0;
             const travelSpent = hStats.exp || 0;
             const budgetPct = travelBudget > 0 ? Math.round((travelSpent / travelBudget) * 100) : 0;
@@ -301,7 +334,7 @@ const HomeDashboard = React.memo(
             const fxStats = {};
             let foreignTwdTotal = 0;
             let twdCardTotal = 0;
-            (mTx || []).forEach((tx) => {
+            sourceTxs.forEach((tx) => {
               if (tx.type === 'expense') {
                 if (tx.foreignCurrency?.code && tx.foreignCurrency?.amount) {
                   fxStats[tx.foreignCurrency.code] =
@@ -317,40 +350,42 @@ const HomeDashboard = React.memo(
               }
             });
 
-            const configuredCurrencies = settings.travelCurrencies || [];
+            const effectiveCurrencies = resolveEffectiveTravelCurrencies(
+              settings,
+              data?.fxReserves || [],
+              data?.tx || []
+            );
             const allCurrencyCodes = Array.from(
-              new Set([
-                ...configuredCurrencies.filter((c) => Number(c.cashBudget) > 0).map((c) => c.code),
-                ...Object.keys(fxStats)
-              ])
+              new Set([...effectiveCurrencies.map((c) => c.code), ...Object.keys(fxStats)])
             );
 
             return (
               <div
-                className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card relative overflow-hidden bg-gradient-to-br ${
-                  ui.isDark ? 'from-[#0EA5E9]/10' : 'from-[#E0F2FE]'
+                className={`p-5 sm:p-6 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card relative overflow-hidden bg-gradient-to-br ${
+                  ui.isDark ? 'from-[#0EA5E9]/10' : 'from-[#E0F2FE]/80'
                 } to-transparent`}
               >
                 <div className="flex justify-between items-center mb-4 relative z-10 gap-2">
-                  <h3 className="font-extrabold text-sm flex items-center gap-2 tracking-wider text-[#0EA5E9] truncate">
+                  <h3 className="font-extrabold text-sm flex items-center gap-2 tracking-wider text-[#0284C7] dark:text-[#38BDF8] truncate">
                     <Plane className="w-4 h-4 shrink-0" />
                     <span className="truncate">
                       {settings.travelTitle?.trim() ? `${settings.travelTitle.trim()} · 儀表板` : '旅程外幣儀表板'}
                     </span>
                   </h3>
                   <button
+                    type="button"
                     onClick={() => updateUi({ modal: 'settings' })}
-                    className="shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-lg bg-[#0EA5E9]/10 text-[#0EA5E9] border border-[#0EA5E9]/20 active:scale-95 transition-all"
+                    className="shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-lg bg-[#0EA5E9]/10 text-[#0284C7] dark:text-[#38BDF8] border border-[#0EA5E9]/20 active:scale-95 transition-all"
                   >
                     旅程設定
                   </button>
                 </div>
 
                 <div className="space-y-4 relative z-10">
-                  <div className="border-b border-dashed border-[#0EA5E9]/30 pb-4 space-y-3">
-                    <div className="flex justify-between items-end">
+                  <div className="border-b border-dashed border-[#0EA5E9]/25 pb-4 space-y-3">
+                    <div className="flex justify-between items-end gap-2">
                       <span className={`text-xs font-bold ${t.textM}`}>旅程總支出 (TWD)</span>
-                      <span className="font-black text-3xl text-[#0EA5E9] drop-shadow-sm">
+                      <span className="font-black text-3xl text-[#0284C7] dark:text-[#38BDF8] drop-shadow-sm">
                         {mAmt(travelSpent.toLocaleString())}
                       </span>
                     </div>
@@ -358,17 +393,17 @@ const HomeDashboard = React.memo(
                     <div className="grid grid-cols-2 gap-2">
                       <div
                         className={`px-3 py-2 rounded-xl border ${
-                          ui.isDark ? 'bg-black/20 border-white/5' : 'bg-white/70 border-white/80'
+                          ui.isDark ? 'bg-black/20 border-white/5' : 'bg-white/80 border-white'
                         }`}
                       >
-                        <span className={`text-[10px] font-bold ${t.textM} block`}>外幣現金 (折合台幣)</span>
-                        <span className="font-black text-sm text-[#0EA5E9]">
+                        <span className={`text-[10px] font-bold ${t.textM} block`}>外幣消費 (折合台幣)</span>
+                        <span className="font-black text-sm text-[#0284C7] dark:text-[#38BDF8]">
                           {mAmt(foreignTwdTotal.toLocaleString())}
                         </span>
                       </div>
                       <div
                         className={`px-3 py-2 rounded-xl border ${
-                          ui.isDark ? 'bg-black/20 border-white/5' : 'bg-white/70 border-white/80'
+                          ui.isDark ? 'bg-black/20 border-white/5' : 'bg-white/80 border-white'
                         }`}
                       >
                         <span className={`text-[10px] font-bold ${t.textM} block`}>台幣 / 刷卡支出</span>
@@ -411,7 +446,7 @@ const HomeDashboard = React.memo(
                           日均 <strong className={t.text}>{mAmt(dailyAvg.toLocaleString())}</strong>/天
                         </span>
                         {safeDailyRemain !== null ? (
-                          <span className="text-[#0EA5E9]">
+                          <span className="text-[#0284C7] dark:text-[#38BDF8]">
                             剩 {remainingDays} 天 · 每日可用 {mAmt(safeDailyRemain.toLocaleString())}
                           </span>
                         ) : (
@@ -422,48 +457,61 @@ const HomeDashboard = React.memo(
                   </div>
 
                   {allCurrencyCodes.length === 0 ? (
-                    <div className={`text-center text-xs font-bold ${t.textM} py-3`}>
-                      尚無外幣消費紀錄（可在設定填入「已換現金」追蹤錢包餘額）
+                    <div className={`text-center text-xs font-bold ${t.textM} py-3 space-y-2`}>
+                      <p>尚未加入旅行幣別，請至旅程設定或先建立外幣儲備</p>
+                      <button
+                        type="button"
+                        onClick={() => updateUi({ modal: 'fx_reserve', selectedItem: null })}
+                        className="px-3.5 py-1.5 rounded-full text-[11px] font-black bg-[#0EA5E9]/15 text-[#0284C7] dark:text-[#38BDF8]"
+                      >
+                        + 建立外幣儲備
+                      </button>
                     </div>
                   ) : (
                     allCurrencyCodes.map((code) => {
                       const spentFx = fxStats[code] || 0;
-                      const currCfg = configuredCurrencies.find((c) => c.code === code);
+                      const currCfg = effectiveCurrencies.find((c) => c.code === code);
+                      const isLinked = Boolean(currCfg?.linkedReserve && currCfg?.reserveSummary);
+                      const resSum = currCfg?.reserveSummary;
                       const cashBudget = Number(currCfg?.cashBudget) || 0;
                       const cashRemain = cashBudget - spentFx;
                       const cashPct = cashBudget > 0 ? Math.round((spentFx / cashBudget) * 100) : 0;
                       const countryName = getCurrencyName(code);
                       const countryCode = CURRENCY_COUNTRY_CODE[code] || 'un';
                       const flagUrl = `https://flagcdn.com/w80/${countryCode}.png`;
+
                       return (
                         <div
                           key={code}
-                          className={`relative p-4 rounded-[1.5rem] ${
-                            ui.isDark ? 'bg-[#172033]/80 border-white/5' : 'bg-white/70 border-white/80'
+                          className={`relative p-4 rounded-[1.5rem] border ${
+                            ui.isDark ? 'bg-[#162032]/90 border-[#23324A]' : 'bg-white/85 border-[#D5E8F6]'
                           } shadow-sm backdrop-blur-xl overflow-hidden space-y-2.5`}
                         >
                           <div className="flex items-center">
-                            <div className="flex items-center gap-3 flex-1 relative z-10">
+                            <div className="flex items-center gap-3 flex-1 min-w-0 relative z-10">
                               <div
                                 className={`w-11 h-11 rounded-full ${
-                                  ui.isDark ? 'bg-[#0B101E]' : 'bg-white'
+                                  ui.isDark ? 'bg-[#0E1522]' : 'bg-white'
                                 } flex items-center justify-center shadow-md border ${
-                                  ui.isDark ? 'border-white/10' : 'border-[#E0F2FE]'
+                                  ui.isDark ? 'border-white/10' : 'border-[#D5E8F6]'
                                 } shrink-0 overflow-hidden p-0.5`}
                               >
                                 <img src={flagUrl} alt={code} className="w-full h-full object-cover rounded-full" />
                               </div>
-                              <div>
-                                <div className="text-[10px] font-black text-[#0EA5E9]">
-                                  {countryName}
-                                  {currCfg?.exchanges?.length > 0 && ` · ${currCfg.exchanges.length}批均價 ${currCfg.rate}`}
+                              <div className="min-w-0">
+                                <div className="text-[10px] font-black text-[#0284C7] dark:text-[#38BDF8] truncate">
+                                  {isLinked
+                                    ? `🔗 ${resSum.avgRate > 0 ? `儲備均價 ${resSum.avgRate}` : '本身自有'}`
+                                    : `${countryName}${currCfg?.rate ? ` · 匯率 ${currCfg.rate}` : ''}`}
                                 </div>
-                                <span className={`font-black text-lg leading-none ${t.text}`}>{code}</span>
+                                <span className={`font-black text-lg leading-none ${t.text}`}>
+                                  {getCurrencyUnitName(code)} {code}
+                                </span>
                               </div>
                             </div>
                             <div className="text-right shrink-0 relative z-10">
-                              <span className={`text-[10px] font-bold ${t.textM} block`}>已花費</span>
-                              <span className="font-black text-xl text-[#0EA5E9]">
+                              <span className={`text-[10px] font-bold ${t.textM} block`}>本趟已花</span>
+                              <span className="font-black text-xl text-[#0284C7] dark:text-[#38BDF8]">
                                 {maskAmount(
                                   spentFx.toLocaleString(undefined, {
                                     minimumFractionDigits: 0,
@@ -475,29 +523,61 @@ const HomeDashboard = React.memo(
                             </div>
                           </div>
 
-                          {cashBudget > 0 && (
-                            <div className="space-y-1 pt-1 border-t border-dashed border-[#0EA5E9]/20">
-                              <div className="flex justify-between items-center text-[11px] font-bold">
-                                <span className={t.textM}>
-                                  已換 {maskAmount(cashBudget.toLocaleString(), isPrivacy)} {code}
-                                </span>
-                                <span className={cashRemain < 0 ? 'text-rose-500 font-black' : 'text-emerald-500 font-black'}>
-                                  {cashRemain < 0
-                                    ? `現金超支 ${maskAmount(Math.abs(cashRemain).toLocaleString(undefined, { maximumFractionDigits: 2 }), isPrivacy)}`
-                                    : `剩餘 ${maskAmount(cashRemain.toLocaleString(undefined, { maximumFractionDigits: 2 }), isPrivacy)} ${code}`}
+                          {isLinked ? (
+                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-dashed border-[#0EA5E9]/25">
+                              <div className="text-[11px] font-bold min-w-0 truncate">
+                                <span className={t.textM}>儲備剩餘 </span>
+                                <span className={resSum.holding < 0 ? 'text-rose-500 font-black' : 'text-emerald-500 font-black'}>
+                                  {resSum.holding < 0
+                                    ? `不足 ${maskAmount(Math.abs(resSum.holding).toLocaleString(undefined, { maximumFractionDigits: 2 }), isPrivacy)}`
+                                    : maskAmount(resSum.holding.toLocaleString(undefined, { maximumFractionDigits: 2 }), isPrivacy)}{' '}
+                                  {code}
                                 </span>
                               </div>
-                              <div className="w-full h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
-                                <div
-                                  className={`h-full rounded-full transition-all duration-500 ${
-                                    cashPct >= 100
-                                      ? 'bg-rose-500'
-                                      : cashPct >= 80
-                                        ? 'bg-amber-500'
-                                        : 'bg-emerald-500'
-                                  }`}
-                                  style={{ width: `${Math.min(100, cashPct)}%` }}
-                                />
+                              <button
+                                type="button"
+                                onClick={() => updateUi({ modal: 'fx_reserve', selectedItem: { code } })}
+                                className="shrink-0 text-[10px] font-black px-2.5 py-1 rounded-lg bg-[#0EA5E9]/10 text-[#0284C7] dark:text-[#38BDF8] hover:bg-[#0EA5E9]/20 active:scale-95 transition-all"
+                              >
+                                查看 / 換匯
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="space-y-1.5 pt-2 border-t border-dashed border-[#0EA5E9]/20">
+                              {cashBudget > 0 && (
+                                <>
+                                  <div className="flex justify-between items-center text-[11px] font-bold">
+                                    <span className={t.textM}>
+                                      已換 {maskAmount(cashBudget.toLocaleString(), isPrivacy)} {code}
+                                    </span>
+                                    <span className={cashRemain < 0 ? 'text-rose-500 font-black' : 'text-emerald-500 font-black'}>
+                                      {cashRemain < 0
+                                        ? `現金超支 ${maskAmount(Math.abs(cashRemain).toLocaleString(undefined, { maximumFractionDigits: 2 }), isPrivacy)}`
+                                        : `剩餘 ${maskAmount(cashRemain.toLocaleString(undefined, { maximumFractionDigits: 2 }), isPrivacy)} ${code}`}
+                                    </span>
+                                  </div>
+                                  <div className="w-full h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+                                    <div
+                                      className={`h-full rounded-full transition-all duration-500 ${
+                                        cashPct >= 100
+                                          ? 'bg-rose-500'
+                                          : cashPct >= 80
+                                            ? 'bg-amber-500'
+                                            : 'bg-emerald-500'
+                                      }`}
+                                      style={{ width: `${Math.min(100, cashPct)}%` }}
+                                    />
+                                  </div>
+                                </>
+                              )}
+                              <div className="flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => updateUi({ modal: 'fx_reserve', selectedItem: null })}
+                                  className="text-[10px] font-black px-2.5 py-1 rounded-lg bg-[#0EA5E9]/10 text-[#0284C7] dark:text-[#38BDF8] hover:bg-[#0EA5E9]/20 active:scale-95 transition-all"
+                                >
+                                  + 建儲備
+                                </button>
                               </div>
                             </div>
                           )}

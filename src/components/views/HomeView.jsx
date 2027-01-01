@@ -27,6 +27,7 @@ const HomeView = React.memo(
     data,
     activeAccounts,
     mTx,
+    filteredBaseTxs,
     hStats,
     prevMonthStats,
     fourSteps,
@@ -37,6 +38,7 @@ const HomeView = React.memo(
     setCurrentPage,
     handleOpenTx,
     onDuplicateTx,
+    onEndTravelMode,
     confirmDel,
     confirmFlow,
     onDeleteTx,
@@ -164,12 +166,15 @@ const HomeView = React.memo(
           ui={ui}
           updateUi={updateUi}
           settings={settings}
+          data={data}
           activeAccounts={activeAccounts}
           mTx={mTx}
+          filteredBaseTxs={filteredBaseTxs}
           hStats={hStats}
           prevMonthStats={prevMonthStats}
           fourSteps={fourSteps}
           categoryBudgetItems={categoryBudgetItems}
+          onEndTravelMode={onEndTravelMode}
           t={t}
         />
 
