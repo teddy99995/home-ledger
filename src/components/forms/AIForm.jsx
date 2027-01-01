@@ -65,8 +65,35 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showTo
       const normalized = items
         .filter((r) => Number(r.amount) > 0)
         .map((r, idx) => {
-          const acc = accounts.find((a) => a.id === r.accountId) || accounts[0];
           const type = ['expense', 'income', 'transfer'].includes(r.type) ? r.type : 'expense';
+          if (type === 'transfer') {
+            const fromAcc =
+              accounts.find((a) => a.id === r.fromAccountId) ||
+              accounts.find((a) => a.id === r.accountId) ||
+              accounts[0];
+            const toAcc =
+              accounts.find((a) => a.id === r.toAccountId && a.id !== fromAcc?.id) ||
+              accounts.find((a) => a.id !== fromAcc?.id) ||
+              null;
+            return {
+              _key: `${Date.now()}_${idx}`,
+              amount: Number(r.amount),
+              category: '',
+              type: 'transfer',
+              accountId: null,
+              fromAccountId: fromAcc?.id || '',
+              toAccountId: toAcc?.id || '',
+              accountName: `${fromAcc?.name || '轉出'} → ${toAcc?.name || '轉入'}`,
+              payer: fromAcc ? fromAcc.type : 'joint',
+              split: 'none',
+              splitRatio: null,
+              note: r.note || '',
+              tags: ['AI記帳'],
+              recordDate: r.date && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : todayStr,
+              recordTime: nowTime
+            };
+          }
+          const acc = accounts.find((a) => a.id === r.accountId) || accounts[0];
           const fallbackCat =
             type === 'income'
               ? cats?.income?.[0]?.name || '薪資'

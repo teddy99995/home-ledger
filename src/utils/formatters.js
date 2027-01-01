@@ -195,6 +195,7 @@ export const calcCreditCardSummary = (card, allTxs = [], today = new Date()) => 
   }
 
   return {
+    statementKey: lastStatementStr,
     billedRange: `${billedStartStr.substring(5).replace('-', '/')} ~ ${lastStatementStr.substring(5).replace('-', '/')}`,
     unbilledRange: `${unbilledStartStr.substring(5).replace('-', '/')} ~ ${nextStatementStr.substring(5).replace('-', '/')}`,
     billedAmount,

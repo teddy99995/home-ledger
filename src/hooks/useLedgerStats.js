@@ -321,6 +321,7 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
         .forEach((card) => {
           const summary = calcCreditCardSummary(card, data.tx);
           if (
+            card.lastPaidStatement !== summary.statementKey &&
             summary.daysUntilPayment !== null &&
             summary.daysUntilPayment >= 0 &&
             summary.daysUntilPayment <= notifyDays &&

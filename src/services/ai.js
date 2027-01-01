@@ -80,8 +80,10 @@ export const parseNaturalLanguageTx = async ({ text, cats, accounts }) => {
 每筆物件欄位：
 - amount (數字，必填)
 - type ('expense' | 'income' | 'transfer')
-- category (支出從 [${expenseNames}] 選；收入從 [${incomeNames}] 選)
-- accountId (挑選最合理的帳戶 ID：[${accountList}])
+- category (支出從 [${expenseNames}] 選；收入從 [${incomeNames}] 選；轉帳填空字串 "")
+- accountId (支出/收入時挑選最合理的帳戶 ID：[${accountList}])
+- fromAccountId (僅轉帳時填寫：轉出帳戶 ID，從 [${accountList}] 選)
+- toAccountId (僅轉帳時填寫：轉入帳戶 ID，從 [${accountList}] 選)
 - note (簡短品項或備註)
 - date (YYYY-MM-DD，預設 ${todayStr})
 

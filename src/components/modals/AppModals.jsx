@@ -12,7 +12,8 @@ import {
   List,
   Target,
   Database,
-  Globe
+  Globe,
+  CreditCard
 } from 'lucide-react';
 import {
   getLocalYYYYMM,
@@ -50,6 +51,7 @@ const GoalForm = lazy(() => import('../forms/GoalForm'));
 const FundForm = lazy(() => import('../forms/GoalForm').then((m) => ({ default: m.FundForm })));
 const FxCalcModal = lazy(() => import('../forms/FxCalcModal'));
 const FxReserveModal = lazy(() => import('../forms/FxReserveModal'));
+const CardSettleModal = lazy(() => import('../forms/CardSettleModal'));
 
 const getModalTitle = (ui) => {
   switch (ui.modal) {
@@ -65,6 +67,8 @@ const getModalTitle = (ui) => {
       return '外匯計算機';
     case 'fx_reserve':
       return ui.selectedItem?.code ? '外幣儲備管理' : '新增外幣儲備';
+    case 'card_settle':
+      return '結清信用卡帳單';
     case 'saving':
       return '新增存錢計畫';
     case 'bill':
@@ -124,6 +128,7 @@ const AppModals = React.memo(
     handleDeleteGlobalTag,
     handleOneClickPay,
     handleOneClickSaving,
+    handleSettleCreditCard,
     handleSaveFxReserve,
     handleDeleteFxReserve,
     handleRestoreJSON,
@@ -180,6 +185,7 @@ const AppModals = React.memo(
               {ui.modal === 'trash' && <ArchiveRestore className={`w-6 h-6 ${t.textM}`} />}
               {ui.modal === 'saving' && <Coins className={`w-6 h-6 ${t.textM}`} />}
               {ui.modal === 'fx_reserve' && <Globe className="w-6 h-6 text-[#0EA5E9]" />}
+              {ui.modal === 'card_settle' && <CreditCard className="w-6 h-6 text-indigo-500" />}
               {getModalTitle(ui)}
             </h3>
             <button
@@ -549,10 +555,24 @@ const AppModals = React.memo(
                       )}
                     </div>
                   )}
+                  {ui.modal === 'card_settle' && (
+                    <CardSettleModal
+                      card={ui.selectedItem?.card || null}
+                      summary={ui.selectedItem?.summary || null}
+                      currentBalance={
+                        ui.selectedItem?.card ? accBal[ui.selectedItem.card.id] || 0 : 0
+                      }
+                      accounts={activeAccounts}
+                      onSettle={handleSettleCreditCard}
+                      showToast={showToast}
+                      t={t}
+                    />
+                  )}
                   {ui.modal === 'account' && (
                     <AccountForm
                       initialData={ui.selectedItem}
                       currentBalance={ui.selectedItem ? accBal[ui.selectedItem.id] || 0 : 0}
+                      accounts={activeAccounts}
                       onSave={(d) => {
                         const { id, targetBalance, ...payload } = d;
                         if (id) {

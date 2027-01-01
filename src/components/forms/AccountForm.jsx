@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ToggleSwitch } from '../common/UI';
 
-const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, t }) => {
+const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, accounts = [], t }) => {
   const [n, setN] = useState(initialData?.name || '');
   const [type, setType] = useState(initialData?.type || 'joint');
   const [i, setI] = useState(initialData?.icon || '💳');
@@ -13,6 +13,10 @@ const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, t }) 
   const [isCredit, setIsCredit] = useState(initialData?.isCredit || false);
   const [billingDay, setBillingDay] = useState(initialData?.billingDay || '');
   const [paymentDay, setPaymentDay] = useState(initialData?.paymentDay || '');
+  const [defaultPayAccountId, setDefaultPayAccountId] = useState(
+    initialData?.defaultPayAccountId || ''
+  );
+  const bankAccounts = (accounts || []).filter((a) => !a.isCredit && a.id !== initialData?.id);
 
   return (
     <div className="space-y-5 pb-8 pt-4">
@@ -109,30 +113,49 @@ const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, t }) 
           </div>
         </>
       ) : (
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <label className={`text-xs font-bold ${t.textM} px-2`}>每月結帳日</label>
-            <input
-              type="number"
-              min="1"
-              max="31"
-              value={billingDay}
-              onChange={(e) => setBillingDay(e.target.value)}
-              placeholder="如: 5"
-              className={`w-full p-4 rounded-xl font-bold text-base ${t.bg} border ${t.border} outline-none focus:ring-2 ${t.ring}`}
-            />
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className={`text-xs font-bold ${t.textM} px-2`}>每月結帳日</label>
+              <input
+                type="number"
+                min="1"
+                max="31"
+                value={billingDay}
+                onChange={(e) => setBillingDay(e.target.value)}
+                placeholder="如: 5"
+                className={`w-full p-4 rounded-xl font-bold text-base ${t.bg} border ${t.border} outline-none focus:ring-2 ${t.ring}`}
+              />
+            </div>
+            <div className="space-y-2">
+              <label className={`text-xs font-bold ${t.textM} px-2`}>每月繳款日</label>
+              <input
+                type="number"
+                min="1"
+                max="31"
+                value={paymentDay}
+                onChange={(e) => setPaymentDay(e.target.value)}
+                placeholder="如: 20"
+                className={`w-full p-4 rounded-xl font-bold text-base ${t.bg} border ${t.border} outline-none focus:ring-2 ${t.ring}`}
+              />
+            </div>
           </div>
+
           <div className="space-y-2">
-            <label className={`text-xs font-bold ${t.textM} px-2`}>每月繳款日</label>
-            <input
-              type="number"
-              min="1"
-              max="31"
-              value={paymentDay}
-              onChange={(e) => setPaymentDay(e.target.value)}
-              placeholder="如: 20"
-              className={`w-full p-4 rounded-xl font-bold text-base ${t.bg} border ${t.border} outline-none focus:ring-2 ${t.ring}`}
-            />
+            <label className={`text-xs font-bold ${t.textM} px-2`}>預設扣款銀行帳戶（結清帳單時自動帶入）</label>
+            <select
+              value={defaultPayAccountId}
+              onChange={(e) => setDefaultPayAccountId(e.target.value)}
+              className={`w-full p-4 rounded-xl font-bold text-sm ${t.bg} border ${t.border} outline-none focus:ring-2 ${t.ring} ${t.text}`}
+            >
+              <option value="">每次結清時手動選擇</option>
+              <option value="__external__">外部帳戶 / 現金繳款（不扣帳本餘額）</option>
+              {bankAccounts.map((acc) => (
+                <option key={acc.id} value={acc.id}>
+                  {acc.icon} {acc.name}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       )}
@@ -198,7 +221,8 @@ const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, t }) 
             isUntouchable: !isCredit ? isUntouchable : false,
             isCredit,
             billingDay: Number(billingDay) || '',
-            paymentDay: Number(paymentDay) || ''
+            paymentDay: Number(paymentDay) || '',
+            defaultPayAccountId: isCredit ? defaultPayAccountId || '' : ''
           })
         }
         disabled={!n}

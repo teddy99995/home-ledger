@@ -14,7 +14,8 @@ import {
   RefreshCw,
   TrendingUp,
   TrendingDown,
-  Wallet
+  Wallet,
+  ArrowRightLeft
 } from 'lucide-react';
 import { CURRENCY_COUNTRY_CODE, getCurrencyUnitName } from '../../config/constants';
 import { calcCreditCardSummary, calcFxReserveSummary, maskAmount } from '../../utils/formatters';
@@ -304,19 +305,25 @@ const WalletsView = React.memo(
                           </p>
                         </div>
                       </div>
-                      {summary.daysUntilPayment !== null && (
-                        <span
-                          className={`shrink-0 text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 ${
-                            isDueSoon
-                              ? 'bg-rose-500/15 text-rose-500'
-                              : 'bg-indigo-500/10 text-indigo-500 dark:text-indigo-400'
-                          }`}
-                        >
-                          <CalendarClock className="w-3 h-3" />
-                          {summary.daysUntilPayment === 0
-                            ? '今天繳款'
-                            : `${summary.daysUntilPayment} 天後`}
+                      {card.lastPaidStatement === summary.statementKey ? (
+                        <span className="shrink-0 text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 bg-emerald-500/15 text-emerald-500">
+                          <Check className="w-3 h-3" /> 本期已結清
                         </span>
+                      ) : (
+                        summary.daysUntilPayment !== null && (
+                          <span
+                            className={`shrink-0 text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 ${
+                              isDueSoon
+                                ? 'bg-rose-500/15 text-rose-500'
+                                : 'bg-indigo-500/10 text-indigo-500 dark:text-indigo-400'
+                            }`}
+                          >
+                            <CalendarClock className="w-3 h-3" />
+                            {summary.daysUntilPayment === 0
+                              ? '今天繳款'
+                              : `${summary.daysUntilPayment} 天後`}
+                          </span>
+                        )
                       )}
                     </div>
 
@@ -366,6 +373,28 @@ const WalletsView = React.memo(
                         <span>待繳 {mAmt(summary.futureInstallmentAmount.toLocaleString())}</span>
                       </div>
                     )}
+
+                    <div className="relative z-10 pt-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateUi({
+                            modal: 'card_settle',
+                            selectedItem: { card, summary }
+                          })
+                        }
+                        className={`w-full py-2.5 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all ${
+                          card.lastPaidStatement === summary.statementKey
+                            ? `${t.bg} border ${t.border} ${t.textM} hover:text-indigo-500`
+                            : 'bg-indigo-500/12 text-indigo-500 border border-indigo-500/20 hover:bg-indigo-500/20'
+                        }`}
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        {card.lastPaidStatement === summary.statementKey
+                          ? '已結清 · 補記繳款'
+                          : '一鍵結清本期帳單'}
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -442,7 +471,20 @@ const WalletsView = React.memo(
         {walletTab === 'accounts' && (
           <div className="space-y-5 animate-in fade-in duration-200">
             <div className="space-y-3">
-              <h3 className={`font-extrabold text-xs tracking-wider ${t.textM} px-2`}>活動帳戶</h3>
+              <div className="flex items-center justify-between gap-2 px-2">
+                <h3 className={`font-extrabold text-xs tracking-wider ${t.textM}`}>活動帳戶</h3>
+                {activeAccounts.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateUi({ modal: 'tx', selectedTx: { type: 'transfer' } })
+                    }
+                    className="px-2.5 py-1 rounded-xl text-[11px] font-black bg-indigo-500/10 text-indigo-500 hover:bg-indigo-500/20 active:scale-95 transition-all flex items-center gap-1"
+                  >
+                    <ArrowRightLeft className="w-3 h-3" /> 帳戶互轉
+                  </button>
+                )}
+              </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
             {activeAccounts.map((a) => {
               const bal = accBal[a.id] || 0;

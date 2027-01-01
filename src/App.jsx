@@ -967,6 +967,48 @@ export default function App() {
     );
   }, [confirmFlow, showToast]);
 
+  const handleSettleCreditCard = useCallback(
+    async ({ card, mode, fromAccountId, amount, date, note, statementKey }) => {
+      try {
+        const dStr = date || getLocalYYYYMMDD(new Date());
+        await addDoc(getCol('shared_ledger'), {
+          type: 'transfer',
+          category: '',
+          accountId: null,
+          fromAccountId: mode === 'account' ? fromAccountId : null,
+          toAccountId: card.id,
+          amount: Number(amount),
+          note: note || `信用卡結清 (${card.name})`,
+          date: dStr,
+          month: dStr.substring(0, 7),
+          recordTime: getLocalHHmm(new Date()),
+          payer: card.type || 'joint',
+          split: 'none',
+          tags: ['信用卡結清'],
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+          createdBy: user ? user.uid : 'unknown'
+        });
+        await updateDoc(getDocRef('shared_accounts', card.id), {
+          lastPaidStatement: statementKey,
+          lastPaidDate: dStr,
+          lastPaidAmount: Number(amount),
+          updatedAt: serverTimestamp()
+        });
+        hapticSuccess();
+        showToast(
+          mode === 'account'
+            ? `已轉帳結清「${card.name}」$${Number(amount).toLocaleString()}`
+            : `已標記「${card.name}」外部繳款結清 $${Number(amount).toLocaleString()}`
+        );
+        updateUi({ modal: null, selectedItem: null });
+      } catch (e) {
+        showToast(`結清失敗: ${e.message}`, 'error');
+      }
+    },
+    [user, showToast, updateUi]
+  );
+
   const rootFontSize =
     settings.uiFontSize === 'sm' ? '14px' : settings.uiFontSize === 'lg' ? '18px' : '16px';
   const hour = new Date().getHours();
@@ -1419,6 +1461,7 @@ export default function App() {
             handleDeleteGlobalTag={handleDeleteGlobalTag}
             handleOneClickPay={handleOneClickPay}
             handleOneClickSaving={handleOneClickSaving}
+            handleSettleCreditCard={handleSettleCreditCard}
             handleSaveFxReserve={handleSaveFxReserve}
             handleDeleteFxReserve={handleDeleteFxReserve}
             handleRestoreJSON={handleRestoreJSON}

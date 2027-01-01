@@ -150,7 +150,7 @@ const TxListItem = React.memo(
           )}
           <span className={`text-[10px] font-bold ${t.textM} max-w-[96px] truncate`}>
             {tx.type === 'transfer'
-              ? `${data.accounts.find((a) => a.id === tx.fromAccountId)?.name || ''} → ${data.accounts.find((a) => a.id === tx.toAccountId)?.name || ''}`
+              ? `${tx.fromAccountId ? data.accounts.find((a) => a.id === tx.fromAccountId)?.name || '' : '外部繳款'} → ${data.accounts.find((a) => a.id === tx.toAccountId)?.name || ''}`
               : data.accounts.find((a) => a.id === tx.accountId)?.name || ''}
           </span>
         </div>

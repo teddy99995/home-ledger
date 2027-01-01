@@ -627,7 +627,15 @@ const TxForm = React.memo(
                       accounts.map((a) => (
                         <button
                           key={`from-${a.id}`}
-                          onClick={() => setData({ ...data, fromAccountId: a.id })}
+                          onClick={() =>
+                            setData((prev) => {
+                              const nextTo =
+                                prev.toAccountId === a.id
+                                  ? accounts.find((x) => x.id !== a.id)?.id || ''
+                                  : prev.toAccountId;
+                              return { ...prev, fromAccountId: a.id, toAccountId: nextTo };
+                            })
+                          }
                           className={`shrink-0 px-3 py-1.5 font-bold text-xs rounded-lg transition-all active:scale-95 ${
                             data.fromAccountId === a.id
                               ? `${t.cardInner} shadow-sm ${t.primaryText}`
@@ -743,6 +751,51 @@ const TxForm = React.memo(
           </div>
 
           {/* 3. 詳細設定與備註卡片 */}
+          {data.type === 'transfer' && (
+            <div className={`p-3.5 rounded-[1.5rem] border ${t.border} ${t.cardInner} shadow-sm space-y-2`}>
+              <div className="flex gap-2">
+                <div
+                  className={`flex items-center flex-1 p-2 rounded-xl border ${t.border} ${t.bg} shadow-inner focus-within:ring-1 ${t.ring} transition-all relative`}
+                >
+                  <Calendar className={`w-3.5 h-3.5 ${t.textM} mr-1.5`} />
+                  <span className={`font-bold text-xs ${displayDate ? t.text : t.textM}`}>
+                    {displayDate || 'DD/MM/YYYY'}
+                  </span>
+                  <input
+                    type="date"
+                    value={data.recordDate}
+                    onChange={handleDateSelect}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                </div>
+                <div
+                  className={`flex items-center w-24 p-2 rounded-xl border ${t.border} ${t.bg} shadow-inner focus-within:ring-1 ${t.ring} transition-all relative justify-center`}
+                >
+                  <CalendarClock className={`w-3.5 h-3.5 ${t.textM} mr-1.5`} />
+                  <span className={`font-bold text-xs ${data.recordTime ? t.text : t.textM}`}>
+                    {data.recordTime || 'HH:mm'}
+                  </span>
+                  <input
+                    type="time"
+                    value={data.recordTime}
+                    onChange={(e) => setData({ ...data, recordTime: e.target.value })}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                </div>
+              </div>
+              <div
+                className={`flex items-center p-1.5 rounded-xl ${t.bg} border ${t.border} shadow-inner focus-within:ring-1 ${t.ring} transition-all`}
+              >
+                <input
+                  placeholder="轉帳備註（如：繳卡費、家用補貼...）"
+                  value={data.note}
+                  onChange={(e) => setData({ ...data, note: e.target.value })}
+                  className={`flex-1 bg-transparent px-2 py-1 outline-none font-bold text-sm ${t.text}`}
+                />
+              </div>
+            </div>
+          )}
+
           {data.type !== 'transfer' && (
             <div className={`p-4 rounded-[1.5rem] border ${t.border} ${t.cardInner} shadow-sm space-y-3`}>
               {data.type === 'expense' && (
