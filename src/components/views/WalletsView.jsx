@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Sparkles,
   AlertTriangle,
@@ -13,11 +13,13 @@ import {
   Globe,
   RefreshCw,
   TrendingUp,
-  TrendingDown
+  TrendingDown,
+  Wallet
 } from 'lucide-react';
 import { CURRENCY_COUNTRY_CODE, getCurrencyUnitName } from '../../config/constants';
 import { calcCreditCardSummary, calcFxReserveSummary, maskAmount } from '../../utils/formatters';
-import { AnimatedNumber } from '../common/UI';
+import { hapticTap } from '../../utils/haptics';
+import { AnimatedNumber, EmptyState } from '../common/UI';
 
 const WalletsView = React.memo(
   ({
@@ -38,10 +40,12 @@ const WalletsView = React.memo(
     onDeleteAccount,
     t
   }) => {
+    const [walletTab, setWalletTab] = useState('accounts');
     const isPrivacy = Boolean(ui.isPrivacy);
     const mAmt = (val) => maskAmount(`$${val}`, isPrivacy);
     const unpaidBills = data.bills.filter((b) => !b.isPaid);
     const unpaidSavings = data.savings.filter((s) => !s.isSaved);
+    const pendingCount = unpaidBills.length + unpaidSavings.length;
     const unpaidBillsTotal = unpaidBills.reduce((sum, b) => sum + Number(b.amount), 0);
     const unpaidSavingsTotal = unpaidSavings.reduce((sum, s) => sum + Number(s.amount), 0);
     const usableBal = activeAccounts
@@ -85,18 +89,23 @@ const WalletsView = React.memo(
       [fxPnlItems]
     );
 
+    const switchTab = (next) => {
+      hapticTap();
+      setWalletTab(next);
+    };
+
     return (
-      <div className="space-y-6 animate-in fade-in duration-300">
+      <div className="space-y-5 animate-in fade-in duration-300">
         {/* 全帳號三分離資產儀表板 */}
         <div
-          className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card relative overflow-hidden space-y-5`}
+          className={`p-5 sm:p-6 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card relative overflow-hidden space-y-4`}
         >
           <div
             className={`absolute -top-12 -right-12 w-44 h-44 bg-gradient-to-bl ${
               ui.isDark ? 'from-[#E3B59B]/15' : 'from-[#F5A623]/15'
             } to-transparent rounded-full blur-[40px] pointer-events-none`}
           />
-          <div className="flex justify-between items-end relative z-10 border-b border-dashed border-stone-200 dark:border-white/10 pb-5 gap-3">
+          <div className="flex justify-between items-end relative z-10 border-b border-dashed border-stone-200 dark:border-white/10 pb-4 gap-3">
             <div className="min-w-0">
               <p className={`text-xs font-extrabold tracking-wider ${t.textM} mb-1.5`}>全帳號總資產</p>
               <h2 className="text-2xl sm:text-3xl font-black tracking-tight truncate">
@@ -116,34 +125,40 @@ const WalletsView = React.memo(
           </div>
 
           <div className="grid grid-cols-2 gap-3 relative z-10">
-            <div
-              className={`px-4 py-3 rounded-2xl border ${
+            <button
+              type="button"
+              onClick={() => switchTab('cards')}
+              className={`text-left px-4 py-3 rounded-2xl border transition-all active:scale-[0.98] ${
                 ui.isDark
-                  ? 'border-rose-500/15 bg-rose-500/[0.06]'
-                  : 'border-rose-100 bg-rose-50/70'
+                  ? 'border-rose-500/15 bg-rose-500/[0.06] hover:bg-rose-500/[0.11]'
+                  : 'border-rose-100 bg-rose-50/70 hover:bg-rose-50'
               }`}
             >
               <p className={`text-[10px] font-bold ${t.textM} tracking-wider`}>待繳固定開銷</p>
               <p className="text-lg font-black text-rose-500 mt-0.5">{mAmt(unpaidBillsTotal.toLocaleString())}</p>
-            </div>
-            <div
-              className={`px-4 py-3 rounded-2xl border ${
+            </button>
+            <button
+              type="button"
+              onClick={() => switchTab('cards')}
+              className={`text-left px-4 py-3 rounded-2xl border transition-all active:scale-[0.98] ${
                 ui.isDark
-                  ? 'border-emerald-500/15 bg-emerald-500/[0.06]'
-                  : 'border-emerald-100 bg-emerald-50/70'
+                  ? 'border-emerald-500/15 bg-emerald-500/[0.06] hover:bg-emerald-500/[0.11]'
+                  : 'border-emerald-100 bg-emerald-50/70 hover:bg-emerald-50'
               }`}
             >
               <p className={`text-[10px] font-bold ${t.textM} tracking-wider`}>待存不可動資金</p>
               <p className="text-lg font-black text-emerald-500 mt-0.5">{mAmt(unpaidSavingsTotal.toLocaleString())}</p>
-            </div>
+            </button>
           </div>
 
           {fxItems.length > 0 && (
-            <div
-              className={`relative z-10 px-4 py-3 rounded-2xl border flex items-center justify-between gap-2 flex-wrap ${
+            <button
+              type="button"
+              onClick={() => switchTab('fx')}
+              className={`w-full text-left relative z-10 px-4 py-3 rounded-2xl border flex items-center justify-between gap-2 flex-wrap transition-all active:scale-[0.99] ${
                 ui.isDark
-                  ? 'border-[#0EA5E9]/20 bg-[#0EA5E9]/[0.07]'
-                  : 'border-[#0EA5E9]/20 bg-[#E0F2FE]/50'
+                  ? 'border-[#0EA5E9]/20 bg-[#0EA5E9]/[0.07] hover:bg-[#0EA5E9]/[0.12]'
+                  : 'border-[#0EA5E9]/20 bg-[#E0F2FE]/50 hover:bg-[#E0F2FE]/80'
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
@@ -170,24 +185,94 @@ const WalletsView = React.memo(
                   </span>
                 )}
               </div>
-            </div>
+            </button>
           )}
         </div>
 
-        {/* 信用卡帳單週期儀表板 */}
-        {creditCards.length > 0 && (
-          <div className="space-y-3">
-            <h3 className={`font-extrabold text-xs tracking-wider ${t.textM} px-2 flex items-center gap-1.5`}>
-              <CreditCard className="w-4 h-4 text-indigo-500" /> 信用卡帳單週期與分期總覽
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {creditCards.map((card) => {
-                const { summary } = card;
-                const totalCycleSpend = summary.billedAmount + summary.unbilledAmount;
-                const limitPct =
-                  card.monthlyLimit > 0
-                    ? Math.min(100, Math.round((totalCycleSpend / card.monthlyLimit) * 100))
-                    : 0;
+        {/* 三分頁精品切換列：台幣帳戶 / 信用卡與待辦 / 外幣儲備 */}
+        <div
+          className={`hl-card grid grid-cols-3 p-1.5 rounded-[1.35rem] border ${t.border} ${t.cardInner} gap-1`}
+        >
+          {[
+            {
+              id: 'accounts',
+              label: '台幣帳戶',
+              Icon: Wallet,
+              badge: activeAccounts.length,
+              activeTone: `${t.primary} ${t.primaryBtnText} shadow-md`
+            },
+            {
+              id: 'cards',
+              label: '信用卡/待辦',
+              Icon: CreditCard,
+              badge: pendingCount > 0 ? pendingCount : creditCards.length,
+              hasAlert: pendingCount > 0,
+              activeTone: `${t.primary} ${t.primaryBtnText} shadow-md`
+            },
+            {
+              id: 'fx',
+              label: '外幣儲備',
+              Icon: Globe,
+              badge: fxItems.length,
+              activeTone: 'bg-[#0EA5E9] text-white shadow-md'
+            }
+          ].map(({ id, label, Icon, badge, hasAlert, activeTone }) => {
+            const active = walletTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => switchTab(id)}
+                className={`relative py-2.5 px-1.5 rounded-xl font-extrabold text-[11px] sm:text-xs flex items-center justify-center gap-1 transition-all active:scale-95 min-w-0 ${
+                  active ? activeTone : `${t.textM} hover:bg-black/[0.03] dark:hover:bg-white/[0.04]`
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{label}</span>
+                {badge > 0 && (
+                  <span
+                    className={`shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-full leading-none ${
+                      active
+                        ? 'bg-white/25 text-current'
+                        : hasAlert
+                          ? 'bg-rose-500 text-white'
+                          : `${t.bg} ${t.textM}`
+                    }`}
+                  >
+                    {badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 分頁二：信用卡與本月待辦 */}
+        {walletTab === 'cards' && (
+          <div className="space-y-5 animate-in fade-in duration-200">
+            {creditCards.length === 0 && pendingCount === 0 && (
+              <EmptyState
+                icon="🎉"
+                title="本月待辦已全數完成"
+                description="目前沒有待繳帳單、待存計畫或信用卡週期需要處理"
+                t={t}
+                compact
+              />
+            )}
+            {/* 信用卡帳單週期儀表板 */}
+            {creditCards.length > 0 && (
+              <div className="space-y-3">
+                <h3 className={`font-extrabold text-xs tracking-wider ${t.textM} px-2 flex items-center gap-1.5`}>
+                  <CreditCard className="w-4 h-4 text-indigo-500" /> 信用卡帳單週期與分期總覽
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {creditCards.map((card) => {
+                    const { summary } = card;
+                    const totalCycleSpend = summary.billedAmount + summary.unbilledAmount;
+                    const limitPct =
+                      card.monthlyLimit > 0
+                        ? Math.min(100, Math.round((totalCycleSpend / card.monthlyLimit) * 100))
+                        : 0;
                 const isDueSoon =
                   summary.daysUntilPayment !== null && summary.daysUntilPayment <= 5;
 
@@ -350,10 +435,14 @@ const WalletsView = React.memo(
             </div>
           </div>
         )}
+          </div>
+        )}
 
-        {/* 活動帳戶列表 */}
-        <div className="space-y-3">
-          <h3 className={`font-extrabold text-xs tracking-wider ${t.textM} px-2`}>活動帳戶</h3>
+        {/* 分頁一：台幣帳戶（活動帳戶 + 已封存帳戶） */}
+        {walletTab === 'accounts' && (
+          <div className="space-y-5 animate-in fade-in duration-200">
+            <div className="space-y-3">
+              <h3 className={`font-extrabold text-xs tracking-wider ${t.textM} px-2`}>活動帳戶</h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
             {activeAccounts.map((a) => {
               const bal = accBal[a.id] || 0;
@@ -448,9 +537,12 @@ const WalletsView = React.memo(
             </button>
           </div>
         </div>
+          </div>
+        )}
 
-        {/* 外幣儲備（分批換匯均價 / 本身自有 / 即時匯率損益） */}
-        <div className="space-y-3 pt-1">
+        {/* 分頁三：外幣儲備（分批換匯均價 / 本身自有 / 即時匯率損益） */}
+        {walletTab === 'fx' && (
+          <div className="space-y-3 animate-in fade-in duration-200">
           <div className="flex items-center justify-between gap-2 px-2">
             <h3 className={`font-extrabold text-xs tracking-wider ${t.textM} flex items-center gap-1.5`}>
               <Globe className="w-4 h-4 text-[#0EA5E9]" /> 外幣儲備
@@ -645,9 +737,10 @@ const WalletsView = React.memo(
             </div>
           )}
         </div>
+        )}
 
-        {/* 已封存帳戶 */}
-        {archivedAccounts.length > 0 && (
+        {/* 已封存帳戶（顯示於台幣帳戶分頁底部） */}
+        {walletTab === 'accounts' && archivedAccounts.length > 0 && (
           <div className="space-y-3 pt-2">
             <h3 className={`font-extrabold text-xs tracking-wider ${t.textM} px-2 flex items-center gap-1.5`}>
               <Archive className="w-3.5 h-3.5" /> 已封存帳戶
