@@ -74,6 +74,7 @@ const FxReserveModal = React.memo(
     // 紀錄編輯/新增表單狀態（兩模式共用）
     const [kind, setKind] = useState('exchange');
     const [editingRecordId, setEditingRecordId] = useState(null);
+    const [autoField, setAutoField] = useState(null);
     const [draft, setDraft] = useState({
       foreignAmt: '',
       rate: '',
@@ -84,6 +85,7 @@ const FxReserveModal = React.memo(
 
     const resetDraft = (nextKind = 'exchange', nextRate = '') => {
       setEditingRecordId(null);
+      setAutoField(null);
       setKind(nextKind);
       setDraft({
         foreignAmt: '',
@@ -112,43 +114,92 @@ const FxReserveModal = React.memo(
       }
     };
 
-    // 3 向即時連動：外幣、匯率、台幣成本
+    // 完整 3 向即時連動：任填兩欄自動計算第三欄（台幣 = 外幣 × 匯率；外幣 = 台幣 ÷ 匯率；匯率 = 台幣 ÷ 外幣）
     const handleForeignChange = (val) => {
       const fNum = Number(val);
       const rNum = Number(draft.rate);
       const tNum = Number(draft.twdAmt);
       let nextTwd = draft.twdAmt;
       let nextRate = draft.rate;
-      if (fNum > 0 && rNum > 0) {
-        nextTwd = String(Math.round(fNum * rNum));
-      } else if (fNum > 0 && tNum > 0 && !draft.rate) {
-        nextRate = String(Number((tNum / fNum).toFixed(4)));
+      let nextAuto = autoField === 'foreignAmt' ? null : autoField;
+
+      if (!val) {
+        if (nextAuto === 'twdAmt') {
+          nextTwd = '';
+          nextAuto = null;
+        } else if (nextAuto === 'rate') {
+          nextRate = '';
+          nextAuto = null;
+        }
+      } else if (fNum > 0) {
+        if (rNum > 0 && nextAuto !== 'rate') {
+          nextTwd = String(Math.round(fNum * rNum));
+          nextAuto = 'twdAmt';
+        } else if (tNum > 0) {
+          nextRate = String(Number((tNum / fNum).toFixed(4)));
+          nextAuto = 'rate';
+        }
       }
+      setAutoField(nextAuto);
       setDraft((prev) => ({ ...prev, foreignAmt: val, rate: nextRate, twdAmt: nextTwd }));
     };
 
     const handleRateChange = (val) => {
       const rNum = Number(val);
       const fNum = Number(draft.foreignAmt);
-      const nextTwd =
-        fNum > 0 && rNum > 0
-          ? String(Math.round(fNum * rNum))
-          : !val
-            ? ''
-            : draft.twdAmt;
-      setDraft((prev) => ({ ...prev, rate: val, twdAmt: nextTwd }));
+      const tNum = Number(draft.twdAmt);
+      let nextTwd = draft.twdAmt;
+      let nextForeign = draft.foreignAmt;
+      let nextAuto = autoField === 'rate' ? null : autoField;
+
+      if (!val) {
+        if (nextAuto === 'twdAmt') {
+          nextTwd = '';
+          nextAuto = null;
+        } else if (nextAuto === 'foreignAmt') {
+          nextForeign = '';
+          nextAuto = null;
+        }
+      } else if (rNum > 0) {
+        if (tNum > 0 && (nextAuto === 'foreignAmt' || fNum <= 0)) {
+          nextForeign = String(Number((tNum / rNum).toFixed(2)));
+          nextAuto = 'foreignAmt';
+        } else if (fNum > 0) {
+          nextTwd = String(Math.round(fNum * rNum));
+          nextAuto = 'twdAmt';
+        }
+      }
+      setAutoField(nextAuto);
+      setDraft((prev) => ({ ...prev, rate: val, foreignAmt: nextForeign, twdAmt: nextTwd }));
     };
 
     const handleTwdChange = (val) => {
       const tNum = Number(val);
       const fNum = Number(draft.foreignAmt);
-      const nextRate =
-        fNum > 0 && tNum > 0
-          ? String(Number((tNum / fNum).toFixed(4)))
-          : !val
-            ? ''
-            : draft.rate;
-      setDraft((prev) => ({ ...prev, twdAmt: val, rate: nextRate }));
+      const rNum = Number(draft.rate);
+      let nextRate = draft.rate;
+      let nextForeign = draft.foreignAmt;
+      let nextAuto = autoField === 'twdAmt' ? null : autoField;
+
+      if (!val) {
+        if (nextAuto === 'foreignAmt') {
+          nextForeign = '';
+          nextAuto = null;
+        } else if (nextAuto === 'rate') {
+          nextRate = '';
+          nextAuto = null;
+        }
+      } else if (tNum > 0) {
+        if (rNum > 0 && (nextAuto === 'foreignAmt' || fNum <= 0)) {
+          nextForeign = String(Number((tNum / rNum).toFixed(2)));
+          nextAuto = 'foreignAmt';
+        } else if (fNum > 0) {
+          nextRate = String(Number((tNum / fNum).toFixed(4)));
+          nextAuto = 'rate';
+        }
+      }
+      setAutoField(nextAuto);
+      setDraft((prev) => ({ ...prev, twdAmt: val, foreignAmt: nextForeign, rate: nextRate }));
     };
 
     const existingCodes = useMemo(
@@ -611,10 +662,15 @@ const FxReserveModal = React.memo(
                 </div>
               </div>
 
-              {kind === 'owned' && (
+              {kind === 'owned' ? (
                 <p className={`text-[11px] font-bold ${t.textM} px-1`}>
                   💡 匯率與台幣成本留空時，僅計入持有數量，不會稀釋之後分批換匯的平均匯率。
                 </p>
+              ) : (
+                <div className={`text-[10px] font-bold ${t.textM} px-2.5 py-2 rounded-xl ${t.cardInner} border ${t.border} space-y-0.5 leading-relaxed`}>
+                  <p>💡 拿台幣換外幣看銀行「<span className="text-[#0EA5E9] font-black">賣出</span>」匯率（領現看現金賣出、網銀看即期賣出）</p>
+                  <p>✨ 任填兩欄自動算第三欄：台幣 = 外幣 × 匯率 ｜ 外幣 = 台幣 ÷ 匯率</p>
+                </div>
               )}
 
               <div className="grid grid-cols-2 gap-2">
@@ -930,12 +986,18 @@ const FxReserveModal = React.memo(
                   留空匯率時僅增加持有數量，不會影響目前換匯均價。
                 </p>
               ) : (
-                projectedAvg && (
-                  <p className="text-[11px] font-black text-[#0EA5E9] px-1">
-                    {editingRecordId ? '修改後均匯率：' : '新增後均匯率：'}
-                    {summary.avgRate > 0 ? `${summary.avgRate} → ${projectedAvg}` : projectedAvg}
-                  </p>
-                )
+                <div className="space-y-1.5">
+                  {projectedAvg && (
+                    <p className="text-[11px] font-black text-[#0EA5E9] px-1">
+                      {editingRecordId ? '修改後均匯率：' : '新增後均匯率：'}
+                      {summary.avgRate > 0 ? `${summary.avgRate} → ${projectedAvg}` : projectedAvg}
+                    </p>
+                  )}
+                  <div className={`text-[10px] font-bold ${t.textM} px-2.5 py-2 rounded-xl ${t.cardInner} border ${t.border} space-y-0.5 leading-relaxed`}>
+                    <p>💡 拿台幣換外幣看銀行「<span className="text-[#0EA5E9] font-black">賣出</span>」匯率（領現看現金賣出、網銀看即期賣出）</p>
+                    <p>✨ 任填兩欄自動算第三欄：台幣 = 外幣 × 匯率 ｜ 外幣 = 台幣 ÷ 匯率</p>
+                  </div>
+                </div>
               )}
             </div>
           )}
