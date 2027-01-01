@@ -436,9 +436,7 @@ const AppModals = React.memo(
                   {ui.modal === 'categories' && (
                     <CategoryForm
                       categories={data.categories}
-                      onSave={(cats) =>
-                        doAction(() => setDoc(getDocRef('shared_settings', 'categories'), cats), '分類已儲存')
-                      }
+                      onSave={(cats) => setDoc(getDocRef('shared_settings', 'categories'), cats)}
                       onBack={() => updateUi({ modal: 'settings' })}
                       showToast={showToast}
                       t={t}
