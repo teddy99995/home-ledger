@@ -87,11 +87,11 @@ const TxListItem = React.memo(
             tx.type === 'transfer'
               ? undefined
               : {
-                  backgroundColor: `${catObj?.color || t.accentHex}1F`,
-                  boxShadow: `inset 0 0 0 1px ${catObj?.color || t.accentHex}33`
+                  background: `linear-gradient(145deg, ${catObj?.color || t.accentHex}2E, ${catObj?.color || t.accentHex}14)`,
+                  boxShadow: `inset 0 0 0 1px ${catObj?.color || t.accentHex}38`
                 }
           }
-          className={`shrink-0 w-10 h-10 sm:w-11 sm:h-11 rounded-[0.9rem] flex items-center justify-center text-[1.25rem] sm:text-[1.35rem] ${
+          className={`shrink-0 w-10 h-10 sm:w-11 sm:h-11 rounded-[0.9rem] flex items-center justify-center text-[1.25rem] sm:text-[1.35rem] shadow-sm ${
             tx.type === 'transfer'
               ? ui.isDark
                 ? 'bg-white/[0.06] ring-1 ring-white/10'
@@ -154,7 +154,9 @@ const TxListItem = React.memo(
               )}
             </span>
           )}
-          <span className={`text-[10px] font-bold ${t.textM} max-w-[165px] truncate`}>
+          <span
+            className={`text-[9.5px] font-bold px-2 py-0.5 rounded-full ${t.bg} border ${t.border} ${t.textM} max-w-[165px] truncate`}
+          >
             {tx.type === 'transfer'
               ? `${
                   tx.fromAccountId

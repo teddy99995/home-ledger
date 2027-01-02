@@ -531,8 +531,8 @@ export default function App() {
               <button
                 onClick={() => updateUi({ isDark: !ui.isDark })}
                 aria-label="切換深淺色主題"
-                className={`p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border ${t.border} ${
-                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:bg-white/[0.08]' : 'bg-white/90 shadow-sm text-stone-500'
+                className={`hl-icon-btn p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border ${t.border} ${
+                  ui.isDark ? 'text-[#A3ADBF]' : 'text-stone-500'
                 } ${t.hoverPrimaryText} active:scale-90 transition-all duration-200`}
               >
                 {ui.isDark ? <Sun className="w-[17px] h-[17px] sm:w-[19px] sm:h-[19px]" /> : <Moon className="w-[17px] h-[17px] sm:w-[19px] sm:h-[19px]" />}
@@ -546,10 +546,8 @@ export default function App() {
                 title={ui.isPrivacy ? '關閉隱私模式（顯示金額）' : '開啟隱私模式（隱藏金額）'}
                 className={`p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border ${
                   ui.isPrivacy
-                    ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-sm`
-                    : `${t.border} ${
-                        ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:bg-white/[0.08]' : 'bg-white/90 shadow-sm text-stone-500'
-                      } ${t.hoverPrimaryText}`
+                    ? `${t.primary} ${t.primaryBtnText} hl-primary-btn border-transparent shadow-sm`
+                    : `hl-icon-btn ${t.border} ${ui.isDark ? 'text-[#A3ADBF]' : 'text-stone-500'} ${t.hoverPrimaryText}`
                 } active:scale-90 transition-all duration-200`}
               >
                 {ui.isPrivacy ? (
@@ -561,8 +559,8 @@ export default function App() {
               <button
                 onClick={() => updateUi({ modal: 'settings' })}
                 aria-label="系統設定"
-                className={`p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border ${t.border} ${
-                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:bg-white/[0.08]' : 'bg-white/90 shadow-sm text-stone-500'
+                className={`hl-icon-btn p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border ${t.border} ${
+                  ui.isDark ? 'text-[#A3ADBF]' : 'text-stone-500'
                 } ${t.hoverPrimaryText} active:scale-90 transition-all duration-200`}
               >
                 <Settings className="w-[17px] h-[17px] sm:w-[19px] sm:h-[19px]" />
@@ -598,8 +596,8 @@ export default function App() {
               <button
                 onClick={() => updateUi({ modal: 'barcode' })}
                 aria-label="發票載具"
-                className={`p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border ${t.border} ${
-                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:bg-white/[0.08]' : 'bg-white/90 shadow-sm text-stone-500'
+                className={`hl-icon-btn p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border ${t.border} ${
+                  ui.isDark ? 'text-[#A3ADBF]' : 'text-stone-500'
                 } ${t.hoverPrimaryText} active:scale-90 transition-all duration-200`}
               >
                 <Barcode className="w-[17px] h-[17px] sm:w-[19px] sm:h-[19px]" />
@@ -607,16 +605,19 @@ export default function App() {
               <button
                 onClick={() => updateUi({ modal: 'notify' })}
                 aria-label="通知中心"
-                className={`p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border ${t.border} ${
-                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:bg-white/[0.08]' : 'bg-white/90 shadow-sm text-stone-500'
+                className={`hl-icon-btn p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border ${t.border} ${
+                  ui.isDark ? 'text-[#A3ADBF]' : 'text-stone-500'
                 } ${t.hoverPrimaryText} active:scale-90 transition-all duration-200 relative`}
               >
                 <Bell className="w-[17px] h-[17px] sm:w-[19px] sm:h-[19px]" />
                 {activeAlerts.length > 0 && (
-                  <span
-                    style={{ borderColor: t.cardHex }}
-                    className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-rose-500 border-2 rounded-full"
-                  />
+                  <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                    <span
+                      style={{ borderColor: t.cardHex }}
+                      className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500 border-2"
+                    />
+                  </span>
                 )}
               </button>
             </div>
@@ -825,9 +826,11 @@ export default function App() {
                         setFabMenuOpen(false);
                         onClick();
                       }}
-                      className={`hl-pop-in hl-card flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl border ${t.border} ${t.cardInner} ${t.text} active:scale-95 transition-transform shadow-xl`}
+                      className={`hl-pop-in hl-card hl-sheen flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl border ${t.border} ${
+                        ui.isDark ? 'bg-[#1B202D]/90' : 'bg-white/92'
+                      } backdrop-blur-xl ${t.text} active:scale-95 transition-transform shadow-xl`}
                     >
-                      <span className={`w-8 h-8 rounded-xl ${t.bg} border ${t.border} flex items-center justify-center shrink-0 ${color}`}>
+                      <span className={`w-8 h-8 rounded-xl ${t.bg} border ${t.border} flex items-center justify-center shrink-0 ${color} shadow-inner`}>
                         <Icon className="w-4 h-4" />
                       </span>
                       <span className="text-xs font-black whitespace-nowrap">{label}</span>
@@ -890,7 +893,7 @@ export default function App() {
               >
                 <div
                   className={`absolute top-0 left-8 right-8 h-px bg-gradient-to-r from-transparent ${
-                    ui.isDark ? 'via-white/15' : 'via-white/90'
+                    ui.isDark ? 'via-white/20' : 'via-white/95'
                   } to-transparent`}
                 />
                 {[
@@ -919,7 +922,13 @@ export default function App() {
                         }}
                         className="pointer-events-none absolute inset-y-0 my-auto left-0 w-1/2 h-[52px] px-1 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       >
-                        <div className="w-full h-full rounded-2xl" style={{ backgroundColor: `${t.accentHex}1C` }} />
+                        <div
+                          className="w-full h-full rounded-2xl"
+                          style={{
+                            background: `linear-gradient(180deg, ${t.accentHex}2A 0%, ${t.accentHex}14 100%)`,
+                            boxShadow: `inset 0 0 0 1px ${t.accentHex}38, 0 4px 12px -6px ${t.accentHex}66`
+                          }}
+                        />
                       </div>
                       {group.map(({ key, label, Icon }) => {
                         const active = ui.tab === key;

@@ -20,7 +20,8 @@ import {
   getLocalHHmm,
   safeEvaluateMath,
   resolveEffectiveTravelCurrencies,
-  calcFxReserveSummary
+  calcFxReserveSummary,
+  OWNER_FILTER_PREFIX
 } from '../../utils/formatters';
 import { hapticTap } from '../../utils/haptics';
 import { hasGeminiKey, parseReceiptImage } from '../../services/ai';
@@ -30,6 +31,19 @@ const LAST_ACCOUNT_KEY = 'homeLedgerLastAccountId';
 
 const resolveDefaultAccountId = (accounts, filterAccount) => {
   if (!accounts || accounts.length === 0) return '';
+  if (filterAccount && String(filterAccount).startsWith(OWNER_FILTER_PREFIX)) {
+    const ownerId = String(filterAccount).slice(OWNER_FILTER_PREFIX.length);
+    const ownerAccs = accounts.filter((a) => (a.type || 'joint') === ownerId);
+    if (ownerAccs.length > 0) {
+      try {
+        const saved = localStorage.getItem(LAST_ACCOUNT_KEY);
+        if (saved && ownerAccs.some((a) => a.id === saved)) return saved;
+      } catch {
+        // 忽略 storage 例外
+      }
+      return (ownerAccs.find((a) => !a.isCredit) || ownerAccs[0]).id;
+    }
+  }
   if (filterAccount && filterAccount !== 'all' && accounts.some((a) => a.id === filterAccount)) {
     return filterAccount;
   }

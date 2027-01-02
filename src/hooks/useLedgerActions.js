@@ -4,7 +4,8 @@ import {
   getLocalYYYYMMDD,
   getLocalHHmm,
   calcCreditCardSummary,
-  calcFxReserveSummary
+  calcFxReserveSummary,
+  parseAccountFilter
 } from '../utils/formatters';
 import { deserializeValue } from '../utils/backup';
 import { hapticSuccess } from '../utils/haptics';
@@ -534,10 +535,13 @@ export function useLedgerActions({
         ...payload
       } = txData;
       if (payload.type !== 'transfer' && !payload.accountId) {
+        const scope = parseAccountFilter(ui.filterAccount, activeAccounts);
         const fallbackAcc =
-          (ui.filterAccount && ui.filterAccount !== 'all'
-            ? activeAccounts.find((a) => a.id === ui.filterAccount)
-            : null) || activeAccounts[0];
+          (scope.mode === 'single'
+            ? scope.account
+            : scope.mode === 'owner'
+              ? scope.matchedAccounts.find((a) => !a.isCredit) || scope.matchedAccounts[0]
+              : null) || activeAccounts[0];
         if (!fallbackAcc) {
           showToast('帳戶資料尚在載入中，請稍候一秒再儲存！', 'error');
           return;

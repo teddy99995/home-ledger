@@ -80,11 +80,14 @@ export const NetworkStatusBadge = React.memo(({ isOnline, hasPendingWrites, isDa
   return (
     <span
       title="雲端即時同步正常"
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-        isDark ? 'bg-emerald-500/10 text-emerald-400' : 'bg-emerald-500/10 text-emerald-600'
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+        isDark
+          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-400/20'
+          : 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
       }`}
     >
-      <Wifi className="w-3 h-3" /> 已同步
+      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.85)]" />
+      <Wifi className="w-2.5 h-2.5" /> 已同步
     </span>
   );
 });
@@ -95,7 +98,7 @@ export const Toast = React.memo(({ toast, t }) => {
   return (
     <div className="fixed top-6 left-0 right-0 z-[100] flex justify-center px-4 pointer-events-none">
       <div
-        className={`pointer-events-auto hl-fade-up flex items-center gap-3 px-5 py-3 rounded-full shadow-[0_12px_32px_-8px_rgba(0,0,0,0.3)] border ${t.cardInner} ${t.border} ${t.text} backdrop-blur-xl bg-opacity-95 max-w-md`}
+        className={`pointer-events-auto hl-fade-up hl-sheen flex items-center gap-3 px-5 py-3 rounded-full shadow-[0_14px_34px_-10px_rgba(0,0,0,0.38)] border ${t.cardInner} ${t.border} ${t.text} backdrop-blur-xl bg-opacity-95 max-w-md`}
       >
         {isError ? (
           <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0" />
@@ -158,7 +161,7 @@ export const ConfirmModal = React.memo(({ confirm, updateUi, t }) => {
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 animate-in fade-in duration-200">
       <div
-        className={`hl-sheet ${t.cardInner} rounded-[2rem] p-7 w-full max-w-sm shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)] text-center border ${t.border} relative overflow-hidden`}
+        className={`hl-sheet hl-sheen ${t.cardInner} rounded-[2rem] p-7 w-full max-w-sm shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)] text-center border ${t.border} relative overflow-hidden`}
       >
         <div
           className={`absolute inset-0 bg-gradient-to-b ${gradientClass} to-transparent opacity-50 pointer-events-none`}
