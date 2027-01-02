@@ -15,11 +15,17 @@ export const exportTransactionsToCSV = (txs, accounts) => {
     const typeLabel = tx.type === 'expense' ? '支出' : tx.type === 'income' ? '收入' : '轉帳';
     const catOrFrom =
       tx.type === 'transfer'
-        ? accounts.find((a) => a.id === tx.fromAccountId)?.name || ''
+        ? tx.fromAccountId
+          ? accounts.find((a) => a.id === tx.fromAccountId)?.name || ''
+          : '外部繳款'
         : tx.category || '';
     const accOrTo =
       tx.type === 'transfer'
-        ? accounts.find((a) => a.id === tx.toAccountId)?.name || ''
+        ? tx.toAccountId
+          ? accounts.find((a) => a.id === tx.toAccountId)?.name || ''
+          : tx.tags?.includes('外幣換匯')
+            ? '外幣儲備'
+            : '外部帳戶'
         : accounts.find((a) => a.id === tx.accountId)?.name || '';
     const payerLabel = tx.payer === 'husband' ? '老公' : tx.payer === 'wife' ? '老婆' : '共同';
     const splitLabel =
@@ -148,8 +154,10 @@ export const parseCSVTransactions = (csvText, accounts = [], categories = { expe
     };
 
     if (type === 'transfer') {
-      tx.fromAccountId = findAccId(catOrFrom);
-      tx.toAccountId = findAccId(accOrTo);
+      tx.fromAccountId =
+        !catOrFrom || ['外部繳款', '外部帳戶'].includes(catOrFrom) ? null : findAccId(catOrFrom);
+      tx.toAccountId =
+        !accOrTo || ['外幣儲備', '外部帳戶', '外部繳款'].includes(accOrTo) ? null : findAccId(accOrTo);
       tx.category = '';
     } else {
       tx.category = catOrFrom || (type === 'income' ? defaultIncomeCat : defaultExpenseCat);

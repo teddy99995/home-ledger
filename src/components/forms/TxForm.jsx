@@ -19,10 +19,12 @@ import {
   getLocalYYYYMMDD,
   getLocalHHmm,
   safeEvaluateMath,
-  resolveEffectiveTravelCurrencies
+  resolveEffectiveTravelCurrencies,
+  calcFxReserveSummary
 } from '../../utils/formatters';
 import { hapticTap } from '../../utils/haptics';
 import { hasGeminiKey, parseReceiptImage } from '../../services/ai';
+import TxAccountSelector, { EXTERNAL_ACC_ID } from './tx/TxAccountSelector';
 
 const LAST_ACCOUNT_KEY = 'homeLedgerLastAccountId';
 
@@ -74,31 +76,48 @@ const TxForm = React.memo(
     mTx
   }) => {
     const isEdit = Boolean(initialData?.id);
-    const sortedAccounts = useMemo(() => {
-      const banks = (accounts || []).filter((acc) => !acc.isCredit);
-      const cards = (accounts || []).filter((acc) => acc.isCredit);
-      return [...banks, ...cards];
-    }, [accounts]);
     const safeTravelCurrencies = useMemo(
       () => resolveEffectiveTravelCurrencies(settings, fxReserves, allTxs),
       [settings, fxReserves, allTxs]
     );
+
+    const editableCurrencies = useMemo(() => {
+      const list = [...safeTravelCurrencies];
+      const histCode = String(initialData?.foreignCurrency?.code || '').trim().toUpperCase();
+      if (
+        isEdit &&
+        initialData?.type === 'expense' &&
+        histCode &&
+        !list.some((c) => c.code === histCode)
+      ) {
+        const match = (fxReserves || []).find(
+          (r) => String(r?.code || r?.id || '').trim().toUpperCase() === histCode
+        );
+        const reserveSummary = match ? calcFxReserveSummary(match, allTxs) : null;
+        list.push({
+          code: histCode,
+          rate: Number(initialData.foreignCurrency.rate) || reserveSummary?.avgRate || 1,
+          linkedReserve: Boolean(match),
+          reserveSummary,
+          reserve: match || null,
+          _historicalOnly: true
+        });
+      }
+      return list;
+    }, [safeTravelCurrencies, isEdit, initialData, fxReserves, allTxs]);
 
     const [currency, setCurrency] = useState(() => {
       const targetType = initialData?.type || 'expense';
       if (initialData?._prefillCurrency) {
         if (
           initialData._prefillCurrency === 'TWD' ||
-          safeTravelCurrencies.some((c) => c.code === initialData._prefillCurrency)
+          editableCurrencies.some((c) => c.code === initialData._prefillCurrency)
         ) {
           return initialData._prefillCurrency;
         }
       }
       if (isEdit && initialData?.foreignCurrency?.code) {
-        if (
-          settings.travelMode &&
-          safeTravelCurrencies.some((c) => c.code === initialData.foreignCurrency.code)
-        ) {
+        if (editableCurrencies.some((c) => c.code === initialData.foreignCurrency.code)) {
           return initialData.foreignCurrency.code;
         }
         return 'TWD';
@@ -122,25 +141,24 @@ const TxForm = React.memo(
 
     const [deductFromReserve, setDeductFromReserve] = useState(() => {
       if (isEdit) return Boolean(initialData?.foreignCurrency?.deductFromReserve);
-      const target = safeTravelCurrencies.find((c) => c.code === currency);
+      const target = editableCurrencies.find((c) => c.code === currency);
       return Boolean(target?.linkedReserve);
     });
 
     const [data, setData] = useState(() => {
       const targetType = initialData?.type || 'expense';
-      const editingForeignInTravel =
+      const editingForeign =
         isEdit &&
-        settings.travelMode &&
         initialData?.foreignCurrency?.code &&
-        safeTravelCurrencies.some((c) => c.code === initialData.foreignCurrency.code);
+        editableCurrencies.some((c) => c.code === initialData.foreignCurrency.code);
 
-      const initAmount = editingForeignInTravel
+      const initAmount = editingForeign
         ? String(initialData.foreignCurrency.amount)
         : initialData?.amount
           ? String(initialData.amount)
           : '';
 
-      const initNote = editingForeignInTravel
+      const initNote = editingForeign
         ? (initialData?.note || '').replace(/^\[[^\]]+\s[A-Z]{3}\s[\d.]+\]\s*/, '')
         : initialData?.note || '';
 
@@ -154,9 +172,16 @@ const TxForm = React.memo(
       }
 
       const defaultAccId = resolveDefaultAccountId(accounts, ui?.filterAccount);
-      const initFromId = initialData?.fromAccountId || defaultAccId;
+      const initFromId =
+        targetType === 'transfer' && isEdit && !initialData?.fromAccountId
+          ? EXTERNAL_ACC_ID
+          : initialData?.fromAccountId || defaultAccId;
       const initToId =
-        initialData?.toAccountId || accounts.find((a) => a.id !== initFromId)?.id || '';
+        targetType === 'transfer' && isEdit && !initialData?.toAccountId
+          ? EXTERNAL_ACC_ID
+          : initialData?.toAccountId ||
+            accounts.find((a) => a.id !== initFromId)?.id ||
+            (initFromId === EXTERNAL_ACC_ID ? accounts[0]?.id || '' : '');
 
       return {
         id: initialData?.id,
@@ -175,7 +200,7 @@ const TxForm = React.memo(
       };
     });
 
-    // 若開啟表單時帳戶尚未自雲端載入完成，載入後立即自動補上預設帳戶
+    // 若開啟表單時帳戶尚未自雲端載入完成，載入後立即自動補上預設帳戶（保留外部繳款/外部儲備選項）
     useEffect(() => {
       if (!accounts || accounts.length === 0) return;
       setData((prev) => {
@@ -185,18 +210,22 @@ const TxForm = React.memo(
           : Boolean(prev.accountId && accounts.some((a) => a.id === prev.accountId));
         const nextAccId = hasValidAcc ? prev.accountId : defaultAccId;
 
-        const hasValidFrom = isEdit
-          ? Boolean(prev.fromAccountId)
-          : Boolean(prev.fromAccountId && accounts.some((a) => a.id === prev.fromAccountId));
+        const hasValidFrom =
+          prev.fromAccountId === EXTERNAL_ACC_ID ||
+          (isEdit
+            ? Boolean(prev.fromAccountId)
+            : Boolean(prev.fromAccountId && accounts.some((a) => a.id === prev.fromAccountId)));
         const nextFromId = hasValidFrom ? prev.fromAccountId : defaultAccId;
 
-        const hasValidTo = isEdit
-          ? Boolean(prev.toAccountId)
-          : Boolean(
-              prev.toAccountId &&
-                prev.toAccountId !== nextFromId &&
-                accounts.some((a) => a.id === prev.toAccountId)
-            );
+        const hasValidTo =
+          prev.toAccountId === EXTERNAL_ACC_ID ||
+          (isEdit
+            ? Boolean(prev.toAccountId)
+            : Boolean(
+                prev.toAccountId &&
+                  prev.toAccountId !== nextFromId &&
+                  accounts.some((a) => a.id === prev.toAccountId)
+              ));
         const nextToId = hasValidTo
           ? prev.toAccountId
           : accounts.find((a) => a.id !== nextFromId)?.id || '';
@@ -220,7 +249,7 @@ const TxForm = React.memo(
     const handleSelectCurrency = (code) => {
       setCurrency(code);
       if (!isEdit) {
-        const target = safeTravelCurrencies.find((c) => c.code === code);
+        const target = editableCurrencies.find((c) => c.code === code);
         setDeductFromReserve(Boolean(target?.linkedReserve));
       }
       try {
@@ -288,8 +317,8 @@ const TxForm = React.memo(
 
     const currentTotalAmount = Number(safeEvaluateMath(data.amount)) || 0;
     const activeCurrencyObj =
-      settings.travelMode && data.type === 'expense' && currency !== 'TWD'
-        ? safeTravelCurrencies.find((x) => x.code === currency) || null
+      data.type === 'expense' && currency !== 'TWD'
+        ? editableCurrencies.find((x) => x.code === currency) || null
         : null;
     const previewTwdAmount = activeCurrencyObj ? Math.round(currentTotalAmount * activeCurrencyObj.rate) : null;
     const currentReserveHolding = activeCurrencyObj?.reserveSummary?.holding ?? 0;
@@ -336,13 +365,19 @@ const TxForm = React.memo(
       }
 
       let effectiveAccountId = data.accountId;
+      const isExternalFrom = data.fromAccountId === EXTERNAL_ACC_ID;
+      const isExternalTo = data.toAccountId === EXTERNAL_ACC_ID;
 
       if (data.type === 'transfer') {
         if (!data.fromAccountId || !data.toAccountId) {
-          notify('請選擇轉出與轉入帳戶（至少需要兩個啟用帳戶）！');
+          notify('請選擇轉出與轉入帳戶！');
           return;
         }
-        if (data.fromAccountId === data.toAccountId) {
+        if (isExternalFrom && isExternalTo) {
+          notify('轉出與轉入不能同時為外部帳戶！');
+          return;
+        }
+        if (!isExternalFrom && !isExternalTo && data.fromAccountId === data.toAccountId) {
           notify('轉出帳戶與轉入帳戶不能相同！');
           return;
         }
@@ -370,14 +405,24 @@ const TxForm = React.memo(
         };
         const cleanNote = (nextNote || '').replace(/^\[[^\]]+\s[A-Z]{3}\s[\d.]+\]\s*/, '');
         nextNote = `[${cName} ${activeCurrencyObj.code} ${amtStr}] ${cleanNote}`.trim();
-      } else if (isEdit && initialData?.foreignCurrency && currency === 'TWD' && finalAmount === initialData.amount) {
-        // 編輯歷史外幣紀錄（例如關閉旅行模式後修改備註或標籤）時保留原本外幣資訊
-        foreignCurrency = initialData.foreignCurrency;
+      } else if (isEdit && initialData?.foreignCurrency && currency === 'TWD') {
+        if (finalAmount === initialData.amount) {
+          foreignCurrency = initialData.foreignCurrency;
+        } else {
+          // 若編輯時主動切回台幣並修改金額，清除舊外幣前綴避免備註與金額不一致
+          nextNote = (nextNote || '').replace(/^\[[^\]]+\s[A-Z]{3}\s[\d.]+\]\s*/, '').trim();
+        }
       }
 
       const finishSave = () => {
         if (finalAmount <= 0) return;
-        const acc = accounts.find((a) => a.id === effectiveAccountId);
+        const payerAccId =
+          data.type === 'transfer'
+            ? isExternalFrom
+              ? data.toAccountId
+              : data.fromAccountId
+            : effectiveAccountId;
+        const acc = accounts.find((a) => a.id === payerAccId);
         const autoPayer = acc ? acc.type : 'joint';
 
         if (!isEdit && data.type !== 'transfer') {
@@ -402,8 +447,8 @@ const TxForm = React.memo(
         onSave({
           ...data,
           accountId: data.type === 'transfer' ? null : effectiveAccountId,
-          fromAccountId: data.type === 'transfer' ? data.fromAccountId : null,
-          toAccountId: data.type === 'transfer' ? data.toAccountId : null,
+          fromAccountId: data.type === 'transfer' ? (isExternalFrom ? null : data.fromAccountId) : null,
+          toAccountId: data.type === 'transfer' ? (isExternalTo ? null : data.toAccountId) : null,
           note: nextNote,
           foreignCurrency,
           amount: finalAmount,
@@ -556,16 +601,44 @@ const TxForm = React.memo(
                 >
                   <span
                     onClick={() => {
-                      const tplAccId =
-                        tpl.txData?.accountId && accounts.some((a) => a.id === tpl.txData.accountId)
-                          ? tpl.txData.accountId
-                          : data.accountId || resolveDefaultAccountId(accounts, ui?.filterAccount);
-                      setData({
-                        ...data,
-                        ...tpl.txData,
-                        accountId: tplAccId,
-                        amount: String(tpl.txData.amount)
-                      });
+                      const tplData = tpl.txData || {};
+                      if (tplData.type === 'transfer') {
+                        const rawFrom = tplData.fromAccountId;
+                        const validFrom =
+                          rawFrom === EXTERNAL_ACC_ID || accounts.some((a) => a.id === rawFrom)
+                            ? rawFrom
+                            : resolveDefaultAccountId(accounts, ui?.filterAccount);
+                        const rawTo = tplData.toAccountId;
+                        const validTo =
+                          (rawTo === EXTERNAL_ACC_ID && validFrom !== EXTERNAL_ACC_ID) ||
+                          (rawTo !== validFrom && accounts.some((a) => a.id === rawTo))
+                            ? rawTo
+                            : accounts.find((a) => a.id !== validFrom)?.id ||
+                              (validFrom !== EXTERNAL_ACC_ID ? EXTERNAL_ACC_ID : '');
+                        setData((prev) => ({
+                          ...prev,
+                          ...tplData,
+                          fromAccountId: validFrom,
+                          toAccountId: validTo,
+                          accountId: null,
+                          amount: String(tplData.amount || '')
+                        }));
+                      } else {
+                        const tplAccId =
+                          tplData.accountId && accounts.some((a) => a.id === tplData.accountId)
+                            ? tplData.accountId
+                            : data.accountId || resolveDefaultAccountId(accounts, ui?.filterAccount);
+                        setData((prev) => ({
+                          ...prev,
+                          ...tplData,
+                          accountId: tplAccId,
+                          amount: String(tplData.amount || '')
+                        }));
+                      }
+                      if (tplData.split) setSplitBill(tplData.split !== 'none');
+                      if (tplData.splitMode) setSplitType(tplData.splitMode);
+                      if (tplData.splitRatio?.h !== undefined) setSplitRatio(tplData.splitRatio.h);
+                      if (tplData.splitExact?.h !== undefined) setSplitExactH(tplData.splitExact.h);
                     }}
                     className={`font-bold text-xs cursor-pointer ${t.text}`}
                   >
@@ -617,209 +690,48 @@ const TxForm = React.memo(
               </button>
             </div>
 
-            {data.type === 'transfer' ? (
-              <div className="flex flex-col gap-2 pt-1">
-                <div className="flex items-center gap-3">
-                  <span className={`text-[10px] font-extrabold ${t.textM} w-8`}>轉出</span>
-                  <div
-                    className={`flex-1 flex p-1 rounded-xl border ${t.border} ${t.bg} overflow-x-auto hide-scrollbar gap-1`}
-                  >
-                    {accounts.length === 0 ? (
-                      <span className={`px-3 py-1.5 text-xs font-bold ${t.textM} animate-pulse`}>
-                        帳戶載入中...
-                      </span>
-                    ) : (
-                      sortedAccounts.map((a) => (
-                        <button
-                          key={`from-${a.id}`}
-                          onClick={() =>
-                            setData((prev) => {
-                              const nextTo =
-                                prev.toAccountId === a.id
-                                  ? accounts.find((x) => x.id !== a.id)?.id || ''
-                                  : prev.toAccountId;
-                              return { ...prev, fromAccountId: a.id, toAccountId: nextTo };
-                            })
-                          }
-                          className={`shrink-0 px-3 py-1.5 font-bold text-xs rounded-lg transition-all active:scale-95 ${
-                            data.fromAccountId === a.id
-                              ? `${t.cardInner} shadow-sm ${t.primaryText}`
-                              : t.textM
-                          }`}
-                        >
-                          {a.name}
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className={`text-[10px] font-extrabold ${t.textM} w-8`}>轉入</span>
-                  <div
-                    className={`flex-1 flex p-1 rounded-xl border ${t.border} ${t.bg} overflow-x-auto hide-scrollbar gap-1`}
-                  >
-                    {accounts.length === 0 ? (
-                      <span className={`px-3 py-1.5 text-xs font-bold ${t.textM} animate-pulse`}>
-                        帳戶載入中...
-                      </span>
-                    ) : (
-                      sortedAccounts
-                        .filter((a) => a.id !== data.fromAccountId)
-                        .map((a) => (
-                          <button
-                            key={`to-${a.id}`}
-                            onClick={() => setData({ ...data, toAccountId: a.id })}
-                            className={`shrink-0 px-3 py-1.5 font-bold text-xs rounded-lg transition-all active:scale-95 ${
-                              data.toAccountId === a.id
-                                ? `${t.cardInner} shadow-sm ${t.primaryText}`
-                                : t.textM
-                            }`}
-                          >
-                            {a.name}
-                          </button>
-                        ))
-                    )}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className={`p-1.5 rounded-xl border ${t.border} ${t.bg} space-y-1.5`}>
-                  {accounts.length === 0 ? (
-                    <span className={`px-3 py-1.5 text-xs font-bold ${t.textM} animate-pulse block`}>
-                      帳戶載入中...
-                    </span>
-                  ) : (
-                    (() => {
-                      const banks = sortedAccounts.filter((a) => !a.isCredit);
-                      const cards = sortedAccounts.filter((a) => a.isCredit);
+            <TxAccountSelector
+              type={data.type}
+              accounts={accounts}
+              accountId={data.accountId}
+              fromAccountId={data.fromAccountId}
+              toAccountId={data.toAccountId}
+              isEdit={isEdit}
+              settings={settings}
+              safeTravelCurrencies={safeTravelCurrencies}
+              currency={currency}
+              onSelectAccount={(nextId) => setData((prev) => ({ ...prev, accountId: nextId }))}
+              onChangeTransfer={(patch) => setData((prev) => ({ ...prev, ...patch }))}
+              onSelectCurrency={handleSelectCurrency}
+              onSetDeductFromReserve={setDeductFromReserve}
+              saveLastAccountId={saveLastAccountId}
+              t={t}
+              ui={ui}
+            />
 
-                      return (
-                        <React.Fragment>
-                          {banks.length > 0 && (
-                            <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar py-0.5">
-                              <span
-                                className={`shrink-0 text-[10px] font-black px-2 py-1 rounded-md border-l-2 border-amber-500 ${
-                                  ui.isDark
-                                    ? 'bg-amber-500/10 text-amber-300'
-                                    : 'bg-amber-50 text-amber-700 border-y border-r border-amber-200/70'
-                                }`}
-                              >
-                                🏦 帳戶
-                              </span>
-                              {banks.map((a) => (
-                                <button
-                                  key={a.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setData({ ...data, accountId: a.id });
-                                    if (!isEdit) saveLastAccountId(a.id);
-                                    if (
-                                      !isEdit &&
-                                      settings.travelMode &&
-                                      data.type === 'expense' &&
-                                      safeTravelCurrencies.length > 0
-                                    ) {
-                                      if (currency === 'TWD') {
-                                        let preferred = safeTravelCurrencies[0].code;
-                                        try {
-                                          const saved = localStorage.getItem('homeLedgerLastCurrency');
-                                          if (
-                                            saved &&
-                                            saved !== 'TWD' &&
-                                            safeTravelCurrencies.some((c) => c.code === saved)
-                                          ) {
-                                            preferred = saved;
-                                          }
-                                        } catch {
-                                          // 忽略 storage 例外
-                                        }
-                                        setCurrency(preferred);
-                                        const target = safeTravelCurrencies.find(
-                                          (c) => c.code === preferred
-                                        );
-                                        setDeductFromReserve(Boolean(target?.linkedReserve));
-                                      }
-                                    }
-                                  }}
-                                  className={`shrink-0 px-3 py-1.5 font-extrabold text-xs rounded-lg transition-all active:scale-95 ${
-                                    data.accountId === a.id
-                                      ? `${t.cardInner} shadow-sm ${t.primaryText} ring-1 ring-amber-500/25`
-                                      : `${t.textM} hover:bg-black/[0.03] dark:hover:bg-white/[0.04]`
-                                  }`}
-                                >
-                                  {a.name}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                          {cards.length > 0 && (
-                            <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pt-1.5 mt-0.5 border-t border-dashed border-indigo-500/20">
-                              <span
-                                className={`shrink-0 text-[10px] font-black px-2 py-1 rounded-md border-l-2 border-indigo-500 ${
-                                  ui.isDark
-                                    ? 'bg-indigo-500/15 text-indigo-300'
-                                    : 'bg-indigo-50 text-indigo-600 border-y border-r border-indigo-200/70'
-                                }`}
-                              >
-                                💳 信用卡
-                              </span>
-                              {cards.map((a) => (
-                                <button
-                                  key={a.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setData({ ...data, accountId: a.id });
-                                    if (!isEdit) saveLastAccountId(a.id);
-                                    if (
-                                      !isEdit &&
-                                      settings.travelMode &&
-                                      data.type === 'expense' &&
-                                      safeTravelCurrencies.length > 0
-                                    ) {
-                                      setCurrency('TWD');
-                                      setDeductFromReserve(false);
-                                    }
-                                  }}
-                                  className={`shrink-0 px-3 py-1.5 font-extrabold text-xs rounded-lg transition-all active:scale-95 ${
-                                    data.accountId === a.id
-                                      ? `${t.cardInner} shadow-sm text-indigo-500 ring-1 ring-indigo-500/30`
-                                      : `${t.textM} hover:bg-indigo-500/[0.06]`
-                                  }`}
-                                >
-                                  {a.name}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </React.Fragment>
-                      );
-                    })()
-                  )}
-                </div>
-                <div className="grid grid-cols-5 gap-2 pt-1">
-                  {cats[data.type] &&
-                    cats[data.type].map((c) => {
-                      const active = data.category === c.name;
-                      return (
-                        <button
-                          key={c.name}
-                          onClick={() => setData({ ...data, category: c.name })}
-                          className={`py-2 px-1 rounded-2xl border flex flex-col items-center justify-center transition-all duration-150 active:scale-90 ${
-                            active
-                              ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-md`
-                              : `${t.bg} ${t.border} hover:border-stone-400/50 dark:hover:border-white/25`
-                          }`}
-                        >
-                          <span className="text-xl mb-1 leading-none">{c.icon}</span>
-                          <span className={`text-[10px] truncate max-w-full ${active ? 'font-black' : 'font-bold'}`}>
-                            {c.name}
-                          </span>
-                        </button>
-                      );
-                    })}
-                </div>
-              </>
+            {data.type !== 'transfer' && (
+              <div className="grid grid-cols-5 gap-2 pt-1">
+                {cats[data.type] &&
+                  cats[data.type].map((c) => {
+                    const active = data.category === c.name;
+                    return (
+                      <button
+                        key={c.name}
+                        onClick={() => setData({ ...data, category: c.name })}
+                        className={`py-2 px-1 rounded-2xl border flex flex-col items-center justify-center transition-all duration-150 active:scale-90 ${
+                          active
+                            ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-md`
+                            : `${t.bg} ${t.border} hover:border-stone-400/50 dark:hover:border-white/25`
+                        }`}
+                      >
+                        <span className="text-xl mb-1 leading-none">{c.icon}</span>
+                        <span className={`text-[10px] truncate max-w-full ${active ? 'font-black' : 'font-bold'}`}>
+                          {c.name}
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
             )}
           </div>
 
@@ -1167,33 +1079,35 @@ const TxForm = React.memo(
             <div className={`w-10 h-1.5 rounded-full transition-colors ${ui.isDark ? 'bg-white/15' : 'bg-stone-300'}`} />
           </div>
 
-          {settings.travelMode && data.type === 'expense' && safeTravelCurrencies.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto hide-scrollbar px-5 pt-2">
-              <button
-                onClick={() => handleSelectCurrency('TWD')}
-                className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-all active:scale-95 ${
-                  currency === 'TWD'
-                    ? `${t.primary} ${t.primaryBtnText} shadow-sm`
-                    : `${t.bg} ${t.textM} border ${t.border}`
-                }`}
-              >
-                台灣 (TWD)
-              </button>
-              {safeTravelCurrencies.map((c) => (
+          {(settings.travelMode || editableCurrencies.some((c) => c._historicalOnly)) &&
+            data.type === 'expense' &&
+            editableCurrencies.length > 0 && (
+              <div className="flex gap-2 overflow-x-auto hide-scrollbar px-5 pt-2">
                 <button
-                  key={c.code}
-                  onClick={() => handleSelectCurrency(c.code)}
+                  onClick={() => handleSelectCurrency('TWD')}
                   className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-all active:scale-95 ${
-                    currency === c.code
+                    currency === 'TWD'
                       ? `${t.primary} ${t.primaryBtnText} shadow-sm`
                       : `${t.bg} ${t.textM} border ${t.border}`
                   }`}
                 >
-                  {getCurrencyName(c.code)} ({c.code})
+                  台灣 (TWD)
                 </button>
-              ))}
-            </div>
-          )}
+                {editableCurrencies.map((c) => (
+                  <button
+                    key={c.code}
+                    onClick={() => handleSelectCurrency(c.code)}
+                    className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-all active:scale-95 ${
+                      currency === c.code
+                        ? `${t.primary} ${t.primaryBtnText} shadow-sm`
+                        : `${t.bg} ${t.textM} border ${t.border}`
+                    }`}
+                  >
+                    {getCurrencyName(c.code)} ({c.code})
+                  </button>
+                ))}
+              </div>
+            )}
 
           {activeCurrencyObj?.linkedReserve && (
             <div className="px-5 pt-2">

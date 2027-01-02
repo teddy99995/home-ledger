@@ -1,4 +1,4 @@
-import React, { useState, Suspense, lazy } from 'react';
+import React, { useState, useMemo, Suspense, lazy } from 'react';
 import {
   X,
   Trash2,
@@ -130,13 +130,24 @@ const AppModals = React.memo(
     handleOneClickSaving,
     handleSettleCreditCard,
     handleSaveFxReserve,
+    handleLogFxExchangeTwd,
     handleDeleteFxReserve,
+    handleRenameCategoryData,
+    handleRestoreTrashTx,
     handleRestoreJSON,
     handleImportCSV,
     setDismissedAlerts,
     t
   }) => {
     const [newGlobalTag, setNewGlobalTag] = useState('');
+
+    const effectiveTravelCurrencies = useMemo(
+      () =>
+        ui.modal === 'fx_calc'
+          ? resolveEffectiveTravelCurrencies(settings, data.fxReserves, data.tx)
+          : [],
+      [ui.modal, settings, data.fxReserves, data.tx]
+    );
 
     if (!ui.modal) return null;
 
@@ -152,12 +163,6 @@ const AppModals = React.memo(
       settlement,
       activeAlerts
     } = stats;
-
-    const effectiveTravelCurrencies = resolveEffectiveTravelCurrencies(
-      settings,
-      data.fxReserves,
-      data.tx
-    );
 
     return (
       <div
@@ -311,8 +316,10 @@ const AppModals = React.memo(
                       }
                       allReserves={data.fxReserves || []}
                       allTxs={data.tx || []}
+                      accounts={activeAccounts}
                       onSelectReserve={(code) => updateUi({ selectedItem: code ? { code } : null })}
                       onSaveReserve={handleSaveFxReserve}
+                      onLogFxExchangeTwd={handleLogFxExchangeTwd}
                       onDeleteReserve={handleDeleteFxReserve}
                       confirmFlow={confirmFlow}
                       showToast={showToast}
@@ -402,7 +409,8 @@ const AppModals = React.memo(
                           >
                             <div className="truncate pr-4">
                               <p className={`font-bold text-base truncate ${t.text}`}>
-                                {tx.category} <span className={`text-xs ${t.textM} ml-1`}>${Number(tx.amount || 0).toLocaleString()}</span>
+                                {tx.type === 'transfer' ? '🔁 轉帳' : tx.category}{' '}
+                                <span className={`hl-num text-xs ${t.textM} ml-1`}>${Number(tx.amount || 0).toLocaleString()}</span>
                               </p>
                               <p className={`text-xs font-bold ${t.textM} truncate mt-1`}>
                                 {tx.date} {tx.note && `· ${tx.note}`}
@@ -410,16 +418,7 @@ const AppModals = React.memo(
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
                               <button
-                                onClick={() =>
-                                  doAction(
-                                    () =>
-                                      updateDoc(getDocRef('shared_ledger', tx.id), {
-                                        isDeleted: false,
-                                        deletedAt: null
-                                      }),
-                                    '已復原紀錄'
-                                  )
-                                }
+                                onClick={() => handleRestoreTrashTx(tx)}
                                 className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-500 hover:bg-emerald-100 active:scale-95 transition-all"
                                 title="復原"
                               >
@@ -445,7 +444,11 @@ const AppModals = React.memo(
                   {ui.modal === 'categories' && (
                     <CategoryForm
                       categories={data.categories}
+                      allTxs={data.tx}
+                      categoryBudgets={settings.categoryBudgets}
+                      confirmFlow={confirmFlow}
                       onSave={(cats) => setDoc(getDocRef('shared_settings', 'categories'), cats)}
+                      onRenameCategoryData={handleRenameCategoryData}
                       onBack={() => updateUi({ modal: 'settings' })}
                       showToast={showToast}
                       t={t}
@@ -510,6 +513,7 @@ const AppModals = React.memo(
                                 updateUi({
                                   tab: a.targetTab,
                                   subTab: a.targetSubTab || ui.subTab,
+                                  walletTab: a.targetWalletTab || ui.walletTab,
                                   modal: null
                                 });
                             }}
@@ -527,7 +531,11 @@ const AppModals = React.memo(
                                     e.stopPropagation();
                                     handleOneClickPay(a.bill);
                                   }}
-                                  className="mt-3 w-full py-2 bg-rose-500/10 text-rose-500 rounded-xl font-bold hover:bg-rose-500/20 active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5 border border-rose-500/20"
+                                  className={`mt-3 w-full py-2 rounded-xl font-bold active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5 border ${
+                                    a.bill.kind === 'transfer'
+                                      ? 'bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20 border-sky-500/20'
+                                      : 'bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 border-rose-500/20'
+                                  }`}
                                 >
                                   {a.bill.kind === 'transfer' ? '🔁 一鍵轉帳並寫入帳本' : '🧾 一鍵繳費並寫入帳本'}
                                 </button>
@@ -538,9 +546,23 @@ const AppModals = React.memo(
                                     e.stopPropagation();
                                     handleOneClickSaving(a.saving);
                                   }}
-                                  className="mt-3 w-full py-2 bg-indigo-500/10 text-indigo-500 rounded-xl font-bold hover:bg-indigo-500/20 active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5 border border-indigo-500/20"
+                                  className="mt-3 w-full py-2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-xl font-bold hover:bg-emerald-500/20 active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5 border border-emerald-500/20"
                                 >
                                   💰 一鍵執行並標記已存
+                                </button>
+                              )}
+                              {a.action === 'do_card_settle' && a.card && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    updateUi({
+                                      modal: 'card_settle',
+                                      selectedItem: { card: a.card, summary: a.summary }
+                                    });
+                                  }}
+                                  className={`mt-3 w-full py-2 rounded-xl font-bold active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5 hl-accent-pill ${t.primaryText}`}
+                                >
+                                  💳 立即結清本期帳單
                                 </button>
                               )}
                             </div>

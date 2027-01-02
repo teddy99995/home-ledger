@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   Sparkles,
   AlertTriangle,
@@ -41,7 +41,7 @@ const WalletsView = React.memo(
     onDeleteAccount,
     t
   }) => {
-    const [walletTab, setWalletTab] = useState('accounts');
+    const walletTab = ui.walletTab || 'accounts';
     const isPrivacy = Boolean(ui.isPrivacy);
     const mAmt = (val) => maskAmount(`$${val}`, isPrivacy);
     const unpaidBills = data.bills.filter((b) => !b.isPaid);
@@ -99,7 +99,7 @@ const WalletsView = React.memo(
 
     const switchTab = (next) => {
       hapticTap();
-      setWalletTab(next);
+      updateUi({ walletTab: next });
     };
 
     return (
@@ -277,7 +277,7 @@ const WalletsView = React.memo(
             ) : (
               <div className="space-y-3">
                 <h3 className={`font-extrabold text-xs tracking-wider ${t.textM} px-2 flex items-center gap-1.5`}>
-                  <CreditCard className="w-4 h-4 text-indigo-500" /> 信用卡帳單週期與分期總覽
+                  <CreditCard className={`w-4 h-4 ${t.primaryText}`} /> 信用卡帳單週期與分期總覽
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {creditCards.map((card) => {
@@ -296,18 +296,19 @@ const WalletsView = React.memo(
                         className={`hl-card p-5 rounded-[1.85rem] border ${t.border} ${t.cardInner} relative overflow-hidden space-y-3.5 transition-all hover:-translate-y-0.5`}
                       >
                         <div
-                          className={`absolute -top-10 -right-10 w-32 h-32 rounded-full blur-[36px] pointer-events-none ${
-                            isDueSoon ? 'bg-rose-500/10' : 'bg-indigo-500/10'
-                          }`}
+                          className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-[36px] pointer-events-none"
+                          style={{
+                            background: isDueSoon ? 'rgba(244,63,94,0.12)' : `${t.accentHex}1F`
+                          }}
                         />
                         <div className="flex justify-between items-center relative z-10 gap-2">
                           <div className="flex items-center gap-3 min-w-0">
                             <div
-                              className={`w-11 h-11 rounded-[0.95rem] flex items-center justify-center text-2xl shrink-0 ${
-                                ui.isDark
-                                  ? 'bg-indigo-500/15 ring-1 ring-indigo-500/20'
-                                  : 'bg-indigo-50 ring-1 ring-indigo-100'
-                              }`}
+                              style={{
+                                backgroundColor: `${t.accentHex}1A`,
+                                boxShadow: `inset 0 0 0 1px ${t.accentHex}30`
+                              }}
+                              className="w-11 h-11 rounded-[0.95rem] flex items-center justify-center text-2xl shrink-0"
                             >
                               {card.icon}
                             </div>
@@ -322,7 +323,7 @@ const WalletsView = React.memo(
                                 const isOverpaid = bal > 0;
                                 return (
                                   <span
-                                    className={`inline-block text-[10px] font-black px-2 py-0.5 rounded-full mt-1 ${
+                                    className={`hl-num inline-block text-[10px] font-black px-2 py-0.5 rounded-full mt-1 ${
                                       isOverpaid
                                         ? 'bg-emerald-500/15 text-emerald-500'
                                         : 'bg-rose-500/15 text-rose-500'
@@ -345,7 +346,7 @@ const WalletsView = React.memo(
                                 className={`shrink-0 text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 ${
                                   isDueSoon
                                     ? 'bg-rose-500/15 text-rose-500'
-                                    : 'bg-indigo-500/10 text-indigo-500 dark:text-indigo-400'
+                                    : `hl-accent-pill ${t.primaryText}`
                                 }`}
                               >
                                 <CalendarClock className="w-3 h-3" />
@@ -358,19 +359,21 @@ const WalletsView = React.memo(
                         </div>
 
                         <div className="grid grid-cols-2 gap-2.5 relative z-10">
-                          <div className={`p-3 rounded-2xl ${t.bg} border ${t.border}`}>
-                            <p className={`text-[10px] font-bold ${t.textM} truncate`}>
-                              已出帳 ({summary.billedRange})
+                          <div className={`p-3 rounded-2xl ${t.bg} border ${t.border} min-w-0`}>
+                            <p className={`text-[10px] font-extrabold ${t.textM}`}>已出帳</p>
+                            <p className={`hl-num text-[9px] font-bold ${t.textM} opacity-80 whitespace-nowrap mt-0.5`}>
+                              {summary.billedRange}
                             </p>
-                            <p className="font-black text-lg text-rose-500 mt-0.5">
+                            <p className="hl-num font-black text-lg text-rose-500 mt-1">
                               {mAmt(summary.billedAmount.toLocaleString())}
                             </p>
                           </div>
-                          <div className={`p-3 rounded-2xl ${t.bg} border ${t.border}`}>
-                            <p className={`text-[10px] font-bold ${t.textM} truncate`}>
-                              未出帳 ({summary.unbilledRange})
+                          <div className={`p-3 rounded-2xl ${t.bg} border ${t.border} min-w-0`}>
+                            <p className={`text-[10px] font-extrabold ${t.textM}`}>未出帳</p>
+                            <p className={`hl-num text-[9px] font-bold ${t.textM} opacity-80 whitespace-nowrap mt-0.5`}>
+                              {summary.unbilledRange}
                             </p>
-                            <p className={`font-black text-lg ${t.text} mt-0.5`}>
+                            <p className={`hl-num font-black text-lg ${t.text} mt-1`}>
                               {mAmt(summary.unbilledAmount.toLocaleString())}
                             </p>
                           </div>
@@ -380,7 +383,7 @@ const WalletsView = React.memo(
                           <div className="space-y-1.5 relative z-10">
                             <div className="flex justify-between text-[10px] font-bold">
                               <span className={t.textM}>額度使用率</span>
-                              <span className={limitPct >= 80 ? 'text-rose-500 font-black' : t.textM}>
+                              <span className={`hl-num ${limitPct >= 80 ? 'text-rose-500 font-black' : t.textM}`}>
                                 {isPrivacy
                                   ? `•••• (${limitPct}%)`
                                   : `$${totalCycleSpend.toLocaleString()} / $${card.monthlyLimit.toLocaleString()} (${limitPct}%)`}
@@ -389,16 +392,19 @@ const WalletsView = React.memo(
                             <div className={`h-1.5 w-full rounded-full ${t.bg} overflow-hidden`}>
                               <div
                                 className={`h-full rounded-full transition-all duration-500 ${
-                                  limitPct >= 80 ? 'bg-rose-500' : 'bg-indigo-500'
+                                  limitPct >= 80 ? 'bg-rose-500' : ''
                                 }`}
-                                style={{ width: `${limitPct}%` }}
+                                style={{
+                                  width: `${limitPct}%`,
+                                  backgroundColor: limitPct >= 80 ? undefined : t.accentHex
+                                }}
                               />
                             </div>
                           </div>
                         )}
 
                         {summary.futureInstallmentCount > 0 && (
-                          <div className="relative z-10 flex justify-between items-center text-[11px] font-bold px-3 py-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                          <div className="hl-num relative z-10 flex justify-between items-center text-[11px] font-bold px-3 py-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
                             <span>剩餘分期：{summary.futureInstallmentCount} 期</span>
                             <span>待繳 {mAmt(summary.futureInstallmentAmount.toLocaleString())}</span>
                           </div>
@@ -415,8 +421,8 @@ const WalletsView = React.memo(
                             }
                             className={`flex-1 py-2.5 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all ${
                               card.lastPaidStatement === summary.statementKey
-                                ? `${t.bg} border ${t.border} ${t.textM} hover:text-indigo-500`
-                                : 'bg-indigo-500/12 text-indigo-500 border border-indigo-500/20 hover:bg-indigo-500/20'
+                                ? `${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText}`
+                                : `hl-accent-pill ${t.primaryText}`
                             }`}
                           >
                             <Check className="w-3.5 h-3.5" />
@@ -479,32 +485,57 @@ const WalletsView = React.memo(
                   <AlertTriangle className="w-3.5 h-3.5 text-amber-500" /> 本月待處理事項
                 </h3>
                 <div className={`hl-card rounded-[1.75rem] border ${t.border} ${t.cardInner} flex flex-col overflow-hidden`}>
-                  {unpaidBills.map((b, i, arr) => (
-                    <div
-                      key={b.id}
-                      className={`p-3.5 sm:p-4 flex justify-between items-center gap-3 ${
-                        i !== arr.length - 1 || unpaidSavings.length > 0 ? `border-b ${t.border}` : ''
-                      } hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors`}
-                    >
-                      <div className="flex gap-3 items-center min-w-0">
-                        <div className="text-xl bg-rose-500/10 ring-1 ring-rose-500/15 w-11 h-11 flex justify-center items-center rounded-[0.9rem] shrink-0">
-                          {b.icon}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="font-extrabold text-sm truncate">{b.name}</div>
-                          <div className="text-[11px] font-bold text-rose-500 mt-0.5">
-                            {b.kind === 'transfer' ? '固定轉帳' : '待繳'} {mAmt(Number(b.amount).toLocaleString())} · 每月 {b.dueDate} 號
+                  {unpaidBills.map((b, i, arr) => {
+                    const isTransfer = b.kind === 'transfer';
+                    const fromName = isTransfer
+                      ? data.accounts.find((a) => a.id === b.fromAccountId)?.name || '未知帳戶'
+                      : '';
+                    const toName = isTransfer
+                      ? data.accounts.find((a) => a.id === b.toAccountId)?.name || '未知帳戶'
+                      : '';
+                    return (
+                      <div
+                        key={b.id}
+                        className={`p-3.5 sm:p-4 flex justify-between items-center gap-3 ${
+                          i !== arr.length - 1 || unpaidSavings.length > 0 ? `border-b ${t.border}` : ''
+                        } hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors`}
+                      >
+                        <div className="flex gap-3 items-center min-w-0">
+                          <div
+                            className={`text-xl w-11 h-11 flex justify-center items-center rounded-[0.9rem] shrink-0 ${
+                              isTransfer
+                                ? 'bg-sky-500/10 ring-1 ring-sky-500/15'
+                                : 'bg-rose-500/10 ring-1 ring-rose-500/15'
+                            }`}
+                          >
+                            {b.icon}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-extrabold text-sm truncate">{b.name}</div>
+                            <div
+                              className={`hl-num text-[11px] font-bold mt-0.5 truncate ${
+                                isTransfer ? 'text-sky-600 dark:text-sky-400' : 'text-rose-500'
+                              }`}
+                            >
+                              {isTransfer
+                                ? `${fromName} → ${toName} · ${mAmt(Number(b.amount).toLocaleString())}`
+                                : `待繳 ${mAmt(Number(b.amount).toLocaleString())} · 每月 ${b.dueDate} 號`}
+                            </div>
                           </div>
                         </div>
+                        <button
+                          onClick={() => handleOneClickPay(b)}
+                          className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-black active:scale-95 transition-all flex items-center gap-1 ${
+                            isTransfer
+                              ? 'bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20'
+                              : 'bg-rose-500/10 text-rose-500 hover:bg-rose-500/20'
+                          }`}
+                        >
+                          <Check className="w-3.5 h-3.5" /> {isTransfer ? '轉帳' : '繳費'}
+                        </button>
                       </div>
-                      <button
-                        onClick={() => handleOneClickPay(b)}
-                        className="shrink-0 px-3.5 py-2 rounded-xl text-xs font-black bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 active:scale-95 transition-all flex items-center gap-1"
-                      >
-                        <Check className="w-3.5 h-3.5" /> {b.kind === 'transfer' ? '轉帳' : '繳費'}
-                      </button>
-                    </div>
-                  ))}
+                    );
+                  })}
                   {unpaidSavings.map((s, i, arr) => (
                     <div
                       key={s.id}
@@ -518,7 +549,7 @@ const WalletsView = React.memo(
                         </div>
                         <div className="min-w-0">
                           <div className="font-extrabold text-sm truncate">{s.name}</div>
-                          <div className="text-[11px] font-bold text-emerald-500 mt-0.5">
+                          <div className="hl-num text-[11px] font-bold text-emerald-500 mt-0.5">
                             待存 {mAmt(Number(s.amount).toLocaleString())} · 每月 {s.dueDate} 號
                           </div>
                         </div>
@@ -549,7 +580,7 @@ const WalletsView = React.memo(
                     onClick={() =>
                       updateUi({ modal: 'tx', selectedTx: { type: 'transfer' } })
                     }
-                    className="px-2.5 py-1 rounded-xl text-[11px] font-black bg-indigo-500/10 text-indigo-500 hover:bg-indigo-500/20 active:scale-95 transition-all flex items-center gap-1"
+                    className={`hl-accent-pill px-2.5 py-1 rounded-xl text-[11px] font-black ${t.primaryText} active:scale-95 transition-all flex items-center gap-1`}
                   >
                     <ArrowRightLeft className="w-3 h-3" /> 帳戶互轉
                   </button>

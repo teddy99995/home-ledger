@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronLeft, Mic, MicOff, Loader2, Sparkles, Check, Trash2 } from 'lucide-react';
+import { ChevronLeft, Mic, MicOff, Loader2, Sparkles, Check, Trash2, ArrowLeftRight } from 'lucide-react';
 import { getLocalYYYYMMDD, getLocalHHmm } from '../../utils/formatters';
 import { hasGeminiKey, parseNaturalLanguageTx } from '../../services/ai';
 
@@ -61,12 +61,17 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showTo
 
       const todayStr = getLocalYYYYMMDD(new Date());
       const nowTime = getLocalHHmm(new Date());
+      let skippedInvalidTransfer = false;
 
       const normalized = items
         .filter((r) => Number(r.amount) > 0)
         .map((r, idx) => {
           const type = ['expense', 'income', 'transfer'].includes(r.type) ? r.type : 'expense';
           if (type === 'transfer') {
+            if (accounts.length < 2) {
+              skippedInvalidTransfer = true;
+              return null;
+            }
             const fromAcc =
               accounts.find((a) => a.id === r.fromAccountId) ||
               accounts.find((a) => a.id === r.accountId) ||
@@ -75,16 +80,20 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showTo
               accounts.find((a) => a.id === r.toAccountId && a.id !== fromAcc?.id) ||
               accounts.find((a) => a.id !== fromAcc?.id) ||
               null;
+            if (!fromAcc || !toAcc || fromAcc.id === toAcc.id) {
+              skippedInvalidTransfer = true;
+              return null;
+            }
             return {
               _key: `${Date.now()}_${idx}`,
               amount: Number(r.amount),
               category: '',
               type: 'transfer',
               accountId: null,
-              fromAccountId: fromAcc?.id || '',
-              toAccountId: toAcc?.id || '',
-              accountName: `${fromAcc?.name || '轉出'} → ${toAcc?.name || '轉入'}`,
-              payer: fromAcc ? fromAcc.type : 'joint',
+              fromAccountId: fromAcc.id,
+              toAccountId: toAcc.id,
+              accountName: `${fromAcc.name} → ${toAcc.name}`,
+              payer: fromAcc.type || 'joint',
               split: 'none',
               splitRatio: null,
               note: r.note || '',
@@ -113,27 +122,58 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showTo
             recordDate: r.date && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : todayStr,
             recordTime: nowTime
           };
-        });
+        })
+        .filter(Boolean);
+
+      if (skippedInvalidTransfer) {
+        showToast('辨識到轉帳紀錄，但目前啟用帳戶不足兩個無法轉帳', 'error');
+      }
 
       if (normalized.length === 0) {
-        showToast('未解析到有效金額，請確認輸入內容', 'error');
+        if (!skippedInvalidTransfer) {
+          showToast('未解析到有效金額，請確認輸入內容', 'error');
+        }
         return;
       }
 
-      if (normalized.length === 1) {
+      const hasTransfer = normalized.some((item) => item.type === 'transfer');
+      if (normalized.length === 1 && !hasTransfer) {
         const single = { ...normalized[0] };
         delete single._key;
         delete single.accountName;
         onSave(single);
       } else {
         setParsedItems(normalized);
-        showToast(`已解析出 ${normalized.length} 筆紀錄，請確認後一鍵入帳！`);
+        showToast(
+          hasTransfer
+            ? `已解析出 ${normalized.length} 筆紀錄，請確認轉帳方向後入帳！`
+            : `已解析出 ${normalized.length} 筆紀錄，請確認後一鍵入帳！`
+        );
       }
     } catch (e) {
       showToast(`AI 解析失敗: ${e.message}`, 'error');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSwapTransferDirection = (key) => {
+    setParsedItems((prev) =>
+      prev.map((item) => {
+        if (item._key !== key || item.type !== 'transfer') return item;
+        const nextFromId = item.toAccountId;
+        const nextToId = item.fromAccountId;
+        const fromAcc = accounts.find((a) => a.id === nextFromId);
+        const toAcc = accounts.find((a) => a.id === nextToId);
+        return {
+          ...item,
+          fromAccountId: nextFromId,
+          toAccountId: nextToId,
+          accountName: `${fromAcc?.name || '轉出'} → ${toAcc?.name || '轉入'}`,
+          payer: fromAcc?.type || 'joint'
+        };
+      })
+    );
   };
 
   const handleConfirmBatch = async () => {
@@ -158,7 +198,7 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showTo
     <div className="space-y-4 flex flex-col h-full pb-8">
       <button
         onClick={onBack}
-        className={`text-sm font-bold ${t.textM} mb-1 flex items-center gap-1.5 shrink-0 hover:text-indigo-500 transition-colors`}
+        className={`text-sm font-bold ${t.textM} mb-1 flex items-center gap-1.5 shrink-0 ${t.hoverPrimaryText} transition-colors`}
       >
         <ChevronLeft className="w-4 h-4" /> 返回手動記帳
       </button>
@@ -177,39 +217,59 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showTo
             </button>
           </div>
           <div className="flex-1 overflow-y-auto space-y-2.5 hide-scrollbar">
-            {parsedItems.map((item) => (
-              <div
-                key={item._key}
-                className={`hl-card p-4 rounded-2xl border ${t.border} ${t.bg} flex justify-between items-center gap-3`}
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-sm">{item.category}</span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${t.cardInner} border ${t.border} ${t.textM}`}>
-                      {item.accountName}
-                    </span>
+            {parsedItems.map((item) => {
+              const isTransfer = item.type === 'transfer';
+              return (
+                <div
+                  key={item._key}
+                  className={`hl-card p-4 rounded-2xl border ${t.border} ${t.bg} flex justify-between items-center gap-3`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-extrabold text-sm">
+                        {isTransfer ? '🔁 轉帳' : item.category}
+                      </span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${t.cardInner} border ${t.border} ${t.textM}`}>
+                        {item.accountName}
+                      </span>
+                    </div>
+                    <p className={`text-xs font-bold ${t.textM} truncate mt-1`}>
+                      {item.recordDate} {item.note && `· ${item.note}`}
+                    </p>
                   </div>
-                  <p className={`text-xs font-bold ${t.textM} truncate mt-1`}>
-                    {item.recordDate} {item.note && `· ${item.note}`}
-                  </p>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isTransfer && (
+                      <button
+                        type="button"
+                        onClick={() => handleSwapTransferDirection(item._key)}
+                        title="互換轉出與轉入帳戶"
+                        aria-label="互換轉帳方向"
+                        className={`p-1.5 rounded-full ${t.cardInner} border ${t.border} ${t.primaryText} active:scale-90 transition-all`}
+                      >
+                        <ArrowLeftRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <span
+                      className={`hl-num font-black text-lg ${
+                        item.type === 'income'
+                          ? 'text-emerald-500'
+                          : isTransfer
+                            ? t.textM
+                            : 'text-rose-500'
+                      }`}
+                    >
+                      {item.type === 'income' ? '+' : isTransfer ? '' : '−'}${item.amount.toLocaleString()}
+                    </span>
+                    <button
+                      onClick={() => setParsedItems((prev) => prev.filter((x) => x._key !== item._key))}
+                      className="p-1.5 rounded-full text-stone-400 hover:text-rose-500 active:scale-90 transition-all"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span
-                    className={`font-black text-lg ${
-                      item.type === 'income' ? 'text-emerald-500' : 'text-rose-500'
-                    }`}
-                  >
-                    {item.type === 'income' ? '+' : '−'}${item.amount.toLocaleString()}
-                  </span>
-                  <button
-                    onClick={() => setParsedItems((prev) => prev.filter((x) => x._key !== item._key))}
-                    className="p-1.5 rounded-full text-stone-400 hover:text-rose-500 active:scale-90 transition-all"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
           <button
             onClick={handleConfirmBatch}

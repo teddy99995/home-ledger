@@ -13,8 +13,9 @@ import {
   Check,
   Link2
 } from 'lucide-react';
-import { DEFAULT_SETTINGS, THEME_PALETTES } from '../../config/constants';
+import { DEFAULT_SETTINGS, THEME_PALETTES, resolveCurrencyCode } from '../../config/constants';
 import { calcFxReserveSummary } from '../../utils/formatters';
+import { fetchTwdRate, fetchTwdRatesBatch } from '../../services/fx';
 import { ToggleSwitch } from '../common/UI';
 
 const SettingsForm = React.memo(
@@ -124,32 +125,11 @@ const SettingsForm = React.memo(
 
     const handleAddCurrency = async (customCode) => {
       const raw = typeof customCode === 'string' ? customCode : newCurr;
-      let targetCurrency = raw.trim().toUpperCase();
+      const targetCurrency = resolveCurrencyCode(raw);
       if (!targetCurrency) return;
-      const currencyMap = {
-        日: 'JPY',
-        JPY: 'JPY',
-        韓: 'KRW',
-        KRW: 'KRW',
-        美: 'USD',
-        USD: 'USD',
-        歐: 'EUR',
-        EUR: 'EUR',
-        泰: 'THB',
-        THB: 'THB',
-        埃: 'EGP',
-        EGP: 'EGP',
-        港: 'HKD',
-        英: 'GBP',
-        澳: 'AUD',
-        新: 'SGD',
-        越: 'VND'
-      };
-      for (const [key, value] of Object.entries(currencyMap)) {
-        if (targetCurrency.includes(key)) {
-          targetCurrency = value;
-          break;
-        }
+      if (!/^[A-Z]{3}$/.test(targetCurrency)) {
+        showToast?.('找不到該幣別，請輸入標準三碼（如 JPY、USD）', 'error');
+        return;
       }
       if ((s.travelCurrencies || []).some((c) => c.code === targetCurrency)) {
         if (typeof customCode !== 'string') setNewCurr('');
@@ -157,23 +137,20 @@ const SettingsForm = React.memo(
       }
       setIsFetchingRate(true);
       try {
-        const res = await fetch(`https://open.er-api.com/v6/latest/${targetCurrency}`);
-        const data = await res.json();
-        if (data.result === 'success' && data.rates?.TWD) {
+        const rate = await fetchTwdRate(targetCurrency);
+        if (rate) {
           setS((prev) => ({
             ...prev,
             travelCurrencies: [
               ...(prev.travelCurrencies || []),
-              { code: targetCurrency, rate: Number(data.rates.TWD.toFixed(4)) }
+              { code: targetCurrency, rate }
             ]
           }));
           if (typeof customCode !== 'string') setNewCurr('');
           showToast?.(`已加入 ${targetCurrency} 即時匯率`);
         } else {
-          showToast?.('找不到該幣別，請輸入標準三碼（如 JPY、USD）', 'error');
+          showToast?.('找不到該幣別或取得匯率失敗，請輸入標準三碼（如 JPY、USD）', 'error');
         }
-      } catch {
-        showToast?.('取得即時匯率失敗，請檢查網路連線', 'error');
       } finally {
         setIsFetchingRate(false);
       }
@@ -184,23 +161,21 @@ const SettingsForm = React.memo(
       if (list.length === 0 || isRefreshingAll) return;
       setIsRefreshingAll(true);
       try {
-        const updated = await Promise.all(
-          list.map(async (item) => {
-            // 若該幣別已連動外幣儲備或建立分批換匯紀錄，保留實際加權平均換匯成本，不被市場匯率覆蓋
-            if (reserveMap.has(String(item.code || '').toUpperCase())) return item;
-            if (item.exchanges && item.exchanges.length > 0) return item;
-            try {
-              const res = await fetch(`https://open.er-api.com/v6/latest/${item.code}`);
-              const data = await res.json();
-              if (data.result === 'success' && data.rates?.TWD) {
-                return { ...item, rate: Number(data.rates.TWD.toFixed(4)) };
-              }
-            } catch {
-              // 保留原匯率
-            }
-            return item;
+        const codesToFetch = list
+          .filter((item) => {
+            if (reserveMap.has(String(item.code || '').toUpperCase())) return false;
+            if (item.exchanges && item.exchanges.length > 0) return false;
+            return true;
           })
-        );
+          .map((item) => item.code);
+
+        const fresh = await fetchTwdRatesBatch(codesToFetch, { forceRefresh: true });
+        const rateMap = new Map(fresh.map((f) => [f.code, f.rate]));
+
+        const updated = list.map((item) => {
+          const code = String(item.code || '').toUpperCase();
+          return rateMap.has(code) ? { ...item, rate: rateMap.get(code) } : item;
+        });
         setS((prev) => ({ ...prev, travelCurrencies: updated }));
       } finally {
         setIsRefreshingAll(false);

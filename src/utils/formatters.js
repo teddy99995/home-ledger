@@ -131,18 +131,28 @@ export const calcPercentChange = (current, previous) => {
   return Math.round(((cur - prev) / prev) * 100);
 };
 
-// 計算信用卡帳單週期（本期已出帳、未出帳、距繳款日天數、剩餘分期總覽）
+// 依指定年／月產生安全日期（若 29-31 號超過當月天數，自動順壓至月底）
+const makeClampedDate = (year, monthIndex, day) => {
+  const normalized = new Date(year, monthIndex, 1);
+  const y = normalized.getFullYear();
+  const m = normalized.getMonth();
+  const maxDay = new Date(y, m + 1, 0).getDate();
+  return new Date(y, m, Math.min(Math.max(1, day), maxDay));
+};
+
+// 計算信用卡帳單週期（本期已出帳、未出帳、距繳款日天數、剩餘分期總覽；支援 29–31 號月底順壓與刷退抵減）
 export const calcCreditCardSummary = (card, allTxs = [], today = new Date()) => {
-  const billingDay = Math.min(28, Math.max(1, Number(card.billingDay) || 1));
-  const paymentDay = Number(card.paymentDay) || null;
+  const billingDay = Math.min(31, Math.max(1, Number(card.billingDay) || 1));
+  const paymentDay = Number(card.paymentDay) ? Math.min(31, Math.max(1, Number(card.paymentDay))) : null;
   const y = today.getFullYear();
   const m = today.getMonth();
   const d = today.getDate();
 
-  // 最近一個已結帳日（若今天 >= billingDay，為本月 billingDay；否則為上月 billingDay）
+  const thisMonthBilling = makeClampedDate(y, m, billingDay);
+  // 最近一個已結帳日（若今天 >= 本月結帳日，為本月結帳日；否則為上月結帳日）
   const lastStatementDate =
-    d >= billingDay ? new Date(y, m, billingDay) : new Date(y, m - 1, billingDay);
-  const prevStatementDate = new Date(
+    d >= thisMonthBilling.getDate() ? thisMonthBilling : makeClampedDate(y, m - 1, billingDay);
+  const prevStatementDate = makeClampedDate(
     lastStatementDate.getFullYear(),
     lastStatementDate.getMonth() - 1,
     billingDay
@@ -152,7 +162,7 @@ export const calcCreditCardSummary = (card, allTxs = [], today = new Date()) => 
 
   const unbilledStart = new Date(lastStatementDate);
   unbilledStart.setDate(unbilledStart.getDate() + 1);
-  const nextStatementDate = new Date(
+  const nextStatementDate = makeClampedDate(
     lastStatementDate.getFullYear(),
     lastStatementDate.getMonth() + 1,
     billingDay
@@ -170,14 +180,21 @@ export const calcCreditCardSummary = (card, allTxs = [], today = new Date()) => 
   let futureInstallmentAmount = 0;
 
   allTxs.forEach((tx) => {
-    if (tx.accountId !== card.id || tx.type !== 'expense' || !tx.date) return;
-    const amt = Number(tx.amount) || 0;
-    if (tx.date >= billedStartStr && tx.date <= lastStatementStr) {
-      billedAmount += amt;
-    } else if (tx.date >= unbilledStartStr && tx.date <= nextStatementStr) {
-      unbilledAmount += amt;
+    if (
+      tx.accountId !== card.id ||
+      (tx.type !== 'expense' && tx.type !== 'income') ||
+      !tx.date
+    ) {
+      return;
     }
-    if (tx.date > todayStr && /\(\d+\/\d+期\)/.test(tx.note || '')) {
+    const amt = Number(tx.amount) || 0;
+    const delta = tx.type === 'income' ? -amt : amt;
+    if (tx.date >= billedStartStr && tx.date <= lastStatementStr) {
+      billedAmount += delta;
+    } else if (tx.date >= unbilledStartStr && tx.date <= nextStatementStr) {
+      unbilledAmount += delta;
+    }
+    if (tx.type === 'expense' && tx.date > todayStr && /\(\d+\/\d+期\)/.test(tx.note || '')) {
       futureInstallmentCount += 1;
       futureInstallmentAmount += amt;
     }
@@ -186,20 +203,22 @@ export const calcCreditCardSummary = (card, allTxs = [], today = new Date()) => 
   // 計算距離下次繳款日的天數
   let daysUntilPayment = null;
   if (paymentDay) {
-    const thisMonthPay = new Date(y, m, Math.min(28, paymentDay));
+    const todayStart = new Date(y, m, d);
+    todayStart.setHours(0, 0, 0, 0);
+    const thisMonthPay = makeClampedDate(y, m, paymentDay);
+    thisMonthPay.setHours(0, 0, 0, 0);
     const nextPay =
-      thisMonthPay >= new Date(y, m, d)
-        ? thisMonthPay
-        : new Date(y, m + 1, Math.min(28, paymentDay));
-    daysUntilPayment = Math.ceil((nextPay.setHours(0, 0, 0, 0) - new Date(y, m, d).setHours(0, 0, 0, 0)) / 86400000);
+      thisMonthPay >= todayStart ? thisMonthPay : makeClampedDate(y, m + 1, paymentDay);
+    nextPay.setHours(0, 0, 0, 0);
+    daysUntilPayment = Math.ceil((nextPay - todayStart) / 86400000);
   }
 
   return {
     statementKey: lastStatementStr,
     billedRange: `${billedStartStr.substring(5).replace('-', '/')} ~ ${lastStatementStr.substring(5).replace('-', '/')}`,
     unbilledRange: `${unbilledStartStr.substring(5).replace('-', '/')} ~ ${nextStatementStr.substring(5).replace('-', '/')}`,
-    billedAmount,
-    unbilledAmount,
+    billedAmount: Math.max(0, billedAmount),
+    unbilledAmount: Math.max(0, unbilledAmount),
     futureInstallmentCount,
     futureInstallmentAmount,
     daysUntilPayment

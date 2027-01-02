@@ -294,13 +294,24 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
     if (settings.notifyBillDue) {
       data.bills.forEach((b) => {
         if (!b.isPaid && b.dueDate - today >= 0 && b.dueDate - today <= notifyDays) {
+          const isTransfer = b.kind === 'transfer';
+          const fromName = isTransfer
+            ? data.accounts.find((acc) => acc.id === b.fromAccountId)?.name || '轉出帳戶'
+            : '';
+          const toName = isTransfer
+            ? data.accounts.find((acc) => acc.id === b.toAccountId)?.name || '轉入帳戶'
+            : '';
           a.push({
             id: `b_${b.id}`,
-            icon: b.icon || '🧾',
-            title: '固定帳單到期提醒',
-            desc: `${b.name} ($${Number(b.amount).toLocaleString()}) 將在 ${
-              b.dueDate - today === 0 ? '今天' : `${b.dueDate - today} 天後`
-            } 到期`,
+            icon: b.icon || (isTransfer ? '🔁' : '🧾'),
+            title: isTransfer ? '固定轉帳到期提醒' : '固定帳單到期提醒',
+            desc: isTransfer
+              ? `${b.name} (${fromName} → ${toName} $${Number(b.amount).toLocaleString()}) 將在 ${
+                  b.dueDate - today === 0 ? '今天' : `${b.dueDate - today} 天後`
+                } 到期`
+              : `${b.name} ($${Number(b.amount).toLocaleString()}) 將在 ${
+                  b.dueDate - today === 0 ? '今天' : `${b.dueDate - today} 天後`
+                } 到期`,
             action: 'do_bill',
             bill: b,
             targetTab: 'life',
@@ -340,7 +351,11 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
               desc: `${card.name} 本期已出帳 $${summary.billedAmount.toLocaleString()}，將在 ${
                 summary.daysUntilPayment === 0 ? '今天' : `${summary.daysUntilPayment} 天後`
               } 繳款截止`,
-              targetTab: 'wallets'
+              targetTab: 'wallets',
+              targetWalletTab: 'cards',
+              action: 'do_card_settle',
+              card,
+              summary
             });
           }
         });
@@ -378,23 +393,26 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
       });
     }
 
-    const fullMonthExpCat = calcStats(mTx).expCat;
-    Object.entries(settings.categoryBudgets || {}).forEach(([catName, limit]) => {
-      const lim = Number(limit);
-      const spent = Number(fullMonthExpCat?.[catName] || 0);
-      if (lim > 0 && spent > lim) {
-        a.push({
-          id: `catbudget_${catName}`,
-          icon: '🚨',
-          title: '分類預算超支提醒',
-          desc: `「${catName}」本月已花 $${spent.toLocaleString()}，超過上限 $${lim.toLocaleString()}`,
-          targetTab: 'home'
-        });
-      }
-    });
+    const catBudgetEntries = Object.entries(settings.categoryBudgets || {});
+    if (catBudgetEntries.length > 0) {
+      const fullMonthExpCat = calcStats(mTx).expCat;
+      catBudgetEntries.forEach(([catName, limit]) => {
+        const lim = Number(limit);
+        const spent = Number(fullMonthExpCat?.[catName] || 0);
+        if (lim > 0 && spent > lim) {
+          a.push({
+            id: `catbudget_${catName}`,
+            icon: '🚨',
+            title: '分類預算超支提醒',
+            desc: `「${catName}」本月已花 $${spent.toLocaleString()}，超過上限 $${lim.toLocaleString()}`,
+            targetTab: 'home'
+          });
+        }
+      });
+    }
 
     return a;
-  }, [data.bills, data.savings, data.events, data.tx, activeAccounts, settings, mTx]);
+  }, [data.bills, data.savings, data.events, data.tx, data.accounts, activeAccounts, settings, mTx]);
 
   const activeAlerts = useMemo(
     () => rawAlerts.filter((a) => !dismissedAlerts.includes(a.id)),

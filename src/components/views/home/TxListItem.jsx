@@ -150,9 +150,19 @@ const TxListItem = React.memo(
               )}
             </span>
           )}
-          <span className={`text-[10px] font-bold ${t.textM} max-w-[96px] truncate`}>
+          <span className={`text-[10px] font-bold ${t.textM} max-w-[110px] truncate`}>
             {tx.type === 'transfer'
-              ? `${tx.fromAccountId ? data.accounts.find((a) => a.id === tx.fromAccountId)?.name || '' : '外部繳款'} → ${data.accounts.find((a) => a.id === tx.toAccountId)?.name || ''}`
+              ? `${
+                  tx.fromAccountId
+                    ? data.accounts.find((a) => a.id === tx.fromAccountId)?.name || ''
+                    : '外部繳款'
+                } → ${
+                  tx.toAccountId
+                    ? data.accounts.find((a) => a.id === tx.toAccountId)?.name || ''
+                    : tx.tags?.includes('外幣換匯')
+                      ? '外幣儲備'
+                      : '外部帳戶'
+                }`
               : data.accounts.find((a) => a.id === tx.accountId)?.name || ''}
           </span>
         </div>

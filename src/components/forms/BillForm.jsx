@@ -12,15 +12,21 @@ const BillForm = React.memo(({ accounts, onSave, initialData, t }) => {
     initialData?.fromAccountId || accounts[0]?.id || ''
   );
   const [toAccId, setToAccId] = useState(
-    initialData?.toAccountId || accounts[1]?.id || accounts[0]?.id || ''
+    initialData?.toAccountId ||
+      accounts.find((acc) => acc.id !== (initialData?.fromAccountId || accounts[0]?.id))?.id ||
+      ''
   );
 
   useEffect(() => {
     if (accIds.length === 0 && accounts?.[0]?.id) {
       setAccIds([accounts[0].id]);
     }
-    if (!fromAccId && accounts?.[0]?.id) setFromAccId(accounts[0].id);
-    if (!toAccId && accounts?.[1]?.id) setToAccId(accounts[1].id);
+    const nextFrom = fromAccId || accounts?.[0]?.id || '';
+    if (!fromAccId && nextFrom) setFromAccId(nextFrom);
+    if (!toAccId && accounts?.length > 1) {
+      const alt = accounts.find((acc) => acc.id !== nextFrom)?.id || '';
+      if (alt) setToAccId(alt);
+    }
   }, [accounts, accIds.length, fromAccId, toAccId]);
 
   const toggleAcc = (id) =>
@@ -66,7 +72,7 @@ const BillForm = React.memo(({ accounts, onSave, initialData, t }) => {
           value={n}
           onChange={(e) => setN(e.target.value)}
           placeholder={kind === 'transfer' ? '例如: 每月轉共同戶' : '例如: 網路費'}
-          className={`flex-1 bg-transparent outline-none font-bold text-sm ${t.text}`}
+          className={`flex-1 min-w-0 bg-transparent outline-none font-bold text-sm ${t.text}`}
         />
       </div>
 
@@ -76,7 +82,14 @@ const BillForm = React.memo(({ accounts, onSave, initialData, t }) => {
             <span className={`text-[11px] font-bold ${t.textM}`}>轉出帳戶</span>
             <select
               value={fromAccId}
-              onChange={(e) => setFromAccId(e.target.value)}
+              onChange={(e) => {
+                const nextFrom = e.target.value;
+                setFromAccId(nextFrom);
+                if (nextFrom === toAccId) {
+                  const alt = accounts.find((acc) => acc.id !== nextFrom)?.id || '';
+                  if (alt) setToAccId(alt);
+                }
+              }}
               className={`w-full bg-transparent font-bold text-xs outline-none ${t.text}`}
             >
               <optgroup label="🏦 一般帳戶">
@@ -138,7 +151,7 @@ const BillForm = React.memo(({ accounts, onSave, initialData, t }) => {
                 onClick={() => toggleAcc(acc.id)}
                 className={`shrink-0 px-3 py-1.5 font-bold text-xs rounded-lg transition-all ${
                   accIds.includes(acc.id)
-                    ? `${t.cardInner} shadow-sm text-indigo-500 border border-indigo-500/20`
+                    ? `${t.cardInner} shadow-sm ${t.primaryText} border ${t.border}`
                     : `border ${t.border} ${t.textM}`
                 }`}
               >
@@ -153,30 +166,32 @@ const BillForm = React.memo(({ accounts, onSave, initialData, t }) => {
         <p className="text-[11px] font-bold text-rose-500 px-1">轉出與轉入帳戶不能相同</p>
       )}
 
-      <div className="flex gap-3">
+      <div className="grid grid-cols-2 gap-2.5">
         <div
-          className={`flex items-center flex-1 p-2.5 rounded-xl border ${t.border} ${t.bg} shadow-inner focus-within:ring-1 ${t.ring} transition-all`}
+          className={`flex items-center gap-1.5 min-w-0 p-2.5 rounded-xl border ${t.border} ${t.bg} shadow-inner focus-within:ring-1 ${t.ring} transition-all`}
         >
-          <span className={`text-[11px] font-bold ${t.textM} w-10 shrink-0`}>金額 $</span>
+          <span className={`text-[11px] font-bold ${t.textM} shrink-0 whitespace-nowrap`}>金額 $</span>
           <input
             type="number"
+            inputMode="decimal"
             value={a}
             onChange={(e) => setA(e.target.value)}
             placeholder="0"
-            className={`flex-1 bg-transparent outline-none font-bold text-sm ${t.primaryText}`}
+            className={`w-full min-w-0 bg-transparent outline-none font-bold text-sm hl-num ${t.primaryText}`}
           />
         </div>
         <div
-          className={`flex items-center flex-1 p-2.5 rounded-xl border ${t.border} ${t.bg} shadow-inner focus-within:ring-1 ${t.ring} transition-all`}
+          className={`flex items-center justify-between gap-1.5 min-w-0 p-2.5 rounded-xl border ${t.border} ${t.bg} shadow-inner focus-within:ring-1 ${t.ring} transition-all`}
         >
-          <span className={`text-[11px] font-bold ${t.textM} w-16 shrink-0`}>每月執行日</span>
+          <span className={`text-[11px] font-bold ${t.textM} shrink-0 whitespace-nowrap`}>每月執行日</span>
           <input
             type="number"
+            inputMode="numeric"
             min="1"
             max="31"
             value={d}
             onChange={(e) => setD(e.target.value)}
-            className={`w-12 bg-transparent text-center outline-none font-bold text-sm ${t.text}`}
+            className={`w-11 min-w-0 bg-transparent text-center outline-none font-bold text-sm hl-num ${t.text}`}
           />
         </div>
       </div>
@@ -197,7 +212,7 @@ const BillForm = React.memo(({ accounts, onSave, initialData, t }) => {
           })
         }
         disabled={!canSubmit}
-        className={`w-full py-3.5 mt-2 rounded-[1rem] font-bold text-sm text-white shadow-md ${t.primary} disabled:opacity-50 active:scale-95 transition-all`}
+        className={`w-full py-3.5 mt-2 rounded-[1rem] font-bold text-sm ${t.primaryBtnText} shadow-md ${t.primary} disabled:opacity-50 active:scale-95 transition-all`}
       >
         {initialData ? '儲存修改' : kind === 'transfer' ? '建立固定轉帳' : '建立帳單'}
       </button>

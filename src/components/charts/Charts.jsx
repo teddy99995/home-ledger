@@ -198,16 +198,16 @@ export const MonthlyBarChart = React.memo(({ allTxs, baseDate, scopeLabel, isPri
       </div>
 
       {current && (
-        <div className={`hl-num flex justify-between items-center p-3 rounded-xl ${t.bg} border ${t.border} text-xs font-bold`}>
-          <span className={t.text}>{current.ym}</span>
-          <div className="flex gap-3">
-            <span className="text-emerald-500">
+        <div className={`hl-num flex flex-wrap justify-between items-center gap-x-2.5 gap-y-1 p-3 rounded-xl ${t.bg} border ${t.border} text-[11px] sm:text-xs font-bold`}>
+          <span className={`${t.text} whitespace-nowrap shrink-0`}>{current.ym}</span>
+          <div className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-0.5">
+            <span className="text-emerald-500 whitespace-nowrap shrink-0">
               {maskAmount(`+$${current.inc.toLocaleString()}`, isPrivacy)}
             </span>
-            <span className="text-rose-500">
+            <span className="text-rose-500 whitespace-nowrap shrink-0">
               {maskAmount(`-$${current.exp.toLocaleString()}`, isPrivacy)}
             </span>
-            <span className={current.net >= 0 ? t.primaryText : 'text-amber-500'}>
+            <span className={`${current.net >= 0 ? t.primaryText : 'text-amber-500'} whitespace-nowrap shrink-0`}>
               淨額 {maskAmount(`${current.net >= 0 ? '+' : ''}$${current.net.toLocaleString()}`, isPrivacy)}
             </span>
           </div>

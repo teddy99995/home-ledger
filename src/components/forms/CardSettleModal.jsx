@@ -64,7 +64,13 @@ const CardSettleModal = React.memo(
         {/* 卡片摘要 */}
         <div className={`hl-card p-4 rounded-[1.65rem] border ${t.border} ${t.bg} space-y-3`}>
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-indigo-500/15 text-indigo-500 flex items-center justify-center text-2xl shrink-0">
+            <div
+              style={{
+                backgroundColor: `${t.accentHex}1F`,
+                color: t.accentHex
+              }}
+              className="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shrink-0"
+            >
               {card.icon || '💳'}
             </div>
             <div className="min-w-0 flex-1">
@@ -79,13 +85,13 @@ const CardSettleModal = React.memo(
           <div className="grid grid-cols-2 gap-2">
             <div className={`p-2.5 rounded-xl ${t.cardInner} border ${t.border}`}>
               <span className={`text-[10px] font-bold ${t.textM} block`}>本期已出帳</span>
-              <span className="text-base font-black text-rose-500">
+              <span className="hl-num text-base font-black text-rose-500">
                 ${billedAmount.toLocaleString()}
               </span>
             </div>
             <div className={`p-2.5 rounded-xl ${t.cardInner} border ${t.border}`}>
               <span className={`text-[10px] font-bold ${t.textM} block`}>卡片目前總欠款</span>
-              <span className={`text-base font-black ${t.text}`}>
+              <span className={`hl-num text-base font-black ${t.text}`}>
                 ${currentDebt.toLocaleString()}
               </span>
             </div>
@@ -103,13 +109,20 @@ const CardSettleModal = React.memo(
                 setMode('account');
               }}
               disabled={bankAccounts.length === 0}
-              className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] disabled:opacity-40 ${
+              style={
                 mode === 'account'
-                  ? 'border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/20'
-                  : `${t.border} ${t.bg}`
+                  ? {
+                      borderColor: t.accentHex,
+                      backgroundColor: `${t.accentHex}1A`,
+                      boxShadow: `inset 0 0 0 1px ${t.accentHex}33`
+                    }
+                  : undefined
+              }
+              className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] disabled:opacity-40 ${
+                mode === 'account' ? '' : `${t.border} ${t.bg}`
               }`}
             >
-              <div className="flex items-center gap-1.5 font-black text-xs text-indigo-500">
+              <div className={`flex items-center gap-1.5 font-black text-xs ${t.primaryText}`}>
                 <Wallet className="w-4 h-4 shrink-0" />
                 <span>從帳本帳戶扣款</span>
               </div>
@@ -183,7 +196,7 @@ const CardSettleModal = React.memo(
                     hapticTap();
                     setAmount(String(billedAmount));
                   }}
-                  className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500 hover:bg-rose-500/20"
+                  className="hl-num text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500 hover:bg-rose-500/20"
                 >
                   已出帳 ${billedAmount.toLocaleString()}
                 </button>
@@ -195,7 +208,7 @@ const CardSettleModal = React.memo(
                     hapticTap();
                     setAmount(String(currentDebt));
                   }}
-                  className="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-500 hover:bg-indigo-500/20"
+                  className={`hl-num hl-accent-pill text-[10px] font-black px-2 py-0.5 rounded-full ${t.primaryText}`}
                 >
                   全額 ${currentDebt.toLocaleString()}
                 </button>
@@ -208,7 +221,7 @@ const CardSettleModal = React.memo(
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder="輸入繳款金額"
-            className={`w-full p-3.5 rounded-2xl font-black text-xl ${t.bg} border ${t.border} outline-none focus:ring-2 ${t.ring} ${t.text}`}
+            className={`hl-num w-full p-3.5 rounded-2xl font-black text-xl ${t.bg} border ${t.border} outline-none focus:ring-2 ${t.ring} ${t.text}`}
           />
         </div>
 

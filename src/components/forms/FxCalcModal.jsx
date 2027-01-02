@@ -68,7 +68,7 @@ const FxCalcModal = React.memo(({ currencies, onQuickLog, t }) => {
             {isFxToTwd ? `輸入 ${curr}` : '輸入台幣 TWD'}
           </span>
           <span
-            className={`bg-transparent outline-none font-black text-4xl sm:text-5xl ${t.primaryText} drop-shadow-sm truncate text-right`}
+            className={`hl-num bg-transparent outline-none font-black text-4xl sm:text-5xl ${t.primaryText} drop-shadow-sm truncate text-right`}
           >
             {amt || '0'}
           </span>
@@ -91,7 +91,7 @@ const FxCalcModal = React.memo(({ currencies, onQuickLog, t }) => {
           <span className={`text-sm font-bold ${t.textM} shrink-0`}>
             {isFxToTwd ? '換算台幣 TWD' : `換算 ${curr}`}
           </span>
-          <span className={`font-black text-3xl sm:text-4xl ${t.text} truncate text-right`}>
+          <span className={`hl-num font-black text-3xl sm:text-4xl ${t.text} truncate text-right`}>
             {isFxToTwd
               ? `$${currentTotalAmount ? convertedValue.toLocaleString() : '0'}`
               : `${curr} ${currentTotalAmount ? convertedValue.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '0'}`}
@@ -126,8 +126,8 @@ const FxCalcModal = React.memo(({ currencies, onQuickLog, t }) => {
                 else btnClass = 'bg-white/[0.06] text-[#F5F3EF] border border-white/[0.07] hover:bg-white/[0.11] shadow-sm';
               } else {
                 if (isOp) btnClass = 'bg-sky-50 text-sky-600 border border-sky-200/80 hover:bg-sky-100';
-                else if (isC) btnClass = 'bg-[#F5F0E8] text-[#857C72] border border-[#EAE2D6] hover:bg-[#EDE5D9]';
-                else btnClass = 'bg-white text-[#3A2F25] border border-[#EFE8DC] hover:bg-[#FBF8F3] shadow-[0_2px_6px_-2px_rgba(63,51,40,0.12)]';
+                else if (isC) btnClass = `${t.bg} ${t.textM} border ${t.border} hover:brightness-95`;
+                else btnClass = `bg-white ${t.text} border ${t.border} hover:bg-black/[0.02] shadow-[0_2px_6px_-2px_rgba(32,26,20,0.08)]`;
               }
               return (
                 <button

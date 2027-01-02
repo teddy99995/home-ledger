@@ -170,48 +170,71 @@ const LifeView = React.memo(
                   />
                 </div>
               ) : (
-                data.bills.map((b, i, arr) => (
-                  <div
-                    key={b.id}
-                    className={`p-4 flex justify-between items-center gap-3 ${
-                      i !== arr.length - 1 ? `border-b ${t.border}` : ''
-                    } transition-all ${
-                      b.isPaid ? 'opacity-50 grayscale bg-black/[0.03] dark:bg-white/[0.02]' : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.03]'
-                    }`}
-                  >
-                    <div className="flex gap-3 items-center min-w-0">
-                      <div className="text-2xl bg-rose-500/10 ring-1 ring-rose-500/15 w-11 h-11 flex justify-center items-center rounded-[0.9rem] shrink-0">
-                        {b.icon}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="font-extrabold text-[15px] truncate">{b.name}</div>
-                        <div className={`text-[11px] font-bold ${t.textM} mt-0.5`}>
-                          {b.isPaid
-                            ? `${b.lastPaidMonth > getLocalYYYYMM(new Date()) ? '下期' : '本期'}已${
-                                b.lastPaidDate ? `於 ${b.lastPaidDate.substring(5).replace('-', '/')}` : ''
-                              }繳款`
-                            : `每月 ${b.dueDate} 號`}
+                data.bills.map((b, i, arr) => {
+                  const isTransfer = b.kind === 'transfer';
+                  const fromName = isTransfer
+                    ? data.accounts.find((a) => a.id === b.fromAccountId)?.name || '未知帳戶'
+                    : '';
+                  const toName = isTransfer
+                    ? data.accounts.find((a) => a.id === b.toAccountId)?.name || '未知帳戶'
+                    : '';
+                  return (
+                    <div
+                      key={b.id}
+                      className={`p-4 flex justify-between items-center gap-3 ${
+                        i !== arr.length - 1 ? `border-b ${t.border}` : ''
+                      } transition-all ${
+                        b.isPaid ? 'opacity-50 grayscale bg-black/[0.03] dark:bg-white/[0.02]' : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.03]'
+                      }`}
+                    >
+                      <div className="flex gap-3 items-center min-w-0">
+                        <div
+                          className={`text-2xl w-11 h-11 flex justify-center items-center rounded-[0.9rem] shrink-0 ${
+                            isTransfer
+                              ? 'bg-sky-500/10 ring-1 ring-sky-500/15'
+                              : 'bg-rose-500/10 ring-1 ring-rose-500/15'
+                          }`}
+                        >
+                          {b.icon}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-extrabold text-[15px] truncate">{b.name}</span>
+                            {isTransfer && (
+                              <span className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-md bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                                固定轉帳
+                              </span>
+                            )}
+                          </div>
+                          <div className={`text-[11px] font-bold ${t.textM} mt-0.5 truncate`}>
+                            {b.isPaid
+                              ? `${b.lastPaidMonth > getLocalYYYYMM(new Date()) ? '下期' : '本期'}已${
+                                  b.lastPaidDate ? `於 ${b.lastPaidDate.substring(5).replace('-', '/')}` : ''
+                                }${isTransfer ? '轉帳' : '繳款'}`
+                              : isTransfer
+                                ? `${fromName} → ${toName} · 每月 ${b.dueDate} 號`
+                                : `每月 ${b.dueDate} 號`}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <div className="flex gap-2 items-center shrink-0">
-                      <span className="hl-num font-black text-lg pr-1">{mAmt(Number(b.amount).toLocaleString())}</span>
-                      {!b.isPaid && (
+                      <div className="flex gap-2 items-center shrink-0">
+                        <span className="hl-num font-black text-lg pr-1">{mAmt(Number(b.amount).toLocaleString())}</span>
+                        {!b.isPaid && (
+                          <button
+                            onClick={() =>
+                              isTransfer ? handleOneClickTransfer(b) : handleOneClickPay(b)
+                            }
+                            aria-label={isTransfer ? '一鍵轉帳' : '一鍵繳費'}
+                            className={`p-2 rounded-xl ${t.primary} ${t.primaryBtnText} shadow-sm active:scale-90 transition-all`}
+                          >
+                            <Check className="w-4 h-4" />
+                          </button>
+                        )}
                         <button
-                          onClick={() =>
-                            b.kind === 'transfer' ? handleOneClickTransfer(b) : handleOneClickPay(b)
-                          }
-                          aria-label="一鍵繳費"
-                          className={`p-2 rounded-xl ${t.primary} ${t.primaryBtnText} shadow-sm active:scale-90 transition-all`}
+                          onClick={() => updateUi({ modal: 'bill', selectedItem: b })}
+                          aria-label={isTransfer ? '編輯固定轉帳' : '編輯帳單'}
+                          className={`p-1.5 rounded-full ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
                         >
-                          <Check className="w-4 h-4" />
-                        </button>
-                      )}
-                      <button
-                        onClick={() => updateUi({ modal: 'bill', selectedItem: b })}
-                        aria-label="編輯帳單"
-                        className={`p-1.5 rounded-full ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
-                      >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
                       <Trash2
@@ -220,7 +243,8 @@ const LifeView = React.memo(
                       />
                     </div>
                   </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

@@ -226,7 +226,7 @@ const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, accou
           })
         }
         disabled={!n}
-        className={`w-full py-5 rounded-[1.5rem] font-bold text-lg text-white shadow-lg ${t.primary} disabled:opacity-50 mt-4 active:scale-95 transition-all`}
+        className={`w-full py-5 rounded-[1.5rem] font-bold text-lg ${t.primaryBtnText} shadow-lg ${t.primary} disabled:opacity-50 mt-4 active:scale-95 transition-all`}
       >
         {initialData ? '儲存修改' : '建立帳戶'}
       </button>

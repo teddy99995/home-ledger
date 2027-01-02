@@ -1,6 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
-  Plus,
   RefreshCw,
   Trash2,
   Edit3,
@@ -26,22 +25,9 @@ import {
   getLocalYYYYMMDD,
   maskAmount
 } from '../../utils/formatters';
+import { fetchTwdRate } from '../../services/fx';
 import { hapticTap } from '../../utils/haptics';
-
-const RESERVE_CHIPS = [
-  { code: 'JPY', label: '日圓' },
-  { code: 'USD', label: '美元' },
-  { code: 'EUR', label: '歐元' },
-  { code: 'KRW', label: '韓元' },
-  { code: 'HKD', label: '港幣' },
-  { code: 'THB', label: '泰銖' },
-  { code: 'GBP', label: '英鎊' },
-  { code: 'AUD', label: '澳幣' },
-  { code: 'CNY', label: '人民幣' },
-  { code: 'SGD', label: '新幣' },
-  { code: 'CHF', label: '瑞郎' },
-  { code: 'CAD', label: '加幣' }
-];
+import FxCreateReserveView, { FxTwdDeductionBox } from './fx/FxCreateReserveView';
 
 const getFlagUrl = (code) =>
   `https://flagcdn.com/w80/${CURRENCY_COUNTRY_CODE[code] || 'un'}.png`;
@@ -51,8 +37,10 @@ const FxReserveModal = React.memo(
     reserve,
     allReserves = [],
     allTxs = [],
+    accounts = [],
     onSelectReserve,
     onSaveReserve,
+    onLogFxExchangeTwd,
     onDeleteReserve,
     confirmFlow,
     showToast,
@@ -62,6 +50,11 @@ const FxReserveModal = React.memo(
     const isPrivacy = Boolean(ui?.isPrivacy);
     const mAmt = (val) => maskAmount(`$${val}`, isPrivacy);
     const todayStr = getLocalYYYYMMDD(new Date());
+
+    const bankAccounts = useMemo(
+      () => (accounts || []).filter((a) => !a.isCredit),
+      [accounts]
+    );
 
     // 新增幣別模式狀態
     const [selectedCode, setSelectedCode] = useState('');
@@ -75,6 +68,8 @@ const FxReserveModal = React.memo(
     const [kind, setKind] = useState('exchange');
     const [editingRecordId, setEditingRecordId] = useState(null);
     const [autoField, setAutoField] = useState(null);
+    const [deductTwdAcc, setDeductTwdAcc] = useState(false);
+    const [twdAccountId, setTwdAccountId] = useState(() => bankAccounts[0]?.id || '');
     const [draft, setDraft] = useState({
       foreignAmt: '',
       rate: '',
@@ -83,9 +78,16 @@ const FxReserveModal = React.memo(
       note: ''
     });
 
+    useEffect(() => {
+      if (!twdAccountId && bankAccounts[0]?.id) {
+        setTwdAccountId(bankAccounts[0].id);
+      }
+    }, [bankAccounts, twdAccountId]);
+
     const resetDraft = (nextKind = 'exchange', nextRate = '') => {
       setEditingRecordId(null);
       setAutoField(null);
+      setDeductTwdAcc(false);
       setKind(nextKind);
       setDraft({
         foreignAmt: '',
@@ -96,19 +98,10 @@ const FxReserveModal = React.memo(
       });
     };
 
-    const fetchLiveRate = async (code) => {
-      const clean = String(code || '').trim().toUpperCase();
-      if (!/^[A-Z]{3}$/.test(clean)) return null;
+    const fetchLiveRate = async (code, forceRefresh = false) => {
       setIsFetchingRate(true);
       try {
-        const res = await fetch(`https://open.er-api.com/v6/latest/${clean}`);
-        const json = await res.json();
-        if (json.result === 'success' && json.rates?.TWD) {
-          return Number(json.rates.TWD.toFixed(4));
-        }
-        return null;
-      } catch {
-        return null;
+        return await fetchTwdRate(code, { forceRefresh });
       } finally {
         setIsFetchingRate(false);
       }
@@ -366,6 +359,23 @@ const FxReserveModal = React.memo(
           }
         );
         if (ok) {
+          if (
+            deductTwdAcc &&
+            twdAccountId &&
+            onLogFxExchangeTwd &&
+            initialRecord?.kind === 'exchange' &&
+            initialRecord.twdAmt > 0
+          ) {
+            await onLogFxExchangeTwd({
+              accountId: twdAccountId,
+              twdAmt: initialRecord.twdAmt,
+              code,
+              foreignAmt: initialRecord.foreignAmt,
+              rate: initialRecord.rate,
+              date: initialRecord.date,
+              note: initialRecord.note
+            });
+          }
           onSelectReserve?.(code);
           resetDraft('exchange', mRate > 0 ? String(mRate) : '');
         }
@@ -376,7 +386,7 @@ const FxReserveModal = React.memo(
 
     const handleRefreshSingleRate = async () => {
       if (!reserve) return;
-      const rate = await fetchLiveRate(reserve.code);
+      const rate = await fetchLiveRate(reserve.code, true);
       if (!rate) {
         return showToast?.('取得即時匯率失敗，請檢查網路連線', 'error');
       }
@@ -455,6 +465,24 @@ const FxReserveModal = React.memo(
               : `已記錄提取使用（−${fAmt.toLocaleString()} ${reserve.code}）`;
         const ok = await onSaveReserve(reserve.code, { records: nextRecords }, { successMsg: msg });
         if (ok) {
+          if (
+            !editingRecordId &&
+            deductTwdAcc &&
+            twdAccountId &&
+            onLogFxExchangeTwd &&
+            kind === 'exchange' &&
+            recordPayload.twdAmt > 0
+          ) {
+            await onLogFxExchangeTwd({
+              accountId: twdAccountId,
+              twdAmt: recordPayload.twdAmt,
+              code: reserve.code,
+              foreignAmt: recordPayload.foreignAmt,
+              rate: recordPayload.rate,
+              date: recordPayload.date,
+              note: recordPayload.note
+            });
+          }
           resetDraft(kind, kind === 'exchange' && recordPayload.rate > 0 ? String(recordPayload.rate) : '');
         }
       } finally {
@@ -511,198 +539,31 @@ const FxReserveModal = React.memo(
     // ===== Mode A：新增外幣儲備 =====
     if (!reserve) {
       return (
-        <div className="space-y-5 pb-10 pt-2">
-          <div className="space-y-2.5">
-            <label className={`text-xs font-extrabold ${t.textM} px-1`}>選擇儲備幣別</label>
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-              {RESERVE_CHIPS.map((pc) => {
-                const exists = existingCodes.has(pc.code);
-                const active = selectedCode === pc.code;
-                return (
-                  <button
-                    key={pc.code}
-                    type="button"
-                    onClick={() => handlePickNewCode(pc.code)}
-                    className={`p-2.5 rounded-2xl border flex items-center gap-2 transition-all active:scale-95 ${
-                      active
-                        ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-md`
-                        : exists
-                          ? 'border-[#0EA5E9]/40 bg-[#0EA5E9]/10 text-[#0EA5E9]'
-                          : `${t.bg} ${t.border} ${t.text} hover:border-[#0EA5E9]/60`
-                    }`}
-                  >
-                    <img
-                      src={getFlagUrl(pc.code)}
-                      alt={pc.code}
-                      className="w-6 h-6 rounded-full object-cover shrink-0 ring-1 ring-black/10"
-                    />
-                    <div className="min-w-0 text-left">
-                      <span className="font-black text-xs block leading-tight">{pc.code}</span>
-                      <span className="text-[10px] font-bold opacity-80 block truncate">
-                        {exists ? '✓ 查看' : pc.label}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex gap-2 pt-1">
-              <input
-                value={customCodeInput}
-                onChange={(e) => setCustomCodeInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleApplyCustomCode();
-                }}
-                placeholder="或輸入其他幣別（如 VND、NZD）"
-                className={`flex-1 px-3.5 py-2.5 rounded-xl border ${t.border} ${t.bg} text-xs font-bold outline-none focus:ring-2 ${t.ring}`}
-              />
-              <button
-                type="button"
-                onClick={handleApplyCustomCode}
-                disabled={!customCodeInput.trim() || isFetchingRate}
-                className="px-4 py-2.5 rounded-xl text-xs font-black text-white bg-[#0EA5E9] disabled:opacity-40 active:scale-95 transition-all"
-              >
-                {isFetchingRate ? <Loader2 className="w-4 h-4 animate-spin" /> : '查詢匯率'}
-              </button>
-            </div>
-          </div>
-
-          {selectedCode && (
-            <div className={`hl-card p-4 rounded-[1.65rem] border ${t.border} ${t.bg} space-y-3.5 animate-in fade-in slide-in-from-bottom-2`}>
-              <div className="flex justify-between items-center gap-2">
-                <div className="flex items-center gap-2.5">
-                  <img
-                    src={getFlagUrl(selectedCode)}
-                    alt={selectedCode}
-                    className="w-9 h-9 rounded-full object-cover ring-1 ring-black/10"
-                  />
-                  <div>
-                    <p className={`font-black text-sm ${t.text}`}>
-                      {getCurrencyUnitName(selectedCode)} · {selectedCode}
-                    </p>
-                    <p className="text-[11px] font-bold text-[#0EA5E9]">
-                      {isFetchingRate
-                        ? '抓取即時匯率中...'
-                        : fetchedMarketRate
-                          ? `即時參考匯率：${fetchedMarketRate}`
-                          : '可手動輸入匯率'}
-                    </p>
-                  </div>
-                </div>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${t.cardInner} ${t.textM} border ${t.border}`}>
-                  首筆選填
-                </span>
-              </div>
-
-              <div className={`flex p-1 rounded-xl border ${t.border} ${t.cardInner} gap-1`}>
-                {[
-                  { id: 'exchange', label: '換匯買入' },
-                  { id: 'owned', label: '本身自有' }
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      hapticTap();
-                      setKind(tab.id);
-                      if (tab.id === 'owned') {
-                        setDraft((prev) => ({ ...prev, rate: '', twdAmt: '' }));
-                      } else if (fetchedMarketRate && !draft.rate) {
-                        handleRateChange(fetchedMarketRate);
-                      }
-                    }}
-                    className={`flex-1 py-2 rounded-lg text-xs font-extrabold transition-all ${
-                      kind === tab.id ? `${t.primary} ${t.primaryBtnText} shadow-sm` : t.textM
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div className="space-y-1">
-                  <label className={`text-[10px] font-bold ${t.textM} px-1`}>外幣 ({selectedCode})</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    placeholder="如 50000"
-                    value={draft.foreignAmt}
-                    onChange={(e) => handleForeignChange(e.target.value)}
-                    className={`w-full p-2.5 rounded-xl text-xs font-black border ${t.border} ${t.cardInner} outline-none focus:ring-1 ${t.ring}`}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className={`text-[10px] font-bold ${t.textM} px-1`}>
-                    {kind === 'owned' ? '均匯率 (選填)' : '成交匯率'}
-                  </label>
-                  <input
-                    type="number"
-                    step="0.0001"
-                    placeholder={kind === 'owned' ? '留空不稀釋' : '匯率'}
-                    value={draft.rate}
-                    onChange={(e) => handleRateChange(e.target.value)}
-                    className={`w-full p-2.5 rounded-xl text-xs font-black border ${t.border} ${t.cardInner} outline-none text-[#0EA5E9] focus:ring-1 ${t.ring}`}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className={`text-[10px] font-bold ${t.textM} px-1`}>
-                    {kind === 'owned' ? '成本 (選填)' : '台幣成本'}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="NT$"
-                    value={draft.twdAmt}
-                    onChange={(e) => handleTwdChange(e.target.value)}
-                    className={`w-full p-2.5 rounded-xl text-xs font-black border ${t.border} ${t.cardInner} outline-none focus:ring-1 ${t.ring}`}
-                  />
-                </div>
-              </div>
-
-              {kind === 'owned' ? (
-                <p className={`text-[11px] font-bold ${t.textM} px-1`}>
-                  💡 匯率與台幣成本留空時，僅計入持有數量，不會稀釋之後分批換匯的平均匯率。
-                </p>
-              ) : (
-                <div className={`text-[10px] font-bold ${t.textM} px-2.5 py-2 rounded-xl ${t.cardInner} border ${t.border} space-y-0.5 leading-relaxed`}>
-                  <p>💡 拿台幣換外幣看銀行「<span className="text-[#0EA5E9] font-black">賣出</span>」匯率（領現看現金賣出、網銀看即期賣出）</p>
-                  <p>✨ 任填兩欄自動算第三欄：台幣 = 外幣 × 匯率 ｜ 外幣 = 台幣 ÷ 匯率</p>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2">
-                <div className={`flex items-center px-2.5 py-2 rounded-xl border ${t.border} ${t.cardInner}`}>
-                  <Calendar className={`w-3.5 h-3.5 ${t.textM} mr-1.5 shrink-0`} />
-                  <input
-                    type="date"
-                    value={draft.date}
-                    onChange={(e) => setDraft((prev) => ({ ...prev, date: e.target.value }))}
-                    className={`w-full bg-transparent text-xs font-bold outline-none ${t.text}`}
-                  />
-                </div>
-                <input
-                  value={draft.note}
-                  onChange={(e) => setDraft((prev) => ({ ...prev, note: e.target.value }))}
-                  placeholder={kind === 'owned' ? '備註（如：上次旅遊剩餘）' : '備註（如：玉山網銀）'}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold border ${t.border} ${t.cardInner} outline-none ${t.text}`}
-                />
-              </div>
-            </div>
-          )}
-
-          <button
-            type="button"
-            disabled={!selectedCode || isSubmitting}
-            onClick={handleCreateReserve}
-            className={`w-full py-4 rounded-[1.35rem] font-black text-base ${t.primary} ${t.primaryBtnText} shadow-lg active:scale-[0.98] disabled:opacity-40 transition-all hover:brightness-105 flex items-center justify-center gap-2`}
-          >
-            {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5" />}
-            建立外幣儲備
-          </button>
-        </div>
+        <FxCreateReserveView
+          selectedCode={selectedCode}
+          customCodeInput={customCodeInput}
+          setCustomCodeInput={setCustomCodeInput}
+          existingCodes={existingCodes}
+          fetchedMarketRate={fetchedMarketRate}
+          isFetchingRate={isFetchingRate}
+          isSubmitting={isSubmitting}
+          kind={kind}
+          setKind={setKind}
+          draft={draft}
+          setDraft={setDraft}
+          bankAccounts={bankAccounts}
+          deductTwdAcc={deductTwdAcc}
+          setDeductTwdAcc={setDeductTwdAcc}
+          twdAccountId={twdAccountId}
+          setTwdAccountId={setTwdAccountId}
+          onPickNewCode={handlePickNewCode}
+          onApplyCustomCode={handleApplyCustomCode}
+          onForeignChange={handleForeignChange}
+          onRateChange={handleRateChange}
+          onTwdChange={handleTwdChange}
+          onCreateReserve={handleCreateReserve}
+          t={t}
+        />
       );
     }
 
@@ -997,6 +858,16 @@ const FxReserveModal = React.memo(
                     <p>💡 拿台幣換外幣看銀行「<span className="text-[#0EA5E9] font-black">賣出</span>」匯率（領現看現金賣出、網銀看即期賣出）</p>
                     <p>✨ 任填兩欄自動算第三欄：台幣 = 外幣 × 匯率 ｜ 外幣 = 台幣 ÷ 匯率</p>
                   </div>
+                  {!editingRecordId && (
+                    <FxTwdDeductionBox
+                      bankAccounts={bankAccounts}
+                      checked={deductTwdAcc}
+                      onToggle={() => setDeductTwdAcc((v) => !v)}
+                      selectedAccountId={twdAccountId}
+                      onSelectAccount={setTwdAccountId}
+                      t={t}
+                    />
+                  )}
                 </div>
               )}
             </div>

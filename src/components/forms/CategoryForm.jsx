@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, Plus, Trash2, Check, Loader2, Sparkles, Edit3, X } from 'lucide-react';
 import { hapticTap } from '../../utils/haptics';
 
@@ -16,119 +16,159 @@ const CATEGORY_COLORS = [
   '#64748B'
 ];
 
-const CategoryForm = React.memo(({ categories, onSave, onBack, showToast, t }) => {
-  const [cats, setCats] = useState({
-    expense: [...(categories?.expense || [])],
-    income: [...(categories?.income || [])]
-  });
-  const [tab, setTab] = useState('expense');
-  const [newName, setNewName] = useState('');
-  const [newIcon, setNewIcon] = useState('✨');
-  const [newColor, setNewColor] = useState(CATEGORY_COLORS[0]);
-  const [showPicker, setShowPicker] = useState(false);
-  const [editingOriginalName, setEditingOriginalName] = useState(null);
-  const [isSaving, setIsSaving] = useState(false);
-
-  // 與雲端即時資料保持同步
-  useEffect(() => {
-    setCats({
+const CategoryForm = React.memo(
+  ({
+    categories,
+    allTxs = [],
+    categoryBudgets = {},
+    confirmFlow,
+    onSave,
+    onRenameCategoryData,
+    onBack,
+    showToast,
+    t
+  }) => {
+    const [cats, setCats] = useState({
       expense: [...(categories?.expense || [])],
       income: [...(categories?.income || [])]
     });
-  }, [categories]);
+    const catsRef = useRef(cats);
+    catsRef.current = cats;
 
-  const emojiPresets = tab === 'expense' ? EXPENSE_EMOJIS : INCOME_EMOJIS;
+    const [tab, setTab] = useState('expense');
+    const [newName, setNewName] = useState('');
+    const [newIcon, setNewIcon] = useState('✨');
+    const [newColor, setNewColor] = useState(CATEGORY_COLORS[0]);
+    const [showPicker, setShowPicker] = useState(false);
+    const [editingOriginalName, setEditingOriginalName] = useState(null);
+    const [isSaving, setIsSaving] = useState(false);
 
-  const persistCategories = async (nextCats, toastMsg, toastOptions = {}) => {
-    const prevCats = cats;
-    setCats(nextCats);
-    setIsSaving(true);
-    try {
-      await onSave(nextCats);
-      if (toastMsg) showToast?.(toastMsg, 'success', toastOptions);
-      return true;
-    } catch (e) {
-      setCats(prevCats);
-      showToast?.(`儲存失敗：${e.message || '請稍後再試'}`, 'error');
-      return false;
-    } finally {
-      setIsSaving(false);
-    }
-  };
+    // 與雲端即時資料保持同步
+    useEffect(() => {
+      setCats({
+        expense: [...(categories?.expense || [])],
+        income: [...(categories?.income || [])]
+      });
+    }, [categories]);
 
-  const resetComposer = () => {
-    setEditingOriginalName(null);
-    setNewName('');
-    setNewIcon(tab === 'expense' ? '✨' : '💰');
-    setShowPicker(false);
-  };
+    const emojiPresets = tab === 'expense' ? EXPENSE_EMOJIS : INCOME_EMOJIS;
 
-  const handleSubmit = async () => {
-    const trimmed = newName.trim();
-    if (!trimmed) {
-      return showToast?.('請輸入分類名稱！', 'error');
-    }
-    const list = cats[tab] || [];
-    const duplicate = list.some(
-      (c) => c.name === trimmed && c.name !== editingOriginalName
-    );
-    if (duplicate) {
-      return showToast?.('分類名稱不能重複！', 'error');
-    }
-
-    hapticTap();
-    const icon = (newIcon || '✨').trim() || '✨';
-
-    if (editingOriginalName) {
-      const nextList = list.map((c) =>
-        c.name === editingOriginalName ? { ...c, name: trimmed, icon, color: newColor } : c
-      );
-      const nextCats = { ...cats, [tab]: nextList };
-      const ok = await persistCategories(nextCats, `已更新分類「${trimmed}」`);
-      if (ok) resetComposer();
-      return;
-    }
-
-    const newCategory = { name: trimmed, icon, color: newColor };
-    const nextCats = { ...cats, [tab]: [...list, newCategory] };
-    const ok = await persistCategories(nextCats, `已新增分類「${trimmed}」`);
-    if (ok) {
-      setNewName('');
-      setShowPicker(false);
-      // 輪替下一個色票，讓連續新增分類有自然配色差異
-      const nextIdx = (CATEGORY_COLORS.indexOf(newColor) + 1) % CATEGORY_COLORS.length;
-      setNewColor(CATEGORY_COLORS[nextIdx]);
-    }
-  };
-
-  const handleStartEdit = (cat) => {
-    hapticTap();
-    setEditingOriginalName(cat.name);
-    setNewName(cat.name);
-    setNewIcon(cat.icon || '✨');
-    setNewColor(cat.color || CATEGORY_COLORS[0]);
-    setShowPicker(true);
-  };
-
-  const handleRemove = async (targetCat, idx) => {
-    hapticTap();
-    const snapshot = cats;
-    const nextCats = {
-      ...cats,
-      [tab]: (cats[tab] || []).filter((c) => c.name !== targetCat.name)
-    };
-    if (editingOriginalName === targetCat.name) resetComposer();
-
-    await persistCategories(nextCats, `已刪除「${targetCat.name}」`, {
-      actionLabel: '復原',
-      onAction: async () => {
-        const restoredList = [...(nextCats[tab] || [])];
-        restoredList.splice(Math.min(idx, restoredList.length), 0, targetCat);
-        const restoredCats = { ...snapshot, [tab]: restoredList };
-        await persistCategories(restoredCats, `已復原「${targetCat.name}」`);
+    const persistCategories = async (nextCats, toastMsg, toastOptions = {}) => {
+      const prevCats = catsRef.current;
+      setCats(nextCats);
+      setIsSaving(true);
+      try {
+        await onSave(nextCats);
+        if (toastMsg) showToast?.(toastMsg, 'success', toastOptions);
+        return true;
+      } catch (e) {
+        setCats(prevCats);
+        showToast?.(`儲存失敗：${e.message || '請稍後再試'}`, 'error');
+        return false;
+      } finally {
+        setIsSaving(false);
       }
-    });
-  };
+    };
+
+    const resetComposer = () => {
+      setEditingOriginalName(null);
+      setNewName('');
+      setNewIcon(tab === 'expense' ? '✨' : '💰');
+      setShowPicker(false);
+    };
+
+    const handleSubmit = async () => {
+      const trimmed = newName.trim();
+      if (!trimmed) {
+        return showToast?.('請輸入分類名稱！', 'error');
+      }
+      const list = cats[tab] || [];
+      const duplicate = list.some(
+        (c) => c.name === trimmed && c.name !== editingOriginalName
+      );
+      if (duplicate) {
+        return showToast?.('分類名稱不能重複！', 'error');
+      }
+
+      hapticTap();
+      const icon = (newIcon || '✨').trim() || '✨';
+
+      if (editingOriginalName) {
+        const oldName = editingOriginalName;
+        const currentTab = tab;
+        const nextList = list.map((c) =>
+          c.name === oldName ? { ...c, name: trimmed, icon, color: newColor } : c
+        );
+        const nextCats = { ...cats, [currentTab]: nextList };
+        const ok = await persistCategories(nextCats, `已更新分類「${trimmed}」`);
+        if (ok) {
+          resetComposer();
+          if (oldName !== trimmed && onRenameCategoryData && confirmFlow) {
+            const affectedCount = (allTxs || []).filter(
+              (tx) => tx.type === currentTab && tx.category === oldName
+            ).length;
+            const hasBudget =
+              currentTab === 'expense' &&
+              categoryBudgets &&
+              Object.prototype.hasOwnProperty.call(categoryBudgets, oldName);
+            if (affectedCount > 0 || hasBudget) {
+              const parts = [];
+              if (affectedCount > 0) parts.push(`${affectedCount} 筆歷史紀錄`);
+              if (hasBudget) parts.push('對應的分類預算');
+              confirmFlow(
+                `偵測到 ${parts.join('與')}仍使用舊分類「${oldName}」。\n要一併同步更新為「${trimmed}」嗎？`,
+                () => onRenameCategoryData({ type: currentTab, oldName, newName: trimmed }),
+                { confirmText: '同步更新', tone: 'primary' }
+              );
+            }
+          }
+        }
+        return;
+      }
+
+      const newCategory = { name: trimmed, icon, color: newColor };
+      const nextCats = { ...cats, [tab]: [...list, newCategory] };
+      const ok = await persistCategories(nextCats, `已新增分類「${trimmed}」`);
+      if (ok) {
+        setNewName('');
+        setShowPicker(false);
+        // 輪替下一個色票，讓連續新增分類有自然配色差異
+        const nextIdx = (CATEGORY_COLORS.indexOf(newColor) + 1) % CATEGORY_COLORS.length;
+        setNewColor(CATEGORY_COLORS[nextIdx]);
+      }
+    };
+
+    const handleStartEdit = (cat) => {
+      hapticTap();
+      setEditingOriginalName(cat.name);
+      setNewName(cat.name);
+      setNewIcon(cat.icon || '✨');
+      setNewColor(cat.color || CATEGORY_COLORS[0]);
+      setShowPicker(true);
+    };
+
+    const handleRemove = async (targetCat, idx) => {
+      hapticTap();
+      const targetTab = tab;
+      const nextCats = {
+        ...catsRef.current,
+        [targetTab]: (catsRef.current[targetTab] || []).filter((c) => c.name !== targetCat.name)
+      };
+      if (editingOriginalName === targetCat.name) resetComposer();
+
+      await persistCategories(nextCats, `已刪除「${targetCat.name}」`, {
+        actionLabel: '復原',
+        onAction: async () => {
+          const latest = catsRef.current;
+          const latestList = [...(latest[targetTab] || [])];
+          if (!latestList.some((c) => c.name === targetCat.name)) {
+            latestList.splice(Math.min(idx, latestList.length), 0, targetCat);
+          }
+          const restoredCats = { ...latest, [targetTab]: latestList };
+          await persistCategories(restoredCats, `已復原「${targetCat.name}」`);
+        }
+      });
+    };
 
   const activeList = cats[tab] || [];
 
@@ -235,8 +275,8 @@ const CategoryForm = React.memo(({ categories, onSave, onBack, showToast, t }) =
               className={`w-12 h-12 rounded-2xl font-bold text-center text-xl ${t.cardInner} border-2 outline-none focus:ring-2 ${t.ring} shadow-sm transition-all`}
             />
             <span
-              className="w-2.5 h-2.5 rounded-full absolute -bottom-0.5 -right-0.5 ring-2 ring-white dark:ring-[#1E2230]"
-              style={{ backgroundColor: newColor }}
+              className="w-2.5 h-2.5 rounded-full absolute -bottom-0.5 -right-0.5"
+              style={{ backgroundColor: newColor, boxShadow: `0 0 0 2px ${t.cardHex}` }}
             />
           </div>
 
