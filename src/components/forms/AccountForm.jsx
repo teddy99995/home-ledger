@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ToggleSwitch } from '../common/UI';
+import { WALLET_CARD_STYLES, resolveWalletCardStyle } from '../../utils/walletThemes';
 
 const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, accounts = [], t }) => {
   const [n, setN] = useState(initialData?.name || '');
@@ -16,7 +17,13 @@ const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, accou
   const [defaultPayAccountId, setDefaultPayAccountId] = useState(
     initialData?.defaultPayAccountId || ''
   );
+  const [cardTheme, setCardTheme] = useState(initialData?.cardTheme || 'auto');
   const bankAccounts = (accounts || []).filter((a) => !a.isCredit && a.id !== initialData?.id);
+  const previewCardStyle = resolveWalletCardStyle({
+    id: initialData?.id,
+    name: n,
+    cardTheme
+  });
 
   return (
     <div className="space-y-5 pb-8 pt-4">
@@ -205,6 +212,73 @@ const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, accou
         </div>
       </div>
 
+      {isCredit && (
+        <div className="space-y-2.5">
+          <label className={`text-xs font-bold ${t.textM} px-2`}>
+            卡面色系（Apple Wallet 風格）
+          </label>
+          <div
+            style={{ background: previewCardStyle.gradient }}
+            className="relative overflow-hidden rounded-2xl p-3.5 text-white border border-white/10 shadow-md flex items-center justify-between gap-2"
+          >
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(128deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.03) 34%, transparent 60%)'
+              }}
+            />
+            <div className="relative z-10 flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center text-lg shrink-0">
+                {i}
+              </span>
+              <div className="min-w-0">
+                <p className="font-black text-sm truncate">{n || '信用卡預覽'}</p>
+                <p className="text-[10px] font-bold text-white/70 truncate">
+                  {cardTheme === 'auto' ? `智慧配色 · ${previewCardStyle.name}` : previewCardStyle.name}
+                </p>
+              </div>
+            </div>
+            <span
+              className="relative z-10 w-6 h-4 rounded border shrink-0 opacity-85"
+              style={{
+                borderColor: `${previewCardStyle.chip}B3`,
+                backgroundColor: `${previewCardStyle.chip}33`
+              }}
+            />
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {WALLET_CARD_STYLES.map((styleOpt) => {
+              const active = cardTheme === styleOpt.id;
+              return (
+                <button
+                  key={styleOpt.id}
+                  type="button"
+                  onClick={() => setCardTheme(styleOpt.id)}
+                  className={`px-2.5 py-2 rounded-xl border flex items-center gap-2 text-left transition-all active:scale-95 min-w-0 ${
+                    active
+                      ? `border-transparent ${t.primary} ${t.primaryBtnText} shadow-sm`
+                      : `${t.border} ${t.bg} ${t.text} hover:opacity-90`
+                  }`}
+                >
+                  <span
+                    className="w-4 h-4 rounded-full shrink-0 ring-2 ring-white/70 shadow-sm"
+                    style={{
+                      background:
+                        styleOpt.id === 'auto'
+                          ? 'conic-gradient(#10B981, #0EA5E9, #F59E0B, #F43F5E, #10B981)'
+                          : styleOpt.swatch
+                    }}
+                  />
+                  <span className="text-[11px] font-extrabold truncate">{styleOpt.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <button
         type="button"
         onClick={() =>
@@ -222,7 +296,8 @@ const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, accou
             isCredit,
             billingDay: Number(billingDay) || '',
             paymentDay: Number(paymentDay) || '',
-            defaultPayAccountId: isCredit ? defaultPayAccountId || '' : ''
+            defaultPayAccountId: isCredit ? defaultPayAccountId || '' : '',
+            cardTheme: isCredit ? cardTheme : initialData?.cardTheme || 'auto'
           })
         }
         disabled={!n}

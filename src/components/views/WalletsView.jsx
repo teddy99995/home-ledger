@@ -15,12 +15,36 @@ import {
   TrendingUp,
   TrendingDown,
   Wallet,
-  ArrowRightLeft
+  ArrowRightLeft,
+  ChevronRight,
+  Wifi,
+  SlidersHorizontal
 } from 'lucide-react';
 import { CURRENCY_COUNTRY_CODE, getCurrencyUnitName } from '../../config/constants';
 import { calcCreditCardSummary, calcFxReserveSummary, maskAmount } from '../../utils/formatters';
+import { resolveWalletCardStyle } from '../../utils/walletThemes';
 import { hapticTap } from '../../utils/haptics';
 import { AnimatedNumber, EmptyState } from '../common/UI';
+
+const EmvChipSvg = ({ color = '#E6C674' }) => (
+  <svg
+    width="28"
+    height="20"
+    viewBox="0 0 28 20"
+    fill="none"
+    aria-hidden="true"
+    className="shrink-0 opacity-90 drop-shadow-sm"
+  >
+    <rect x="0.75" y="0.75" width="26.5" height="18.5" rx="3.5" fill={color} fillOpacity="0.22" stroke={color} strokeOpacity="0.65" strokeWidth="1.2" />
+    <line x1="9" y1="1" x2="9" y2="19" stroke={color} strokeOpacity="0.55" strokeWidth="1" />
+    <line x1="19" y1="1" x2="19" y2="19" stroke={color} strokeOpacity="0.55" strokeWidth="1" />
+    <line x1="1" y1="7" x2="9" y2="7" stroke={color} strokeOpacity="0.55" strokeWidth="1" />
+    <line x1="1" y1="13" x2="9" y2="13" stroke={color} strokeOpacity="0.55" strokeWidth="1" />
+    <line x1="19" y1="7" x2="27" y2="7" stroke={color} strokeOpacity="0.55" strokeWidth="1" />
+    <line x1="19" y1="13" x2="27" y2="13" stroke={color} strokeOpacity="0.55" strokeWidth="1" />
+    <rect x="11" y="6" width="6" height="8" rx="1.2" stroke={color} strokeOpacity="0.55" strokeWidth="1" />
+  </svg>
+);
 
 const WalletsView = React.memo(
   ({
@@ -100,6 +124,38 @@ const WalletsView = React.memo(
     const switchTab = (next) => {
       hapticTap();
       updateUi({ walletTab: next });
+    };
+
+    const handleInspectAccount = (accId) => {
+      hapticTap();
+      let latestDate = '';
+      (data.tx || []).forEach((tx) => {
+        if (
+          tx.accountId === accId ||
+          tx.fromAccountId === accId ||
+          tx.toAccountId === accId
+        ) {
+          if (tx.date && tx.date > latestDate) latestDate = tx.date;
+        }
+      });
+      let targetDate = ui.date;
+      if (/^\d{4}-\d{2}-\d{2}/.test(latestDate)) {
+        const [yy, mm] = latestDate.split('-').map(Number);
+        targetDate = new Date(yy, mm - 1, 1);
+      }
+      updateUi({
+        tab: 'home',
+        filterAccount: accId,
+        date: targetDate,
+        search: '',
+        filterTags: [],
+        searchDateStart: '',
+        searchDateEnd: '',
+        filterType: 'all',
+        filterPayer: 'all',
+        filterMinAmount: '',
+        filterMaxAmount: ''
+      });
     };
 
     return (
@@ -282,227 +338,343 @@ const WalletsView = React.memo(
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {creditCards.map((card) => {
                     const { summary } = card;
+                    const bal = accBal[card.id] || 0;
+                    const isOverpaid = bal > 0;
+                    const isDebt = bal < 0;
                     const totalCycleSpend = summary.billedAmount + summary.unbilledAmount;
+                    const recentSpend = summary.hasBillingDay
+                      ? totalCycleSpend
+                      : summary.currentMonthSpend + summary.prevMonthSpend;
+                    const usedForLimit = summary.hasBillingDay
+                      ? totalCycleSpend
+                      : Math.max(summary.currentMonthSpend, Math.max(0, -bal));
                     const limitPct =
                       card.monthlyLimit > 0
-                        ? Math.min(100, Math.round((totalCycleSpend / card.monthlyLimit) * 100))
+                        ? Math.min(100, Math.round((usedForLimit / card.monthlyLimit) * 100))
                         : 0;
                     const isDueSoon =
-                      summary.daysUntilPayment !== null && summary.daysUntilPayment <= 5;
-
-                    const isPaidThisCycle = card.lastPaidStatement === summary.statementKey;
+                      summary.hasPaymentDay &&
+                      summary.daysUntilPayment !== null &&
+                      summary.daysUntilPayment <= 5;
+                    const isPaidThisCycle =
+                      summary.hasBillingDay && card.lastPaidStatement === summary.statementKey;
+                    const cardTheme = resolveWalletCardStyle(card);
                     const progressColor = isPaidThisCycle
                       ? '#10B981'
                       : isDueSoon
                         ? '#F43F5E'
-                        : t.accentHex;
+                        : cardTheme.accent || t.accentHex;
+
+                    const reconcileHint =
+                      isDebt && recentSpend === 0
+                        ? '含前期未結或初始餘額'
+                        : isDebt && Math.abs(bal) > recentSpend
+                          ? `含前期未結 ${mAmt((Math.abs(bal) - recentSpend).toLocaleString())}`
+                          : isOverpaid && recentSpend === 0
+                            ? '含預繳或初始餘額'
+                            : bal === 0
+                              ? '目前無未結帳款'
+                              : '';
 
                     return (
                       <div
                         key={card.id}
-                        className={`hl-wallet-card p-5 rounded-[1.85rem] border ${t.border} ${t.cardInner} space-y-3.5 transition-all hover:-translate-y-0.5`}
+                        className={`rounded-[1.9rem] border ${t.border} ${t.cardInner} hl-card overflow-hidden transition-all duration-200 hover:-translate-y-0.5 flex flex-col`}
                       >
-                        <div
-                          className="absolute top-0 left-6 right-6 h-[2px] rounded-full pointer-events-none opacity-75"
-                          style={{
-                            background: `linear-gradient(to right, transparent, ${progressColor}, transparent)`
-                          }}
-                        />
-                        <div
-                          className="absolute -top-12 -right-12 w-36 h-36 rounded-full blur-[38px] pointer-events-none"
-                          style={{
-                            background: isDueSoon ? 'rgba(244,63,94,0.14)' : `${t.accentHex}24`
-                          }}
-                        />
-                        <div className="flex justify-between items-center relative z-10 gap-2">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div
-                              style={{
-                                backgroundColor: `${t.accentHex}1A`,
-                                boxShadow: `inset 0 0 0 1px ${t.accentHex}33`
-                              }}
-                              className="w-11 h-11 rounded-[0.95rem] flex items-center justify-center text-2xl shrink-0"
-                            >
-                              {card.icon}
+                        {/* 上半部：Apple Wallet 實體金屬卡面（點擊直跳首頁看該卡明細） */}
+                        <button
+                          type="button"
+                          onClick={() => handleInspectAccount(card.id)}
+                          style={{ background: cardTheme.gradient }}
+                          className="w-full text-left relative overflow-hidden p-5 text-white border-b border-white/10 active:brightness-95 transition-all cursor-pointer"
+                        >
+                          <div
+                            aria-hidden="true"
+                            className="absolute inset-0 pointer-events-none"
+                            style={{
+                              background:
+                                'linear-gradient(128deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.03) 34%, transparent 60%)'
+                            }}
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="absolute -top-12 -right-12 w-40 h-40 rounded-full pointer-events-none"
+                            style={{
+                              background: `radial-gradient(circle at top right, ${cardTheme.accent}38, transparent 62%)`
+                            }}
+                          />
+                          <div className="relative z-10 flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-10 h-10 rounded-xl bg-white/12 border border-white/15 flex items-center justify-center text-xl shrink-0 backdrop-blur-sm">
+                                {card.icon}
+                              </div>
+                              <div className="min-w-0">
+                                <h4 className="font-black text-base tracking-tight text-white truncate">
+                                  {card.name}
+                                </h4>
+                                <p className="text-[10.5px] font-bold text-white/70 mt-0.5 truncate">
+                                  {summary.hasBillingDay
+                                    ? `結帳 ${card.billingDay} 號 · ${
+                                        summary.hasPaymentDay ? `繳款 ${card.paymentDay} 號` : '未設繳款日'
+                                      }`
+                                    : '尚未設定結帳日'}
+                                </p>
+                              </div>
                             </div>
+                            <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+                              <EmvChipSvg color={cardTheme.chip} />
+                              <Wifi className="w-4 h-4 rotate-90 text-white/45 shrink-0" />
+                            </div>
+                          </div>
+
+                          <div className="relative z-10 mt-4 flex items-end justify-between gap-2">
                             <div className="min-w-0">
-                              <h4 className="font-black text-sm truncate">{card.name}</h4>
-                              <p className={`text-[10px] font-bold ${t.textM} mt-0.5`}>
-                                結帳 {card.billingDay || '-'} 號 · 繳款 {card.paymentDay || '-'} 號
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-[10px] font-bold text-white/70">
+                                  {isDebt ? '累計未結欠款' : isOverpaid ? '目前溢繳餘額' : '目前卡費餘額'}
+                                </span>
+                                <span
+                                  className={`text-[9.5px] font-black px-1.5 py-0.5 rounded-full leading-none ${
+                                    isDebt
+                                      ? 'bg-rose-400/25 text-rose-100 border border-rose-300/30'
+                                      : isOverpaid
+                                        ? 'bg-emerald-400/25 text-emerald-100 border border-emerald-300/30'
+                                        : 'bg-white/15 text-white/85 border border-white/15'
+                                  }`}
+                                >
+                                  {isDebt ? '欠款' : isOverpaid ? '溢繳' : '已歸零'}
+                                </span>
+                              </div>
+                              <p className="hl-num text-[1.75rem] leading-tight font-black tracking-tight text-white mt-1 truncate">
+                                {isDebt
+                                  ? mAmt(Math.abs(bal).toLocaleString())
+                                  : isOverpaid
+                                    ? maskAmount(`+$${bal.toLocaleString()}`, isPrivacy)
+                                    : mAmt('0')}
                               </p>
-                              {(() => {
-                                const bal = accBal[card.id] || 0;
-                                if (bal === 0) return null;
-                                const isOverpaid = bal > 0;
-                                return (
+                              {reconcileHint && (
+                                <p className="text-[10px] font-bold text-white/65 mt-0.5 truncate">
+                                  {reconcileHint}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex flex-col items-end gap-1.5 shrink-0">
+                              {isPaidThisCycle ? (
+                                <span className="text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 bg-emerald-400/25 text-emerald-100 border border-emerald-300/30">
+                                  <Check className="w-3 h-3" /> 本期已結清
+                                </span>
+                              ) : (
+                                summary.hasPaymentDay &&
+                                summary.daysUntilPayment !== null && (
                                   <span
-                                    className={`hl-num inline-block text-[10px] font-black px-2 py-0.5 rounded-full mt-1 ${
-                                      isOverpaid
-                                        ? 'bg-emerald-500/15 text-emerald-500'
-                                        : 'bg-rose-500/15 text-rose-500'
+                                    className={`text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 ${
+                                      isDueSoon
+                                        ? 'bg-rose-500/35 text-rose-50 border border-rose-300/40'
+                                        : 'bg-white/15 text-white border border-white/20'
                                     }`}
                                   >
-                                    {isOverpaid ? '溢繳' : '欠款'}{' '}
-                                    {maskAmount(`$${Math.abs(bal).toLocaleString()}`, isPrivacy)}
+                                    <CalendarClock className="w-3 h-3" />
+                                    {summary.daysUntilPayment === 0
+                                      ? '今天繳款'
+                                      : `${summary.daysUntilPayment} 天後`}
                                   </span>
-                                );
-                              })()}
+                                )
+                              )}
+                              <span className="text-[10px] font-extrabold text-white/75 flex items-center gap-0.5">
+                                看明細 <ChevronRight className="w-3 h-3" />
+                              </span>
                             </div>
                           </div>
-                          {isPaidThisCycle ? (
-                            <span className="shrink-0 text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 bg-emerald-500/15 text-emerald-500">
-                              <Check className="w-3 h-3" /> 本期已結清
-                            </span>
-                          ) : (
-                            summary.daysUntilPayment !== null && (
-                              <span
-                                className={`shrink-0 text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 ${
-                                  isDueSoon
-                                    ? 'bg-rose-500/15 text-rose-500'
-                                    : `hl-accent-pill ${t.primaryText}`
-                                }`}
-                              >
-                                <CalendarClock className="w-3 h-3" />
-                                {summary.daysUntilPayment === 0
-                                  ? '今天繳款'
-                                  : `${summary.daysUntilPayment} 天後`}
-                              </span>
-                            )
-                          )}
-                        </div>
+                        </button>
 
-                        {/* 結帳日 → 繳款日 視覺週期進度條 */}
-                        <div className="relative z-10 space-y-1.5 pt-0.5">
-                          <div className={`flex justify-between items-center text-[10px] font-bold ${t.textM}`}>
-                            <span className="hl-num whitespace-nowrap">
-                              結帳 {summary.lastStatementLabel}
-                            </span>
-                            <span className="hl-num text-[9.5px] font-extrabold opacity-80">
+                        {/* 下半部：週期／月消費與一鍵結清操作盤 */}
+                        <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
+                          <div className="space-y-3">
+                            {summary.hasBillingDay ? (
+                              <>
+                                {/* 結帳日 → 繳款日 視覺週期進度條 */}
+                                <div className="space-y-1.5 pt-0.5">
+                                  <div className={`flex justify-between items-center text-[10px] font-bold ${t.textM}`}>
+                                    <span className="hl-num whitespace-nowrap">
+                                      結帳 {summary.lastStatementLabel}
+                                    </span>
+                                    <span className="hl-num text-[9.5px] font-extrabold opacity-80">
+                                      {isPaidThisCycle
+                                        ? '本期已完成繳款'
+                                        : `週期進度 ${summary.cycleProgressPct}%`}
+                                    </span>
+                                    <span className="hl-num whitespace-nowrap">
+                                      {summary.nextPaymentLabel
+                                        ? `繳款 ${summary.nextPaymentLabel}`
+                                        : `結帳 ${summary.nextStatementLabel}`}
+                                    </span>
+                                  </div>
+                                  <div
+                                    className={`relative h-1.5 w-full rounded-full overflow-hidden ${
+                                      ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'
+                                    }`}
+                                  >
+                                    <div
+                                      className="h-full rounded-full transition-all duration-700"
+                                      style={{
+                                        width: `${isPaidThisCycle ? 100 : summary.cycleProgressPct}%`,
+                                        backgroundColor: progressColor
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2.5">
+                                  <div className={`p-3 rounded-2xl ${t.bg} border ${t.border} min-w-0`}>
+                                    <p className={`text-[10px] font-extrabold ${t.textM}`}>已出帳</p>
+                                    <p className={`hl-num text-[9px] font-bold ${t.textM} opacity-80 whitespace-nowrap mt-0.5`}>
+                                      {summary.billedRange}
+                                    </p>
+                                    <p className="hl-num font-black text-lg text-rose-500 mt-1">
+                                      {mAmt(summary.billedAmount.toLocaleString())}
+                                    </p>
+                                  </div>
+                                  <div className={`p-3 rounded-2xl ${t.bg} border ${t.border} min-w-0`}>
+                                    <p className={`text-[10px] font-extrabold ${t.textM}`}>未出帳</p>
+                                    <p className={`hl-num text-[9px] font-bold ${t.textM} opacity-80 whitespace-nowrap mt-0.5`}>
+                                      {summary.unbilledRange}
+                                    </p>
+                                    <p className={`hl-num font-black text-lg ${t.text} mt-1`}>
+                                      {mAmt(summary.unbilledAmount.toLocaleString())}
+                                    </p>
+                                  </div>
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => updateUi({ modal: 'account', selectedItem: card })}
+                                  className={`w-full text-left px-3 py-2.5 rounded-2xl ${t.bg} border border-dashed ${t.border} flex items-center justify-between gap-2.5 hover:brightness-95 active:scale-[0.99] transition-all`}
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <span className={`w-7 h-7 rounded-xl ${t.cardInner} border ${t.border} flex items-center justify-center shrink-0 ${t.textM}`}>
+                                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                                    </span>
+                                    <div className="min-w-0">
+                                      <p className={`text-[11px] font-extrabold ${t.text} truncate`}>
+                                        尚未設定結帳與繳款日
+                                      </p>
+                                      <p className={`text-[9.5px] font-bold ${t.textM} truncate`}>
+                                        設定後自動計算已出帳、未出帳與繳款進度
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <span className={`hl-accent-pill ${t.primaryText} shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-black whitespace-nowrap`}>
+                                    設定 ›
+                                  </span>
+                                </button>
+
+                                <div className="grid grid-cols-2 gap-2.5">
+                                  <div className={`p-3 rounded-2xl ${t.bg} border ${t.border} min-w-0`}>
+                                    <p className={`text-[10px] font-extrabold ${t.textM}`}>
+                                      本月刷卡（{summary.currentMonthLabel}）
+                                    </p>
+                                    <p className={`hl-num font-black text-lg ${summary.currentMonthSpend > 0 ? 'text-rose-500' : t.text} mt-1`}>
+                                      {mAmt(summary.currentMonthSpend.toLocaleString())}
+                                    </p>
+                                  </div>
+                                  <div className={`p-3 rounded-2xl ${t.bg} border ${t.border} min-w-0`}>
+                                    <p className={`text-[10px] font-extrabold ${t.textM}`}>
+                                      上月刷卡（{summary.prevMonthLabel}）
+                                    </p>
+                                    <p className={`hl-num font-black text-lg ${t.text} mt-1`}>
+                                      {mAmt(summary.prevMonthSpend.toLocaleString())}
+                                    </p>
+                                  </div>
+                                </div>
+                              </>
+                            )}
+
+                            {card.monthlyLimit > 0 && (
+                              <div className="space-y-1.5">
+                                <div className="flex justify-between text-[10px] font-bold">
+                                  <span className={t.textM}>額度使用率</span>
+                                  <span className={`hl-num ${limitPct >= 80 ? 'text-rose-500 font-black' : t.textM}`}>
+                                    {isPrivacy
+                                      ? `•••• (${limitPct}%)`
+                                      : `$${usedForLimit.toLocaleString()} / $${card.monthlyLimit.toLocaleString()} (${limitPct}%)`}
+                                  </span>
+                                </div>
+                                <div className={`h-1.5 w-full rounded-full ${t.bg} overflow-hidden`}>
+                                  <div
+                                    className={`h-full rounded-full transition-all duration-500 ${
+                                      limitPct >= 80 ? 'bg-rose-500' : ''
+                                    }`}
+                                    style={{
+                                      width: `${limitPct}%`,
+                                      backgroundColor: limitPct >= 80 ? undefined : cardTheme.accent || t.accentHex
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            )}
+
+                            {summary.futureInstallmentCount > 0 && (
+                              <div className="hl-num flex justify-between items-center text-[11px] font-bold px-3 py-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                                <span>剩餘分期：{summary.futureInstallmentCount} 期</span>
+                                <span>待繳 {mAmt(summary.futureInstallmentAmount.toLocaleString())}</span>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="pt-1 flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateUi({
+                                  modal: 'card_settle',
+                                  selectedItem: { card, summary }
+                                })
+                              }
+                              className={`flex-1 py-2.5 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all ${
+                                isPaidThisCycle
+                                  ? `${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText}`
+                                  : `hl-accent-pill ${t.primaryText}`
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5" />
                               {isPaidThisCycle
-                                ? '本期已完成繳款'
-                                : `週期進度 ${summary.cycleProgressPct}%`}
-                            </span>
-                            <span className="hl-num whitespace-nowrap">
-                              {summary.nextPaymentLabel
-                                ? `繳款 ${summary.nextPaymentLabel}`
-                                : `結帳 ${summary.nextStatementLabel}`}
-                            </span>
+                                ? '已結清 · 補記繳款'
+                                : summary.hasBillingDay
+                                  ? '一鍵結清本期帳單'
+                                  : '一鍵結清卡費'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateUi({ modal: 'account', selectedItem: card })}
+                              aria-label="編輯信用卡"
+                              className={`p-2 rounded-xl ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                confirmAction('確定要封存此信用卡嗎？', () => onArchiveAccount(card.id, true))
+                              }
+                              aria-label="封存信用卡"
+                              className={`p-2 rounded-xl ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
+                            >
+                              <Archive className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                confirmDel('危險操作：確定要刪除信用卡嗎？', () => onDeleteAccount(card.id))
+                              }
+                              aria-label="刪除信用卡"
+                              className={`p-2 rounded-xl ${t.bg} border ${t.border} ${t.textM} hover:text-rose-500 active:scale-90 transition-all`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </div>
-                          <div
-                            className={`relative h-1.5 w-full rounded-full overflow-hidden ${
-                              ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'
-                            }`}
-                          >
-                            <div
-                              className="h-full rounded-full transition-all duration-700"
-                              style={{
-                                width: `${isPaidThisCycle ? 100 : summary.cycleProgressPct}%`,
-                                backgroundColor: progressColor
-                              }}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2.5 relative z-10">
-                          <div className={`p-3 rounded-2xl ${t.bg} border ${t.border} min-w-0`}>
-                            <p className={`text-[10px] font-extrabold ${t.textM}`}>已出帳</p>
-                            <p className={`hl-num text-[9px] font-bold ${t.textM} opacity-80 whitespace-nowrap mt-0.5`}>
-                              {summary.billedRange}
-                            </p>
-                            <p className="hl-num font-black text-lg text-rose-500 mt-1">
-                              {mAmt(summary.billedAmount.toLocaleString())}
-                            </p>
-                          </div>
-                          <div className={`p-3 rounded-2xl ${t.bg} border ${t.border} min-w-0`}>
-                            <p className={`text-[10px] font-extrabold ${t.textM}`}>未出帳</p>
-                            <p className={`hl-num text-[9px] font-bold ${t.textM} opacity-80 whitespace-nowrap mt-0.5`}>
-                              {summary.unbilledRange}
-                            </p>
-                            <p className={`hl-num font-black text-lg ${t.text} mt-1`}>
-                              {mAmt(summary.unbilledAmount.toLocaleString())}
-                            </p>
-                          </div>
-                        </div>
-
-                        {card.monthlyLimit > 0 && (
-                          <div className="space-y-1.5 relative z-10">
-                            <div className="flex justify-between text-[10px] font-bold">
-                              <span className={t.textM}>額度使用率</span>
-                              <span className={`hl-num ${limitPct >= 80 ? 'text-rose-500 font-black' : t.textM}`}>
-                                {isPrivacy
-                                  ? `•••• (${limitPct}%)`
-                                  : `$${totalCycleSpend.toLocaleString()} / $${card.monthlyLimit.toLocaleString()} (${limitPct}%)`}
-                              </span>
-                            </div>
-                            <div className={`h-1.5 w-full rounded-full ${t.bg} overflow-hidden`}>
-                              <div
-                                className={`h-full rounded-full transition-all duration-500 ${
-                                  limitPct >= 80 ? 'bg-rose-500' : ''
-                                }`}
-                                style={{
-                                  width: `${limitPct}%`,
-                                  backgroundColor: limitPct >= 80 ? undefined : t.accentHex
-                                }}
-                              />
-                            </div>
-                          </div>
-                        )}
-
-                        {summary.futureInstallmentCount > 0 && (
-                          <div className="hl-num relative z-10 flex justify-between items-center text-[11px] font-bold px-3 py-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                            <span>剩餘分期：{summary.futureInstallmentCount} 期</span>
-                            <span>待繳 {mAmt(summary.futureInstallmentAmount.toLocaleString())}</span>
-                          </div>
-                        )}
-
-                        <div className="relative z-10 pt-1 flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateUi({
-                                modal: 'card_settle',
-                                selectedItem: { card, summary }
-                              })
-                            }
-                            className={`flex-1 py-2.5 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all ${
-                              card.lastPaidStatement === summary.statementKey
-                                ? `${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText}`
-                                : `hl-accent-pill ${t.primaryText}`
-                            }`}
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            {card.lastPaidStatement === summary.statementKey
-                              ? '已結清 · 補記繳款'
-                              : '一鍵結清本期帳單'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => updateUi({ modal: 'account', selectedItem: card })}
-                            aria-label="編輯信用卡"
-                            className={`p-2 rounded-xl ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              confirmAction('確定要封存此信用卡嗎？', () => onArchiveAccount(card.id, true))
-                            }
-                            aria-label="封存信用卡"
-                            className={`p-2 rounded-xl ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
-                          >
-                            <Archive className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              confirmDel('危險操作：確定要刪除信用卡嗎？', () => onDeleteAccount(card.id))
-                            }
-                            aria-label="刪除信用卡"
-                            className={`p-2 rounded-xl ${t.bg} border ${t.border} ${t.textM} hover:text-rose-500 active:scale-90 transition-all`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
                         </div>
                       </div>
                     );
@@ -651,78 +823,97 @@ const WalletsView = React.memo(
                     }
                   : undefined;
 
-              const topAccent = a.isUntouchable ? '#10B981' : t.accentHex;
+              const bankStyle = resolveWalletCardStyle(a);
+              const topAccent = a.isUntouchable ? '#10B981' : bankStyle.accent || t.accentHex;
               return (
                 <div
                   key={a.id}
                   className={`hl-wallet-card p-4 rounded-[1.65rem] ${t.cardInner} border ${t.border} flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 group`}
                 >
                   <div
-                    className="absolute top-0 left-5 right-5 h-[2px] rounded-full pointer-events-none opacity-65"
+                    className="absolute top-0 left-5 right-5 h-[2px] rounded-full pointer-events-none opacity-75"
                     style={{
                       background: `linear-gradient(to right, transparent, ${topAccent}, transparent)`
                     }}
                   />
-                  <div className="flex items-center gap-2.5 mb-3 relative z-10">
-                    <div
-                      className={`w-10 h-10 rounded-[0.85rem] flex items-center justify-center text-2xl shrink-0 ${tileClass}`}
-                      style={tileStyle}
-                    >
-                      {a.icon}
+                  <button
+                    type="button"
+                    onClick={() => handleInspectAccount(a.id)}
+                    className="w-full text-left relative z-10 flex-1 flex flex-col cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 mb-3 w-full">
+                      <div
+                        className={`w-10 h-10 rounded-[0.85rem] flex items-center justify-center text-2xl shrink-0 ${tileClass}`}
+                        style={tileStyle}
+                      >
+                        {a.icon}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <span className="font-extrabold text-sm truncate block">{a.name}</span>
+                        {a.isCredit && (a.billingDay || a.paymentDay) ? (
+                          <span className={`text-[9px] font-bold ${t.primaryText} flex items-center gap-0.5 mt-0.5`}>
+                            <CreditCard className="w-2.5 h-2.5" />
+                            {a.billingDay ? `結${a.billingDay}` : ''} {a.paymentDay ? `繳${a.paymentDay}` : ''}
+                          </span>
+                        ) : (
+                          <span className={`text-[9px] font-bold ${t.textM} block mt-0.5 truncate`}>
+                            {a.isUntouchable ? '🔒 不可動用' : a.type === 'husband' ? '老公帳戶' : a.type === 'wife' ? '老婆帳戶' : '共同帳戶'}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <span className="font-extrabold text-sm truncate block">{a.name}</span>
-                      {a.isCredit && (a.billingDay || a.paymentDay) ? (
-                        <span className={`text-[9px] font-bold ${t.primaryText} flex items-center gap-0.5 mt-0.5`}>
-                          <CreditCard className="w-2.5 h-2.5" />
-                          {a.billingDay ? `結${a.billingDay}` : ''} {a.paymentDay ? `繳${a.paymentDay}` : ''}
-                        </span>
-                      ) : (
-                        <span className={`text-[9px] font-bold ${t.textM} block mt-0.5 truncate`}>
-                          {a.isUntouchable ? '🔒 不可動用' : a.type === 'husband' ? '老公帳戶' : a.type === 'wife' ? '老婆帳戶' : '共同帳戶'}
-                        </span>
-                      )}
+
+                    <div className={`hl-num text-xl font-black tracking-tight mb-1 truncate ${bal < 0 ? 'text-rose-500' : t.text}`}>
+                      {maskAmount(`${bal < 0 ? '−' : ''}$${Math.abs(bal).toLocaleString()}`, isPrivacy)}
                     </div>
-                  </div>
 
-                  <div className={`hl-num relative z-10 text-xl font-black tracking-tight mb-1 truncate ${bal < 0 ? 'text-rose-500' : t.text}`}>
-                    {maskAmount(`${bal < 0 ? '−' : ''}$${Math.abs(bal).toLocaleString()}`, isPrivacy)}
-                  </div>
-
-                  <div className={`text-[10px] font-bold ${t.textM} h-3.5 truncate mb-2.5`}>
-                    {a.singleLimit > 0 || a.monthlyLimit > 0
-                      ? a.monthlyLimit > 0
-                        ? `月限 ${mAmt(a.monthlyLimit.toLocaleString())}`
-                        : `單筆 ${mAmt(a.singleLimit.toLocaleString())}`
-                      : ''}
-                  </div>
+                    <div className={`text-[10px] font-bold ${t.textM} h-3.5 truncate mb-2.5`}>
+                      {a.singleLimit > 0 || a.monthlyLimit > 0
+                        ? a.monthlyLimit > 0
+                          ? `月限 ${mAmt(a.monthlyLimit.toLocaleString())}`
+                          : `單筆 ${mAmt(a.singleLimit.toLocaleString())}`
+                        : ''}
+                    </div>
+                  </button>
 
                   <div
-                    className={`flex items-center justify-end gap-1.5 pt-2.5 border-t border-dashed ${
+                    className={`relative z-10 flex items-center justify-between gap-1.5 pt-2.5 border-t border-dashed ${
                       ui.isDark ? 'border-white/10' : 'border-stone-200'
                     }`}
                   >
                     <button
-                      onClick={() => updateUi({ modal: 'account', selectedItem: a })}
-                      aria-label="編輯帳戶"
-                      className={`p-1.5 rounded-full ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
+                      type="button"
+                      onClick={() => handleInspectAccount(a.id)}
+                      className={`inline-flex items-center gap-0.5 text-[10px] font-extrabold ${t.textM} ${t.hoverPrimaryText} transition-colors whitespace-nowrap`}
                     >
-                      <Edit3 className="w-3.5 h-3.5" />
+                      明細 <ChevronRight className="w-3 h-3" />
                     </button>
-                    <button
-                      onClick={() => confirmAction('確定要封存此帳戶嗎？', () => onArchiveAccount(a.id, true))}
-                      aria-label="封存帳戶"
-                      className={`p-1.5 rounded-full ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
-                    >
-                      <Archive className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => confirmDel('危險操作：確定要刪除帳戶嗎？', () => onDeleteAccount(a.id))}
-                      aria-label="刪除帳戶"
-                      className={`p-1.5 rounded-full ${t.bg} border ${t.border} ${t.textM} hover:text-rose-500 active:scale-90 transition-all`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => updateUi({ modal: 'account', selectedItem: a })}
+                        aria-label="編輯帳戶"
+                        className={`p-1.5 rounded-full ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => confirmAction('確定要封存此帳戶嗎？', () => onArchiveAccount(a.id, true))}
+                        aria-label="封存帳戶"
+                        className={`p-1.5 rounded-full ${t.bg} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
+                      >
+                        <Archive className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => confirmDel('危險操作：確定要刪除帳戶嗎？', () => onDeleteAccount(a.id))}
+                        aria-label="刪除帳戶"
+                        className={`p-1.5 rounded-full ${t.bg} border ${t.border} ${t.textM} hover:text-rose-500 active:scale-90 transition-all`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );

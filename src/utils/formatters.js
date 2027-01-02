@@ -142,11 +142,21 @@ const makeClampedDate = (year, monthIndex, day) => {
 
 // 計算信用卡帳單週期（本期已出帳、未出帳、距繳款日天數、剩餘分期總覽；支援 29–31 號月底順壓與刷退抵減）
 export const calcCreditCardSummary = (card, allTxs = [], today = new Date()) => {
-  const billingDay = Math.min(31, Math.max(1, Number(card.billingDay) || 1));
-  const paymentDay = Number(card.paymentDay) ? Math.min(31, Math.max(1, Number(card.paymentDay))) : null;
+  const rawBillingDay = Number(card.billingDay);
+  const hasBillingDay = Number.isFinite(rawBillingDay) && rawBillingDay >= 1 && rawBillingDay <= 31;
+  const billingDay = hasBillingDay ? Math.floor(rawBillingDay) : 1;
+
+  const rawPaymentDay = Number(card.paymentDay);
+  const hasPaymentDay = Number.isFinite(rawPaymentDay) && rawPaymentDay >= 1 && rawPaymentDay <= 31;
+  const paymentDay = hasPaymentDay ? Math.floor(rawPaymentDay) : null;
+
   const y = today.getFullYear();
   const m = today.getMonth();
   const d = today.getDate();
+
+  const currentYm = getLocalYYYYMM(today);
+  const prevMonthDate = new Date(y, m - 1, 1);
+  const prevYm = getLocalYYYYMM(prevMonthDate);
 
   const thisMonthBilling = makeClampedDate(y, m, billingDay);
   // 最近一個已結帳日（若今天 >= 本月結帳日，為本月結帳日；否則為上月結帳日）
@@ -176,10 +186,20 @@ export const calcCreditCardSummary = (card, allTxs = [], today = new Date()) => 
 
   let billedAmount = 0;
   let unbilledAmount = 0;
+  let currentMonthRaw = 0;
+  let prevMonthRaw = 0;
+  let totalCardTxCount = 0;
   let futureInstallmentCount = 0;
   let futureInstallmentAmount = 0;
 
   allTxs.forEach((tx) => {
+    if (
+      tx.accountId === card.id ||
+      tx.fromAccountId === card.id ||
+      tx.toAccountId === card.id
+    ) {
+      totalCardTxCount += 1;
+    }
     if (
       tx.accountId !== card.id ||
       (tx.type !== 'expense' && tx.type !== 'income') ||
@@ -189,6 +209,12 @@ export const calcCreditCardSummary = (card, allTxs = [], today = new Date()) => 
     }
     const amt = Number(tx.amount) || 0;
     const delta = tx.type === 'income' ? -amt : amt;
+    const txYm = tx.month || tx.date.substring(0, 7);
+    if (txYm === currentYm) {
+      currentMonthRaw += delta;
+    } else if (txYm === prevYm) {
+      prevMonthRaw += delta;
+    }
     if (tx.date >= billedStartStr && tx.date <= lastStatementStr) {
       billedAmount += delta;
     } else if (tx.date >= unbilledStartStr && tx.date <= nextStatementStr) {
@@ -244,6 +270,8 @@ export const calcCreditCardSummary = (card, allTxs = [], today = new Date()) => 
   }
 
   return {
+    hasBillingDay,
+    hasPaymentDay,
     statementKey: lastStatementStr,
     lastStatementLabel: lastStatementStr.substring(5).replace('-', '/'),
     nextStatementLabel: nextStatementStr.substring(5).replace('-', '/'),
@@ -253,6 +281,11 @@ export const calcCreditCardSummary = (card, allTxs = [], today = new Date()) => 
     unbilledRange: `${unbilledStartStr.substring(5).replace('-', '/')} ~ ${nextStatementStr.substring(5).replace('-', '/')}`,
     billedAmount: Math.max(0, billedAmount),
     unbilledAmount: Math.max(0, unbilledAmount),
+    currentMonthLabel: `${m + 1}月`,
+    prevMonthLabel: `${prevMonthDate.getMonth() + 1}月`,
+    currentMonthSpend: Math.max(0, currentMonthRaw),
+    prevMonthSpend: Math.max(0, prevMonthRaw),
+    totalCardTxCount,
     futureInstallmentCount,
     futureInstallmentAmount,
     daysUntilPayment

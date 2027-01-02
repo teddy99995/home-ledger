@@ -11,8 +11,9 @@ const CardSettleModal = React.memo(
     );
 
     const currentDebt = Math.max(0, -(Number(currentBalance) || 0));
+    const hasBillingDay = Boolean(summary?.hasBillingDay);
     const billedAmount = Number(summary?.billedAmount) || 0;
-    const defaultAmount = billedAmount > 0 ? billedAmount : currentDebt;
+    const defaultAmount = hasBillingDay && billedAmount > 0 ? billedAmount : currentDebt;
 
     const hasBoundAccount = Boolean(
       card?.defaultPayAccountId && bankAccounts.some((a) => a.id === card.defaultPayAccountId)
@@ -29,7 +30,14 @@ const CardSettleModal = React.memo(
     const [amount, setAmount] = useState(defaultAmount > 0 ? String(defaultAmount) : '');
     const [date, setDate] = useState(() => getLocalYYYYMMDD(new Date()));
     const [note, setNote] = useState(
-      () => `信用卡結清${summary?.billedRange ? ` (${summary.billedRange})` : ''}`
+      () =>
+        `信用卡結清${
+          hasBillingDay && summary?.billedRange
+            ? ` (${summary.billedRange})`
+            : card?.name
+              ? ` (${card.name})`
+              : ''
+        }`
     );
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -77,16 +85,18 @@ const CardSettleModal = React.memo(
               <h4 className={`font-black text-base truncate ${t.text}`}>{card.name}</h4>
               <p className={`text-[11px] font-bold ${t.textM}`}>
                 結帳 {card.billingDay || '-'} 號 · 繳款 {card.paymentDay || '-'} 號
-                {summary?.billedRange ? ` · ${summary.billedRange}` : ''}
+                {hasBillingDay && summary?.billedRange ? ` · ${summary.billedRange}` : ''}
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div className={`p-2.5 rounded-xl ${t.cardInner} border ${t.border}`}>
-              <span className={`text-[10px] font-bold ${t.textM} block`}>本期已出帳</span>
+              <span className={`text-[10px] font-bold ${t.textM} block`}>
+                {hasBillingDay ? '本期已出帳' : `本月刷卡 (${summary?.currentMonthLabel || ''})`}
+              </span>
               <span className="hl-num text-base font-black text-rose-500">
-                ${billedAmount.toLocaleString()}
+                ${(hasBillingDay ? billedAmount : Number(summary?.currentMonthSpend) || 0).toLocaleString()}
               </span>
             </div>
             <div className={`p-2.5 rounded-xl ${t.cardInner} border ${t.border}`}>
