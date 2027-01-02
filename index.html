@@ -1,13 +1,27 @@
 <!doctype html>
 <html lang="zh-TW">
   <head>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="開源節流" />
-    <meta name="theme-color" content="#14171F" />
+    <meta name="theme-color" content="#F7F4EE" />
+    <script>
+      (function () {
+        try {
+          var isDark = localStorage.getItem('homeLedgerTheme') === 'dark';
+          var bg = isDark ? '#14171F' : '#F7F4EE';
+          document.documentElement.classList.toggle('dark', isDark);
+          document.documentElement.style.backgroundColor = bg;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', bg);
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -18,7 +32,20 @@
     <title>開源節流</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div
+        style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans TC',sans-serif;"
+      >
+        <img
+          src="/favicon.svg"
+          alt="開源節流"
+          width="56"
+          height="56"
+          style="border-radius:16px;box-shadow:0 12px 30px -10px rgba(0,0,0,0.28);"
+        />
+        <span style="font-size:12px;font-weight:800;letter-spacing:0.18em;opacity:0.55;">HOME LEDGER</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

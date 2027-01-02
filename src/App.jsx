@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback, Suspense, lazy } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef, Suspense, lazy } from 'react';
 import {
   Plus,
   PieChart as PieChartIcon,
@@ -13,7 +13,10 @@ import {
   Bell,
   Plane,
   Eye,
-  EyeOff
+  EyeOff,
+  Mic,
+  Calculator,
+  Share2
 } from 'lucide-react';
 import { getTheme } from './config/constants';
 import { getLocalYYYYMM, getLocalYYYYMMDD } from './utils/formatters';
@@ -95,6 +98,9 @@ export default function App() {
       searchDateEnd: '',
       isDark: savedIsDark,
       isPrivacy: localStorage.getItem('homeLedgerPrivacy') === 'true',
+      isCompactHome: localStorage.getItem('homeLedgerCompactHome') === 'true',
+      previewThemePalette: null,
+      previewFontSize: null,
       confirm: null,
       selectedItem: null,
       toast: null,
@@ -111,6 +117,9 @@ export default function App() {
   const [isAiQaLoading, setIsAiQaLoading] = useState(false);
   const [aiQaAnswer, setAiQaAnswer] = useState('');
   const [isRefreshingFxRates, setIsRefreshingFxRates] = useState(false);
+  const [fabMenuOpen, setFabMenuOpen] = useState(false);
+  const fabPressTimerRef = useRef(null);
+  const fabLongPressedRef = useRef(false);
 
   const updateUi = useCallback((updates) => {
     if (PAGE_RESET_KEYS.some((k) => Object.prototype.hasOwnProperty.call(updates, k))) {
@@ -124,8 +133,18 @@ export default function App() {
       if (Object.prototype.hasOwnProperty.call(updates, 'isPrivacy')) {
         localStorage.setItem('homeLedgerPrivacy', updates.isPrivacy ? 'true' : 'false');
       }
+      if (Object.prototype.hasOwnProperty.call(updates, 'isCompactHome')) {
+        localStorage.setItem('homeLedgerCompactHome', updates.isCompactHome ? 'true' : 'false');
+      }
       if (Object.prototype.hasOwnProperty.call(updates, 'filterAccount')) {
         localStorage.setItem('homeLedgerDefaultAccount', updates.filterAccount);
+      }
+      if (
+        Object.prototype.hasOwnProperty.call(updates, 'modal') &&
+        updates.modal !== 'settings'
+      ) {
+        next.previewThemePalette = null;
+        next.previewFontSize = null;
       }
       return next;
     });
@@ -202,14 +221,16 @@ export default function App() {
   const stats = useLedgerStats({ data, settings, ui, currentPage, dismissedAlerts });
   const autoUpdate = useAutoUpdate({ isBusy: Boolean(ui.modal || ui.confirm), showToast });
 
+  const activeThemePalette = ui.previewThemePalette ?? settings.themePalette;
   const t = useMemo(
-    () => getTheme(ui.isDark, settings.travelMode, settings.themePalette),
-    [ui.isDark, settings.travelMode, settings.themePalette]
+    () => getTheme(ui.isDark, settings.travelMode, activeThemePalette),
+    [ui.isDark, settings.travelMode, activeThemePalette]
   );
 
   // 同步 HTML dark class 與手機瀏覽器狀態列 theme-color
   useEffect(() => {
     document.documentElement.classList.toggle('dark', ui.isDark);
+    document.documentElement.style.backgroundColor = t.bgHex;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
       meta.setAttribute('content', t.bgHex);
@@ -384,8 +405,9 @@ export default function App() {
 
 
 
+  const activeFontSize = ui.previewFontSize ?? settings.uiFontSize;
   const rootFontSize =
-    settings.uiFontSize === 'sm' ? '14px' : settings.uiFontSize === 'lg' ? '18px' : '16px';
+    activeFontSize === 'sm' ? '14px' : activeFontSize === 'lg' ? '18px' : '16px';
   const hour = new Date().getHours();
   const greeting = hour < 12 ? '早安' : hour < 18 ? '午安' : '晚安';
 
@@ -722,17 +744,115 @@ export default function App() {
             </Suspense>
           </main>
 
+          {/* 長按 + 快捷氣泡背景遮罩 */}
+          {fabMenuOpen && (
+            <div
+              onClick={() => setFabMenuOpen(false)}
+              className="fixed inset-0 z-30 bg-black/25 backdrop-blur-[2px] animate-in fade-in duration-150"
+            />
+          )}
+
           {/* 懸浮膠囊導覽列 */}
           <div className="fixed bottom-5 pb-safe left-0 right-0 z-40 flex justify-center pointer-events-none px-4">
             <div className="w-full max-w-md md:max-w-lg relative pointer-events-auto">
+              {/* 長按 + 展開之 4 快捷氣泡 */}
+              {fabMenuOpen && (
+                <div className="absolute bottom-[88px] left-1/2 -translate-x-1/2 z-50 w-[min(320px,calc(100vw-2rem))] grid grid-cols-2 gap-2">
+                  {[
+                    {
+                      label: '語音記帳',
+                      Icon: Mic,
+                      color: t.primaryText,
+                      onClick: () => updateUi({ modal: 'ai' })
+                    },
+                    {
+                      label: '發票載具',
+                      Icon: Barcode,
+                      color: 'text-emerald-500',
+                      onClick: () => updateUi({ modal: 'barcode' })
+                    },
+                    {
+                      label: '帳戶互轉',
+                      Icon: ArrowRightLeft,
+                      color: 'text-sky-500',
+                      onClick: () => updateUi({ modal: 'tx', selectedTx: { type: 'transfer' } })
+                    },
+                    settings.travelMode
+                      ? {
+                          label: '外匯計算',
+                          Icon: Calculator,
+                          color: 'text-[#0EA5E9]',
+                          onClick: () => updateUi({ modal: 'fx_calc' })
+                        }
+                      : {
+                          label: '月結分享卡',
+                          Icon: Share2,
+                          color: 'text-amber-500',
+                          onClick: () => updateUi({ modal: 'summary_card' })
+                        }
+                  ].map(({ label, Icon, color, onClick }, idx) => (
+                    <button
+                      key={label}
+                      type="button"
+                      style={{ animationDelay: `${idx * 35}ms` }}
+                      onClick={() => {
+                        hapticTap();
+                        setFabMenuOpen(false);
+                        onClick();
+                      }}
+                      className={`hl-pop-in hl-card flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl border ${t.border} ${t.cardInner} ${t.text} active:scale-95 transition-transform shadow-xl`}
+                    >
+                      <span className={`w-8 h-8 rounded-xl ${t.bg} border ${t.border} flex items-center justify-center shrink-0 ${color}`}>
+                        <Icon className="w-4 h-4" />
+                      </span>
+                      <span className="text-xs font-black whitespace-nowrap">{label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-50 group">
                 <button
-                  onClick={() => handleOpenTx(null)}
-                  aria-label="新增記帳"
-                  className={`hl-fab relative h-[66px] w-[66px] ${t.primary} ${t.primaryBtnText} rounded-full flex items-center justify-center active:scale-90 transition-all duration-200 border-[4px] hover:scale-105 hover:rotate-90 z-10 overflow-hidden`}
+                  type="button"
+                  onPointerDown={() => {
+                    fabLongPressedRef.current = false;
+                    clearTimeout(fabPressTimerRef.current);
+                    fabPressTimerRef.current = setTimeout(() => {
+                      fabLongPressedRef.current = true;
+                      hapticTap();
+                      setFabMenuOpen((prev) => !prev);
+                    }, 340);
+                  }}
+                  onPointerUp={() => clearTimeout(fabPressTimerRef.current)}
+                  onPointerCancel={() => clearTimeout(fabPressTimerRef.current)}
+                  onPointerLeave={() => clearTimeout(fabPressTimerRef.current)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    hapticTap();
+                    setFabMenuOpen((prev) => !prev);
+                  }}
+                  onClick={() => {
+                    if (fabLongPressedRef.current) {
+                      fabLongPressedRef.current = false;
+                      return;
+                    }
+                    if (fabMenuOpen) {
+                      setFabMenuOpen(false);
+                      return;
+                    }
+                    handleOpenTx(null);
+                  }}
+                  aria-label="新增記帳（長按開啟快捷選單）"
+                  title="短按手動記帳 · 長按開啟快捷選單"
+                  className={`hl-fab relative h-[66px] w-[66px] ${t.primary} ${t.primaryBtnText} rounded-full flex items-center justify-center active:scale-90 transition-all duration-200 border-[4px] hover:scale-105 z-10 overflow-hidden select-none`}
                 >
                   <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-white/25 to-transparent rounded-t-full" />
-                  <Plus className="w-8 h-8 relative z-10 transition-transform" strokeWidth={2.8} />
+                  <Plus
+                    className={`w-8 h-8 relative z-10 transition-transform duration-300 ${
+                      fabMenuOpen ? 'rotate-45' : 'group-hover:rotate-90'
+                    }`}
+                    strokeWidth={2.8}
+                  />
                 </button>
               </div>
 
@@ -754,29 +874,44 @@ export default function App() {
                     { key: 'stats', label: '統計', Icon: PieChartIcon },
                     { key: 'life', label: '生活', Icon: ClipboardList }
                   ]
-                ].map((group, gi) =>
-                  group === null ? (
-                    <div key="fab-gap" className="w-[74px] shrink-0" />
-                  ) : (
-                    <div key={`g-${gi}`} className="flex flex-1 justify-around relative z-10">
+                ].map((group, gi) => {
+                  if (group === null) {
+                    return <div key="fab-gap" className="w-[74px] shrink-0" />;
+                  }
+                  const activeIdx = group.findIndex((item) => item.key === ui.tab);
+                  return (
+                    <div key={`g-${gi}`} className="relative flex-1 grid grid-cols-2 items-center z-10">
+                      {/* 平滑滑動膠囊指示器 */}
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          transform: `translateX(${activeIdx === 1 ? '100%' : '0%'}) scale(${activeIdx >= 0 ? 1 : 0.78})`,
+                          opacity: activeIdx >= 0 ? 1 : 0
+                        }}
+                        className="pointer-events-none absolute inset-y-0 my-auto left-0 w-1/2 h-[52px] px-1 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      >
+                        <div className="w-full h-full rounded-2xl" style={{ backgroundColor: `${t.accentHex}1C` }} />
+                      </div>
                       {group.map(({ key, label, Icon }) => {
                         const active = ui.tab === key;
                         return (
                           <button
                             key={key}
-                            onClick={() => updateUi({ tab: key })}
+                            type="button"
+                            onClick={() => {
+                              hapticTap();
+                              setFabMenuOpen(false);
+                              updateUi({ tab: key });
+                            }}
                             aria-label={label}
                             aria-current={active ? 'page' : undefined}
-                            style={{
-                              backgroundColor: active ? `${t.accentHex}1A` : 'transparent'
-                            }}
-                            className={`relative flex flex-col items-center justify-center gap-0.5 w-14 h-[52px] rounded-2xl transition-all duration-200 active:scale-90 ${
+                            className={`relative z-10 flex flex-col items-center justify-center gap-0.5 w-full h-[52px] rounded-2xl transition-all duration-200 active:scale-90 ${
                               active ? t.primaryText : `${t.textM} hover:opacity-80`
                             }`}
                           >
                             <Icon
                               className={`w-[21px] h-[21px] relative transition-transform duration-200 ${
-                                active ? '-translate-y-px' : ''
+                                active ? '-translate-y-px scale-105' : ''
                               }`}
                               strokeWidth={active ? 2.5 : 1.9}
                             />
@@ -789,8 +924,8 @@ export default function App() {
                         );
                       })}
                     </div>
-                  )
-                )}
+                  );
+                })}
               </nav>
             </div>
           </div>

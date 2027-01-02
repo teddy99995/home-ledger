@@ -53,4 +53,63 @@ body {
   .hl-accent-pill:hover {
     background-color: color-mix(in srgb, var(--hl-accent) 22%, transparent);
   }
+
+  .hl-wallet-card {
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--hl-card-shadow);
+    background-image: linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--hl-accent) 7%, transparent) 0%,
+      transparent 48%,
+      color-mix(in srgb, var(--hl-accent) 3%, transparent) 100%
+    );
+  }
+
+  .hl-wallet-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.04) 26%,
+      transparent 52%
+    );
+  }
+
+  .dark .hl-wallet-card::before {
+    background: linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0.08) 0%,
+      rgba(255, 255, 255, 0.015) 26%,
+      transparent 52%
+    );
+  }
+
+  .hl-wallet-fx {
+    background-image: linear-gradient(
+      145deg,
+      rgba(14, 165, 233, 0.1) 0%,
+      transparent 50%,
+      rgba(14, 165, 233, 0.04) 100%
+    );
+  }
+}
+
+@keyframes hl-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.hl-pop-in {
+  animation: hl-pop-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

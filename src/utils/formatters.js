@@ -200,21 +200,55 @@ export const calcCreditCardSummary = (card, allTxs = [], today = new Date()) => 
     }
   });
 
-  // 計算距離下次繳款日的天數
+  // 計算距離下次繳款日的天數與「結帳日 → 繳款日」週期進度
   let daysUntilPayment = null;
+  let nextPaymentLabel = null;
+  let cycleProgressPct;
+  const todayStart = new Date(y, m, d);
+  todayStart.setHours(0, 0, 0, 0);
+  const lastStmtStart = new Date(
+    lastStatementDate.getFullYear(),
+    lastStatementDate.getMonth(),
+    lastStatementDate.getDate()
+  );
+  lastStmtStart.setHours(0, 0, 0, 0);
+
   if (paymentDay) {
-    const todayStart = new Date(y, m, d);
-    todayStart.setHours(0, 0, 0, 0);
     const thisMonthPay = makeClampedDate(y, m, paymentDay);
     thisMonthPay.setHours(0, 0, 0, 0);
     const nextPay =
       thisMonthPay >= todayStart ? thisMonthPay : makeClampedDate(y, m + 1, paymentDay);
     nextPay.setHours(0, 0, 0, 0);
     daysUntilPayment = Math.ceil((nextPay - todayStart) / 86400000);
+    nextPaymentLabel = getLocalYYYYMMDD(nextPay).substring(5).replace('-', '/');
+
+    // 若上次結帳日在繳款日之前，以「上次結帳日 → 下次繳款日」計算進度；否則以「上月繳款日 → 下次繳款日」
+    const spanStart =
+      lastStmtStart < nextPay
+        ? lastStmtStart
+        : makeClampedDate(nextPay.getFullYear(), nextPay.getMonth() - 1, paymentDay);
+    spanStart.setHours(0, 0, 0, 0);
+    const totalSpan = Math.max(1, Math.round((nextPay - spanStart) / 86400000));
+    const elapsedSpan = Math.round((todayStart - spanStart) / 86400000);
+    cycleProgressPct = Math.min(100, Math.max(0, Math.round((elapsedSpan / totalSpan) * 100)));
+  } else {
+    const nextStmtStart = new Date(
+      nextStatementDate.getFullYear(),
+      nextStatementDate.getMonth(),
+      nextStatementDate.getDate()
+    );
+    nextStmtStart.setHours(0, 0, 0, 0);
+    const totalSpan = Math.max(1, Math.round((nextStmtStart - lastStmtStart) / 86400000));
+    const elapsedSpan = Math.round((todayStart - lastStmtStart) / 86400000);
+    cycleProgressPct = Math.min(100, Math.max(0, Math.round((elapsedSpan / totalSpan) * 100)));
   }
 
   return {
     statementKey: lastStatementStr,
+    lastStatementLabel: lastStatementStr.substring(5).replace('-', '/'),
+    nextStatementLabel: nextStatementStr.substring(5).replace('-', '/'),
+    nextPaymentLabel,
+    cycleProgressPct,
     billedRange: `${billedStartStr.substring(5).replace('-', '/')} ~ ${lastStatementStr.substring(5).replace('-', '/')}`,
     unbilledRange: `${unbilledStartStr.substring(5).replace('-', '/')} ~ ${nextStatementStr.substring(5).replace('-', '/')}`,
     billedAmount: Math.max(0, billedAmount),

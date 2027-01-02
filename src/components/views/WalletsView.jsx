@@ -290,15 +290,28 @@ const WalletsView = React.memo(
                     const isDueSoon =
                       summary.daysUntilPayment !== null && summary.daysUntilPayment <= 5;
 
+                    const isPaidThisCycle = card.lastPaidStatement === summary.statementKey;
+                    const progressColor = isPaidThisCycle
+                      ? '#10B981'
+                      : isDueSoon
+                        ? '#F43F5E'
+                        : t.accentHex;
+
                     return (
                       <div
                         key={card.id}
-                        className={`hl-card p-5 rounded-[1.85rem] border ${t.border} ${t.cardInner} relative overflow-hidden space-y-3.5 transition-all hover:-translate-y-0.5`}
+                        className={`hl-wallet-card p-5 rounded-[1.85rem] border ${t.border} ${t.cardInner} space-y-3.5 transition-all hover:-translate-y-0.5`}
                       >
                         <div
-                          className="absolute -top-10 -right-10 w-32 h-32 rounded-full blur-[36px] pointer-events-none"
+                          className="absolute top-0 left-6 right-6 h-[2px] rounded-full pointer-events-none opacity-75"
                           style={{
-                            background: isDueSoon ? 'rgba(244,63,94,0.12)' : `${t.accentHex}1F`
+                            background: `linear-gradient(to right, transparent, ${progressColor}, transparent)`
+                          }}
+                        />
+                        <div
+                          className="absolute -top-12 -right-12 w-36 h-36 rounded-full blur-[38px] pointer-events-none"
+                          style={{
+                            background: isDueSoon ? 'rgba(244,63,94,0.14)' : `${t.accentHex}24`
                           }}
                         />
                         <div className="flex justify-between items-center relative z-10 gap-2">
@@ -306,7 +319,7 @@ const WalletsView = React.memo(
                             <div
                               style={{
                                 backgroundColor: `${t.accentHex}1A`,
-                                boxShadow: `inset 0 0 0 1px ${t.accentHex}30`
+                                boxShadow: `inset 0 0 0 1px ${t.accentHex}33`
                               }}
                               className="w-11 h-11 rounded-[0.95rem] flex items-center justify-center text-2xl shrink-0"
                             >
@@ -336,7 +349,7 @@ const WalletsView = React.memo(
                               })()}
                             </div>
                           </div>
-                          {card.lastPaidStatement === summary.statementKey ? (
+                          {isPaidThisCycle ? (
                             <span className="shrink-0 text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 bg-emerald-500/15 text-emerald-500">
                               <Check className="w-3 h-3" /> 本期已結清
                             </span>
@@ -356,6 +369,38 @@ const WalletsView = React.memo(
                               </span>
                             )
                           )}
+                        </div>
+
+                        {/* 結帳日 → 繳款日 視覺週期進度條 */}
+                        <div className="relative z-10 space-y-1.5 pt-0.5">
+                          <div className={`flex justify-between items-center text-[10px] font-bold ${t.textM}`}>
+                            <span className="hl-num whitespace-nowrap">
+                              結帳 {summary.lastStatementLabel}
+                            </span>
+                            <span className="hl-num text-[9.5px] font-extrabold opacity-80">
+                              {isPaidThisCycle
+                                ? '本期已完成繳款'
+                                : `週期進度 ${summary.cycleProgressPct}%`}
+                            </span>
+                            <span className="hl-num whitespace-nowrap">
+                              {summary.nextPaymentLabel
+                                ? `繳款 ${summary.nextPaymentLabel}`
+                                : `結帳 ${summary.nextStatementLabel}`}
+                            </span>
+                          </div>
+                          <div
+                            className={`relative h-1.5 w-full rounded-full overflow-hidden ${
+                              ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'
+                            }`}
+                          >
+                            <div
+                              className="h-full rounded-full transition-all duration-700"
+                              style={{
+                                width: `${isPaidThisCycle ? 100 : summary.cycleProgressPct}%`,
+                                backgroundColor: progressColor
+                              }}
+                            />
+                          </div>
                         </div>
 
                         <div className="grid grid-cols-2 gap-2.5 relative z-10">
@@ -606,12 +651,19 @@ const WalletsView = React.memo(
                     }
                   : undefined;
 
+              const topAccent = a.isUntouchable ? '#10B981' : t.accentHex;
               return (
                 <div
                   key={a.id}
-                  className={`hl-card p-4 rounded-[1.65rem] ${t.cardInner} border ${t.border} relative flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 group`}
+                  className={`hl-wallet-card p-4 rounded-[1.65rem] ${t.cardInner} border ${t.border} flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 group`}
                 >
-                  <div className="flex items-center gap-2.5 mb-3">
+                  <div
+                    className="absolute top-0 left-5 right-5 h-[2px] rounded-full pointer-events-none opacity-65"
+                    style={{
+                      background: `linear-gradient(to right, transparent, ${topAccent}, transparent)`
+                    }}
+                  />
+                  <div className="flex items-center gap-2.5 mb-3 relative z-10">
                     <div
                       className={`w-10 h-10 rounded-[0.85rem] flex items-center justify-center text-2xl shrink-0 ${tileClass}`}
                       style={tileStyle}
@@ -621,7 +673,7 @@ const WalletsView = React.memo(
                     <div className="flex-1 min-w-0">
                       <span className="font-extrabold text-sm truncate block">{a.name}</span>
                       {a.isCredit && (a.billingDay || a.paymentDay) ? (
-                        <span className="text-[9px] font-bold text-indigo-500 dark:text-indigo-400 flex items-center gap-0.5 mt-0.5">
+                        <span className={`text-[9px] font-bold ${t.primaryText} flex items-center gap-0.5 mt-0.5`}>
                           <CreditCard className="w-2.5 h-2.5" />
                           {a.billingDay ? `結${a.billingDay}` : ''} {a.paymentDay ? `繳${a.paymentDay}` : ''}
                         </span>
@@ -633,7 +685,7 @@ const WalletsView = React.memo(
                     </div>
                   </div>
 
-                  <div className={`text-xl font-black tracking-tight mb-1 truncate ${bal < 0 ? 'text-rose-500' : t.text}`}>
+                  <div className={`hl-num relative z-10 text-xl font-black tracking-tight mb-1 truncate ${bal < 0 ? 'text-rose-500' : t.text}`}>
                     {maskAmount(`${bal < 0 ? '−' : ''}$${Math.abs(bal).toLocaleString()}`, isPrivacy)}
                   </div>
 
@@ -754,11 +806,17 @@ const WalletsView = React.memo(
                   <div
                     key={item.code}
                     onClick={() => updateUi({ modal: 'fx_reserve', selectedItem: { code: item.code } })}
-                    className={`hl-card p-4 sm:p-5 rounded-[1.85rem] border ${t.border} ${t.cardInner} relative overflow-hidden space-y-3 cursor-pointer hover:-translate-y-0.5 transition-all active:scale-[0.99]`}
+                    className={`hl-wallet-card hl-wallet-fx p-4 sm:p-5 rounded-[1.85rem] border ${t.border} ${t.cardInner} space-y-3 cursor-pointer hover:-translate-y-0.5 transition-all active:scale-[0.99]`}
                   >
                     <div
+                      className="absolute top-0 left-6 right-6 h-[2px] rounded-full pointer-events-none opacity-75"
+                      style={{
+                        background: 'linear-gradient(to right, transparent, #0EA5E9, transparent)'
+                      }}
+                    />
+                    <div
                       className={`absolute -top-10 -right-10 w-28 h-28 rounded-full blur-[34px] pointer-events-none ${
-                        ui.isDark ? 'bg-[#0EA5E9]/10' : 'bg-[#0EA5E9]/10'
+                        ui.isDark ? 'bg-[#0EA5E9]/12' : 'bg-[#0EA5E9]/12'
                       }`}
                     />
                     <div className="flex items-center justify-between gap-2 relative z-10">

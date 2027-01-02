@@ -30,6 +30,8 @@ const SettingsForm = React.memo(
     onCategoryBudgets,
     onBackup,
     onTrash,
+    onPreviewTheme,
+    onPreviewFontSize,
     showToast,
     autoUpdate,
     t
@@ -195,7 +197,15 @@ const SettingsForm = React.memo(
           <p className={`text-[11px] font-extrabold tracking-widest uppercase ${t.textM} px-2`}>外觀與預算核心</p>
           <div className={`hl-card rounded-[1.65rem] border ${t.border} ${t.cardInner} overflow-hidden flex flex-col`}>
             <div className={`px-4 py-3.5 border-b ${t.border} space-y-2.5`}>
-              <span className={`font-bold text-sm ${t.text} block`}>精品主題色盤</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className={`font-bold text-sm ${t.text}`}>精品主題色盤</span>
+                {((s.themePalette || 'milktea') !== (settings.themePalette || 'milktea') ||
+                  (s.uiFontSize || 'md') !== (settings.uiFontSize || 'md')) && (
+                  <span className={`text-[10px] font-black px-2 py-0.5 rounded-full hl-accent-pill ${t.primaryText}`}>
+                    即時預覽中 · 記得儲存
+                  </span>
+                )}
+              </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {THEME_PALETTES.map((pal) => {
                   const active = (s.themePalette || 'milktea') === pal.id;
@@ -204,7 +214,10 @@ const SettingsForm = React.memo(
                     <button
                       key={pal.id}
                       type="button"
-                      onClick={() => setS({ ...s, themePalette: pal.id })}
+                      onClick={() => {
+                        setS({ ...s, themePalette: pal.id });
+                        if (onPreviewTheme) onPreviewTheme(pal.id);
+                      }}
                       className={`px-3 py-2 rounded-xl border flex items-center gap-2 transition-all active:scale-95 ${
                         active
                           ? `border-transparent ${t.primary} ${t.primaryBtnText} shadow-sm`
@@ -230,7 +243,11 @@ const SettingsForm = React.memo(
                   return (
                     <button
                       key={k}
-                      onClick={() => setS({ ...s, uiFontSize: k })}
+                      type="button"
+                      onClick={() => {
+                        setS({ ...s, uiFontSize: k });
+                        if (onPreviewFontSize) onPreviewFontSize(k);
+                      }}
                       className={`px-3 py-1.5 text-xs font-extrabold rounded-lg transition-all ${
                         s.uiFontSize === k ? `${t.cardInner} shadow-sm ${t.primaryText}` : t.textM
                       }`}

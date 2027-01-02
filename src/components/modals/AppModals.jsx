@@ -1,4 +1,4 @@
-import React, { useState, useMemo, Suspense, lazy } from 'react';
+import React, { useState, useMemo, useRef, useEffect, Suspense, lazy } from 'react';
 import {
   X,
   Trash2,
@@ -21,6 +21,7 @@ import {
   getLocalHHmm,
   resolveEffectiveTravelCurrencies
 } from '../../utils/formatters';
+import { hapticTap } from '../../utils/haptics';
 import {
   getCol,
   getDocRef,
@@ -140,6 +141,15 @@ const AppModals = React.memo(
     t
   }) => {
     const [newGlobalTag, setNewGlobalTag] = useState('');
+    const [dragY, setDragY] = useState(0);
+    const [isDragging, setIsDragging] = useState(false);
+    const dragStartRef = useRef({ y: 0, time: 0, active: false });
+
+    useEffect(() => {
+      setDragY(0);
+      setIsDragging(false);
+      dragStartRef.current.active = false;
+    }, [ui.modal]);
 
     const effectiveTravelCurrencies = useMemo(
       () =>
@@ -150,6 +160,38 @@ const AppModals = React.memo(
     );
 
     if (!ui.modal) return null;
+
+    const handleDragStart = (clientY) => {
+      dragStartRef.current = { y: clientY, time: Date.now(), active: true };
+      setIsDragging(true);
+    };
+
+    const handleDragMove = (clientY) => {
+      if (!dragStartRef.current.active) return;
+      const delta = clientY - dragStartRef.current.y;
+      if (delta <= 0) {
+        setDragY(Math.max(-14, delta * 0.15));
+      } else {
+        setDragY(delta);
+      }
+    };
+
+    const handleDragEnd = () => {
+      if (!dragStartRef.current.active) return;
+      dragStartRef.current.active = false;
+      setIsDragging(false);
+      const elapsed = Math.max(1, Date.now() - dragStartRef.current.time);
+      const velocity = dragY / elapsed;
+      if (dragY > 110 || (dragY > 45 && velocity > 0.45)) {
+        hapticTap();
+        setDragY(0);
+        updateUi({ modal: null, selectedTx: null });
+      } else {
+        setDragY(0);
+      }
+    };
+
+    const backdropAlpha = dragY > 0 ? Math.max(0.15, 0.55 * (1 - dragY / 420)) : 0.55;
 
     const {
       activeAccounts,
@@ -169,40 +211,67 @@ const AppModals = React.memo(
         onClick={(e) => {
           if (e.target === e.currentTarget) updateUi({ modal: null, selectedTx: null });
         }}
-        className="fixed inset-0 z-[50] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm animate-in fade-in duration-300"
+        style={{ backgroundColor: `rgba(0, 0, 0, ${backdropAlpha.toFixed(3)})` }}
+        className="fixed inset-0 z-[50] flex items-end sm:items-center justify-center backdrop-blur-sm animate-in fade-in duration-300"
       >
         <div
           style={{
             boxShadow: ui.isDark
               ? '0 1px 0 rgba(255,255,255,0.08) inset, 0 -20px 60px -15px rgba(0,0,0,0.6)'
-              : '0 1px 0 rgba(255,255,255,0.9) inset, 0 -20px 55px -15px rgba(32,26,20,0.28)'
+              : '0 1px 0 rgba(255,255,255,0.9) inset, 0 -20px 55px -15px rgba(32,26,20,0.28)',
+            transform: dragY !== 0 ? `translateY(${dragY}px)` : undefined,
+            transition: isDragging
+              ? 'none'
+              : 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)'
           }}
           className={`hl-sheet w-full max-w-md md:max-w-xl ${t.cardInner} rounded-t-[2rem] sm:rounded-[2rem] flex flex-col overflow-hidden mt-10 sm:mt-0 h-[92vh] sm:h-auto sm:max-h-[92vh] border ${t.border}`}
         >
-          <div className="sm:hidden flex justify-center pt-2.5">
-            <div className={`w-10 h-1.5 rounded-full ${ui.isDark ? 'bg-white/15' : 'bg-stone-300'}`} />
-          </div>
-          <div className="flex justify-between items-center shrink-0 px-6 pt-4 sm:pt-6 pb-4">
-            <h3 className="font-black text-xl sm:text-2xl flex items-center gap-2 tracking-tight">
-              {ui.modal === 'settings' && <Settings className={`w-6 h-6 ${t.textM}`} />}
-              {ui.modal === 'barcode' && <Barcode className={`w-6 h-6 ${t.textM}`} />}
-              {ui.modal === 'notify' && <Bell className={`w-6 h-6 ${t.textM}`} />}
-              {ui.modal === 'categories' && <List className={`w-6 h-6 ${t.textM}`} />}
-              {ui.modal === 'category_budgets' && <Target className="w-6 h-6 text-rose-500" />}
-              {ui.modal === 'backup' && <Database className="w-6 h-6 text-sky-500" />}
-              {ui.modal === 'trash' && <ArchiveRestore className={`w-6 h-6 ${t.textM}`} />}
-              {ui.modal === 'saving' && <Coins className={`w-6 h-6 ${t.textM}`} />}
-              {ui.modal === 'fx_reserve' && <Globe className="w-6 h-6 text-[#0EA5E9]" />}
-              {ui.modal === 'card_settle' && <CreditCard className="w-6 h-6 text-indigo-500" />}
-              {getModalTitle(ui)}
-            </h3>
-            <button
-              onClick={() => updateUi({ modal: null, selectedTx: null })}
-              aria-label="關閉"
-              className={`p-2 ${t.bg} border ${t.border} rounded-full active:scale-90 transition-all hover:text-rose-500 hover:rotate-90 duration-200`}
-            >
-              <X className={`w-5 h-5 ${t.textM}`} />
-            </button>
+          <div
+            onPointerDown={(e) => {
+              if (e.button !== 0 && e.pointerType === 'mouse') return;
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+              handleDragStart(e.clientY);
+            }}
+            onPointerMove={(e) => {
+              if (dragStartRef.current.active) handleDragMove(e.clientY);
+            }}
+            onPointerUp={handleDragEnd}
+            onPointerCancel={handleDragEnd}
+            className="touch-none select-none cursor-grab active:cursor-grabbing shrink-0"
+          >
+            <div className="flex justify-center pt-2.5 pb-0.5">
+              <div
+                className={`w-10 h-1.5 rounded-full transition-all ${
+                  isDragging
+                    ? 'w-12 opacity-80'
+                    : ''
+                } ${ui.isDark ? 'bg-white/20' : 'bg-stone-300'}`}
+              />
+            </div>
+            <div className="flex justify-between items-center px-6 pt-3 sm:pt-4 pb-4">
+              <h3 className="font-black text-xl sm:text-2xl flex items-center gap-2 tracking-tight">
+                {ui.modal === 'settings' && <Settings className={`w-6 h-6 ${t.textM}`} />}
+                {ui.modal === 'barcode' && <Barcode className={`w-6 h-6 ${t.textM}`} />}
+                {ui.modal === 'notify' && <Bell className={`w-6 h-6 ${t.textM}`} />}
+                {ui.modal === 'categories' && <List className={`w-6 h-6 ${t.textM}`} />}
+                {ui.modal === 'category_budgets' && <Target className="w-6 h-6 text-rose-500" />}
+                {ui.modal === 'backup' && <Database className="w-6 h-6 text-sky-500" />}
+                {ui.modal === 'trash' && <ArchiveRestore className={`w-6 h-6 ${t.textM}`} />}
+                {ui.modal === 'saving' && <Coins className={`w-6 h-6 ${t.textM}`} />}
+                {ui.modal === 'fx_reserve' && <Globe className="w-6 h-6 text-[#0EA5E9]" />}
+                {ui.modal === 'card_settle' && <CreditCard className={`w-6 h-6 ${t.primaryText}`} />}
+                {getModalTitle(ui)}
+              </h3>
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => updateUi({ modal: null, selectedTx: null })}
+                aria-label="關閉"
+                className={`p-2 ${t.bg} border ${t.border} rounded-full active:scale-90 transition-all hover:text-rose-500 hover:rotate-90 duration-200`}
+              >
+                <X className={`w-5 h-5 ${t.textM}`} />
+              </button>
+            </div>
           </div>
 
           <div className="flex-1 overflow-hidden flex flex-col">
@@ -346,6 +415,8 @@ const AppModals = React.memo(
                       onCategoryBudgets={() => updateUi({ modal: 'category_budgets' })}
                       onBackup={() => updateUi({ modal: 'backup' })}
                       onTrash={() => updateUi({ modal: 'trash' })}
+                      onPreviewTheme={(palette) => updateUi({ previewThemePalette: palette })}
+                      onPreviewFontSize={(size) => updateUi({ previewFontSize: size })}
                       showToast={showToast}
                       autoUpdate={autoUpdate}
                       t={t}

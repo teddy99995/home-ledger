@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
@@ -9,7 +9,9 @@ import {
   Home,
   Wallet,
   Target,
-  AlertTriangle
+  AlertTriangle,
+  Minimize2,
+  Maximize2
 } from 'lucide-react';
 import { CURRENCY_COUNTRY_CODE, getCurrencyName, getCurrencyUnitName } from '../../../config/constants';
 import { calcPercentChange, maskAmount, resolveEffectiveTravelCurrencies } from '../../../utils/formatters';
@@ -33,15 +35,35 @@ const HomeDashboard = React.memo(
     t
   }) => {
     const isPrivacy = Boolean(ui.isPrivacy);
+    const isCompactHome = Boolean(ui.isCompactHome);
+    const swipeRef = useRef({ x: 0, y: 0, active: false });
     const now = new Date();
     const isCurrentMonth =
       ui.date.getFullYear() === now.getFullYear() && ui.date.getMonth() === now.getMonth();
     const mAmt = (val) => maskAmount(`$${val}`, isPrivacy);
 
+    const handleMonthTouchStart = (e) => {
+      if (settings.travelMode || !e.touches?.[0]) return;
+      swipeRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, active: true };
+    };
+    const handleMonthTouchEnd = (e) => {
+      if (!swipeRef.current.active || settings.travelMode || !e.changedTouches?.[0]) return;
+      swipeRef.current.active = false;
+      const dx = e.changedTouches[0].clientX - swipeRef.current.x;
+      const dy = e.changedTouches[0].clientY - swipeRef.current.y;
+      if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        hapticTap();
+        const deltaMonth = dx < 0 ? 1 : -1;
+        updateUi({ date: new Date(ui.date.getFullYear(), ui.date.getMonth() + deltaMonth, 1) });
+      }
+    };
+
     return (
       <div className="w-full md:w-[37%] lg:w-[35%] md:min-w-[290px] flex flex-col gap-4 shrink-0">
-        {/* 日期標題（日常模式：快切上/下月；旅行模式：旅程名稱與結束旅程） */}
+        {/* 日期標題（日常模式：快切上/下月 + 左右滑動換月；旅行模式：旅程名稱與結束旅程） */}
         <div
+          onTouchStart={handleMonthTouchStart}
+          onTouchEnd={handleMonthTouchEnd}
           className={`hl-card px-4 py-3 rounded-[1.5rem] border ${t.border} ${t.cardInner} relative overflow-hidden`}
         >
           {settings.travelMode ? (
@@ -125,7 +147,7 @@ const HomeDashboard = React.memo(
           )}
         </div>
 
-        {/* 旗艦收支總覽卡（整合實際餘額 + 總收入 + 總支出） */}
+        {/* 旗艦收支總覽卡（整合實際餘額 + 總收入 + 總支出 + 左右滑動換月 + 極簡專注切換） */}
         {!settings.travelMode &&
           (() => {
             const net = hStats.inc - hStats.exp;
@@ -137,6 +159,8 @@ const HomeDashboard = React.memo(
 
             return (
               <div
+                onTouchStart={handleMonthTouchStart}
+                onTouchEnd={handleMonthTouchEnd}
                 className={`hl-hero relative overflow-hidden p-5 sm:p-6 rounded-[2rem] border ${t.border} ${t.cardInner}`}
               >
                 <div
@@ -150,17 +174,39 @@ const HomeDashboard = React.memo(
                     <span className={`text-[11px] font-extrabold tracking-widest uppercase ${t.textM}`}>
                       實際餘額
                     </span>
-                    {savingRate !== null && (
-                      <span
-                        className={`text-[10px] font-black px-2.5 py-0.5 rounded-full hl-num shrink-0 ${
-                          savingRate >= 0
-                            ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
-                            : 'bg-rose-500/12 text-rose-500'
-                        }`}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {savingRate !== null && (
+                        <span
+                          className={`text-[10px] font-black px-2.5 py-0.5 rounded-full hl-num shrink-0 ${
+                            savingRate >= 0
+                              ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-rose-500/12 text-rose-500'
+                          }`}
+                        >
+                          儲蓄率 {savingRate}%
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticTap();
+                          updateUi({ isCompactHome: !isCompactHome });
+                        }}
+                        aria-label={isCompactHome ? '展開完整儀表板' : '切換極簡專注視圖'}
+                        title={isCompactHome ? '展開完整預算卡片' : '切換極簡專注視圖'}
+                        className={`inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${t.border} ${t.bg} ${t.textM} ${t.hoverPrimaryText} active:scale-95 transition-all`}
                       >
-                        儲蓄率 {savingRate}%
-                      </span>
-                    )}
+                        {isCompactHome ? (
+                          <>
+                            <Maximize2 className="w-2.5 h-2.5" /> 展開
+                          </>
+                        ) : (
+                          <>
+                            <Minimize2 className="w-2.5 h-2.5" /> 極簡
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
                   <h2
                     className={`hl-num text-[2.6rem] sm:text-[3.1rem] leading-none font-black tracking-tighter whitespace-nowrap ${
@@ -247,6 +293,25 @@ const HomeDashboard = React.memo(
                     </div>
                   </div>
                 </div>
+
+                {isCompactHome && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      hapticTap();
+                      updateUi({ isCompactHome: false });
+                    }}
+                    className={`relative z-10 w-full mt-3 pt-3 border-t border-dashed ${t.border} flex items-center justify-between text-[11px] font-bold ${t.textM} hover:opacity-85 transition-opacity`}
+                  >
+                    <span className="hl-num">
+                      建議日均安全額度{' '}
+                      <strong className="text-emerald-600 dark:text-emerald-400 font-black">
+                        {mAmt(fourSteps.safeDailySpend.toLocaleString())}
+                      </strong>
+                    </span>
+                    <span className={`font-black ${t.primaryText}`}>展開預算 ▾</span>
+                  </button>
+                )}
               </div>
             );
           })()}
@@ -546,7 +611,7 @@ const HomeDashboard = React.memo(
           })()}
 
         {/* 單層建築感預算配置卡（消除多層嵌套卡片與紫色衝突） */}
-        {!settings.travelMode && (
+        {!settings.travelMode && !isCompactHome && (
           <div className={`hl-card rounded-[1.85rem] border ${t.border} ${t.cardInner} overflow-hidden`}>
             <div className={`px-5 py-3.5 border-b ${t.border} flex items-center justify-between gap-2`}>
               <span className={`text-[11px] font-extrabold tracking-widest uppercase ${t.textM}`}>
@@ -697,7 +762,7 @@ const HomeDashboard = React.memo(
         )}
 
         {/* 分類預算進度卡片（有設定時顯示） */}
-        {!settings.travelMode && categoryBudgetItems.length > 0 && (
+        {!settings.travelMode && !isCompactHome && categoryBudgetItems.length > 0 && (
           <div className={`hl-card p-5 rounded-[1.85rem] border ${t.border} ${t.cardInner} space-y-3`}>
             <div className="flex justify-between items-center">
               <h3 className={`font-black text-sm flex items-center gap-1.5 ${t.text}`}>
