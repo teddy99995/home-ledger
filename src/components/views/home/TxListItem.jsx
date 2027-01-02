@@ -45,10 +45,14 @@ const TxListItem = React.memo(
         onTouchStart={(e) => {
           if (batchMode) return;
           const touch = e.touches[0];
+          if (touch.clientX <= 24 && !isSwiped) {
+            touchStartRef.current = { x: -1, y: -1 };
+            return;
+          }
           touchStartRef.current = { x: touch.clientX, y: touch.clientY };
         }}
         onTouchEnd={(e) => {
-          if (batchMode) return;
+          if (batchMode || touchStartRef.current.x < 0) return;
           const touch = e.changedTouches[0];
           const dx = touch.clientX - touchStartRef.current.x;
           const dy = touch.clientY - touchStartRef.current.y;

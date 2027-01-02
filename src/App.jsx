@@ -16,7 +16,8 @@ import {
   EyeOff,
   Mic,
   Calculator,
-  Share2
+  Share2,
+  ChevronLeft
 } from 'lucide-react';
 import { getTheme } from './config/constants';
 import { getLocalYYYYMM, getLocalYYYYMMDD } from './utils/formatters';
@@ -32,6 +33,7 @@ import {
 import { hasGeminiKey, generateFinancialAdvice, askFinancialAssistant } from './services/ai';
 
 import { useAutoUpdate } from './hooks/useAutoUpdate';
+import { useBackNavigation } from './hooks/useBackNavigation';
 import { useLedgerData } from './hooks/useLedgerData';
 import { useLedgerStats } from './hooks/useLedgerStats';
 import { useLedgerActions } from './hooks/useLedgerActions';
@@ -191,23 +193,26 @@ export default function App() {
     };
   }, [showToast]);
 
-  // Escape 快速關閉 Modal & 清除 PWA 捷徑參數 & 鎖定背景滾動
-  useEffect(() => {
-    if (window.location.search.includes('action=')) {
-      window.history.replaceState({}, '', window.location.pathname);
-    }
-  }, []);
+  // 側滑返回上一頁導覽（Android popstate + iOS/iPadOS 左側邊緣滑動 + 首頁二次返回防護）
+  const { edgeSwipeProgress } = useBackNavigation({
+    ui,
+    updateUi,
+    fabMenuOpen,
+    setFabMenuOpen,
+    showToast
+  });
 
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         if (ui.confirm) updateUi({ confirm: null });
+        else if (fabMenuOpen) setFabMenuOpen(false);
         else if (ui.modal) updateUi({ modal: null, selectedTx: null });
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [ui.confirm, ui.modal, updateUi]);
+  }, [ui.confirm, fabMenuOpen, ui.modal, updateUi]);
 
   useEffect(() => {
     document.body.style.overflow = ui.modal || ui.confirm ? 'hidden' : '';
@@ -490,6 +495,23 @@ export default function App() {
             onDismiss={autoUpdate.dismissUpdate}
             t={t}
           />
+          {edgeSwipeProgress > 0.12 && (
+            <div
+              aria-hidden="true"
+              style={{
+                opacity: Math.min(1, edgeSwipeProgress * 1.15),
+                transform: `translate(${Math.round(edgeSwipeProgress * 18) - 8}px, -50%) scale(${0.86 + edgeSwipeProgress * 0.14})`
+              }}
+              className={`fixed left-2 top-1/2 z-[110] pointer-events-none flex items-center gap-0.5 pl-2 pr-3 py-2 rounded-full border shadow-xl backdrop-blur-xl transition-colors duration-150 ${
+                edgeSwipeProgress >= 0.85
+                  ? `${t.primary} ${t.primaryBtnText} border-transparent`
+                  : `${t.cardInner} ${t.border} ${t.text}`
+              }`}
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span className="text-[11px] font-black whitespace-nowrap">返回</span>
+            </div>
+          )}
 
           {/* 頂部 Header */}
           <header

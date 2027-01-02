@@ -43,7 +43,7 @@ const HomeDashboard = React.memo(
     const mAmt = (val) => maskAmount(`$${val}`, isPrivacy);
 
     const handleMonthTouchStart = (e) => {
-      if (settings.travelMode || !e.touches?.[0]) return;
+      if (settings.travelMode || !e.touches?.[0] || e.touches[0].clientX <= 28) return;
       swipeRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, active: true };
     };
     const handleMonthTouchEnd = (e) => {
