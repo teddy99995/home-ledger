@@ -1064,19 +1064,26 @@ export default function App() {
       <style
         dangerouslySetInnerHTML={{
           __html: `
-        :root { font-size: ${rootFontSize} !important; color-scheme: ${ui.isDark ? 'dark' : 'light'}; }
+        :root {
+          font-size: ${rootFontSize} !important;
+          color-scheme: ${ui.isDark ? 'dark' : 'light'};
+          --hl-bg: ${t.bgHex};
+          --hl-surface: ${t.cardHex};
+          --hl-border: ${t.borderHex};
+          --hl-accent: ${t.accentHex};
+          --hl-card-shadow: ${ui.isDark ? '0 1px 0 rgba(255,255,255,0.045) inset, 0 8px 22px -12px rgba(0,0,0,0.58)' : '0 1px 2px rgba(32,26,20,0.035), 0 8px 22px -14px rgba(32,26,20,0.12)'};
+          --hl-hero-shadow: ${ui.isDark ? '0 1px 0 rgba(255,255,255,0.06) inset, 0 18px 40px -18px rgba(0,0,0,0.72)' : '0 1px 2px rgba(32,26,20,0.04), 0 18px 36px -18px rgba(32,26,20,0.16)'};
+          --hl-dock-shadow: ${ui.isDark ? '0 1px 0 rgba(255,255,255,0.08) inset, 0 22px 44px -14px rgba(0,0,0,0.78)' : '0 1px 0 rgba(255,255,255,0.9) inset, 0 20px 40px -14px rgba(32,26,20,0.18)'};
+        }
         .pb-safe { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
         .pt-safe { padding-top: calc(1rem + env(safe-area-inset-top)); }
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         body {
-          background-color: ${t.bgHex};
-          ${
-            !ui.isDark && !settings.travelMode
-              ? 'background-image: radial-gradient(rgba(160,150,140,0.22) 1.25px, transparent 1.25px); background-size: 20px 20px;'
-              : ''
-          }
-          margin: 0; padding: 0; transition: background-color 0.5s ease;
+          background-color: var(--hl-bg);
+          background-image: radial-gradient(ellipse 90% 340px at 50% -40px, color-mix(in srgb, var(--hl-accent) ${ui.isDark ? '9%' : '8%'}, transparent), transparent 72%);
+          background-repeat: no-repeat;
+          margin: 0; padding: 0; transition: background-color 0.45s ease;
           font-family: "Plus Jakarta Sans", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif;
           -webkit-font-smoothing: antialiased;
           -moz-osx-font-smoothing: grayscale;
@@ -1100,11 +1107,8 @@ export default function App() {
         input[type=date]::-webkit-calendar-picker-indicator:hover { opacity: 1; background: ${ui.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)'}; }
         @keyframes hl-sheet-up { from { transform: translateY(32px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
         @keyframes hl-fade-up { from { transform: translateY(8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-        @keyframes hl-glow { 0%, 100% { opacity: 0.35; transform: scale(1); } 50% { opacity: 0.6; transform: scale(1.12); } }
-        .hl-sheet { animation: hl-sheet-up 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
-        .hl-fade-up { animation: hl-fade-up 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
-        .hl-glow { animation: hl-glow 2.8s ease-in-out infinite; }
-        .hl-card { box-shadow: ${ui.isDark ? '0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px -12px rgba(0,0,0,0.6)' : '0 1px 2px rgba(63,51,40,0.04), 0 8px 24px -14px rgba(63,51,40,0.18)'}; }
+        .hl-sheet { animation: hl-sheet-up 0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .hl-fade-up { animation: hl-fade-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
         @media (prefers-reduced-motion: reduce) {
           *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
         }
@@ -1119,7 +1123,11 @@ export default function App() {
         className={`min-h-[100dvh] w-full flex justify-center ${t.bg} transition-colors duration-500 overflow-x-hidden font-sans`}
       >
         <div
-          className={`w-full max-w-md md:max-w-5xl lg:max-w-6xl mx-auto ${t.text} relative flex flex-col min-h-[100dvh] ${t.cardInner} md:border-x shadow-2xl ${t.border}`}
+          className={`w-full max-w-md md:max-w-5xl lg:max-w-6xl mx-auto ${t.text} relative flex flex-col min-h-[100dvh] ${t.bg} md:border-x shadow-2xl ${t.border}`}
+          style={{
+            backgroundImage: `radial-gradient(ellipse 85% 280px at 50% -20px, ${t.accentHex}${ui.isDark ? '14' : '12'}, transparent 72%)`,
+            backgroundRepeat: 'no-repeat'
+          }}
         >
           <ConfirmModal confirm={ui.confirm} updateUi={updateUi} t={t} />
           <Toast toast={ui.toast} t={t} />
@@ -1133,29 +1141,24 @@ export default function App() {
 
           {/* 頂部 Header */}
           <header
-            className={`sticky top-0 px-3 sm:px-6 pt-safe pb-3.5 flex justify-between items-center gap-2 z-30 transition-all ${
-              ui.isDark
-                ? settings.travelMode
-                  ? 'bg-gradient-to-b from-[#0E1522]/95 to-[#0E1522]/80 border-b border-[#38BDF8]/15 shadow-[0_4px_30px_rgba(0,0,0,0.5)]'
-                  : 'bg-gradient-to-b from-[#14171F]/95 to-[#14171F]/80 border-b border-white/5 shadow-[0_4px_30px_rgba(0,0,0,0.5)]'
-                : settings.travelMode
-                  ? 'bg-gradient-to-b from-[#F0F7FC]/95 to-[#F0F7FC]/85 border-b border-[#D5E8F6]/80 shadow-[0_4px_30px_rgba(2,132,199,0.06)]'
-                  : 'bg-gradient-to-b from-white/95 to-white/80 border-b border-white/50 shadow-[0_4px_30px_rgba(0,0,0,0.03)]'
-            } backdrop-blur-2xl`}
+            className={`sticky top-0 px-3 sm:px-6 pt-safe pb-3 flex justify-between items-center gap-2 z-30 transition-all hl-glass-header border-b ${t.border}`}
           >
-            {!ui.isDark && (
-              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-[#E3B59B]/30 to-transparent" />
-            )}
+            <div
+              className="absolute top-0 left-0 right-0 h-[1px] pointer-events-none"
+              style={{
+                background: `linear-gradient(to right, transparent, color-mix(in srgb, var(--hl-accent) 25%, transparent), transparent)`
+              }}
+            />
 
-            <div className="flex gap-1 sm:gap-2.5 shrink-0 sm:w-44 relative z-10">
+            <div className="flex gap-1.5 sm:gap-2 shrink-0 sm:w-44 relative z-10">
               <button
                 onClick={() => updateUi({ isDark: !ui.isDark })}
                 aria-label="切換深淺色主題"
-                className={`p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border ${t.border} ${
-                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
-                } active:scale-90 transition-all duration-200`}
+                className={`p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border ${t.border} ${
+                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:bg-white/[0.08]' : 'bg-white/90 shadow-sm text-stone-500'
+                } ${t.hoverPrimaryText} active:scale-90 transition-all duration-200`}
               >
-                {ui.isDark ? <Sun className="w-[17px] h-[17px] sm:w-5 sm:h-5" /> : <Moon className="w-[17px] h-[17px] sm:w-5 sm:h-5" />}
+                {ui.isDark ? <Sun className="w-[17px] h-[17px] sm:w-[19px] sm:h-[19px]" /> : <Moon className="w-[17px] h-[17px] sm:w-[19px] sm:h-[19px]" />}
               </button>
               <button
                 onClick={() => {
@@ -1164,38 +1167,38 @@ export default function App() {
                 }}
                 aria-label={ui.isPrivacy ? '關閉隱私模式' : '開啟隱私模式'}
                 title={ui.isPrivacy ? '關閉隱私模式（顯示金額）' : '開啟隱私模式（隱藏金額）'}
-                className={`p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border ${
+                className={`p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border ${
                   ui.isPrivacy
                     ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-sm`
                     : `${t.border} ${
-                        ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
-                      }`
+                        ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:bg-white/[0.08]' : 'bg-white/90 shadow-sm text-stone-500'
+                      } ${t.hoverPrimaryText}`
                 } active:scale-90 transition-all duration-200`}
               >
                 {ui.isPrivacy ? (
-                  <EyeOff className="w-[17px] h-[17px] sm:w-5 sm:h-5" />
+                  <EyeOff className="w-[17px] h-[17px] sm:w-[19px] sm:h-[19px]" />
                 ) : (
-                  <Eye className="w-[17px] h-[17px] sm:w-5 sm:h-5" />
+                  <Eye className="w-[17px] h-[17px] sm:w-[19px] sm:h-[19px]" />
                 )}
               </button>
               <button
                 onClick={() => updateUi({ modal: 'settings' })}
                 aria-label="系統設定"
-                className={`p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border ${t.border} ${
-                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
-                } active:scale-90 transition-all duration-200`}
+                className={`p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border ${t.border} ${
+                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:bg-white/[0.08]' : 'bg-white/90 shadow-sm text-stone-500'
+                } ${t.hoverPrimaryText} active:scale-90 transition-all duration-200`}
               >
-                <Settings className="w-[17px] h-[17px] sm:w-5 sm:h-5" />
+                <Settings className="w-[17px] h-[17px] sm:w-[19px] sm:h-[19px]" />
               </button>
             </div>
 
             <div className="flex-1 min-w-0 text-center relative z-10 flex flex-col items-center">
-              <h1 className="text-[14px] sm:text-xl font-black tracking-tight sm:tracking-wider flex items-center justify-center gap-1 whitespace-nowrap">
-                {settings.travelMode && <Plane className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#0EA5E9] shrink-0" />}
+              <h1 className="text-[14px] sm:text-lg font-black tracking-tight sm:tracking-wide flex items-center justify-center gap-1 whitespace-nowrap">
+                {settings.travelMode && <Plane className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#0EA5E9] shrink-0" />}
                 <span>Home Ledger</span>
-                {!settings.travelMode && <span className="text-rose-500 animate-pulse text-xs sm:text-base">♡</span>}
+                {!settings.travelMode && <span className={`text-xs sm:text-sm ${t.primaryText}`}>♡</span>}
               </h1>
-              <div className="mt-0.5 flex items-center justify-center gap-1">
+              <div className="mt-0.5 flex items-center justify-center gap-1.5">
                 <span className={`text-[10px] font-bold ${t.textM}`}>{greeting}</span>
                 <NetworkStatusBadge
                   isOnline={isOnline}
@@ -1205,38 +1208,37 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex gap-1 sm:gap-2.5 shrink-0 sm:w-44 justify-end relative z-10">
+            <div className="flex gap-1.5 sm:gap-2 shrink-0 sm:w-44 justify-end relative z-10">
               {settings.travelMode && (
                 <button
                   onClick={() => updateUi({ modal: 'fx_calc' })}
                   aria-label="外匯計算機"
-                  className="p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border border-[#0EA5E9]/30 bg-[#0EA5E9]/10 text-[#0EA5E9] active:scale-90 shadow-sm hover:shadow-md transition-all"
+                  className="p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border border-[#0EA5E9]/30 bg-[#0EA5E9]/10 text-[#0EA5E9] active:scale-90 shadow-sm transition-all"
                 >
-                  <ArrowRightLeft className="w-[17px] h-[17px] sm:w-5 sm:h-5" />
+                  <ArrowRightLeft className="w-[17px] h-[17px] sm:w-[19px] sm:h-[19px]" />
                 </button>
               )}
               <button
                 onClick={() => updateUi({ modal: 'barcode' })}
                 aria-label="發票載具"
-                className={`p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border ${t.border} ${
-                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
-                } active:scale-90 transition-all duration-200`}
+                className={`p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border ${t.border} ${
+                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:bg-white/[0.08]' : 'bg-white/90 shadow-sm text-stone-500'
+                } ${t.hoverPrimaryText} active:scale-90 transition-all duration-200`}
               >
-                <Barcode className="w-[17px] h-[17px] sm:w-5 sm:h-5" />
+                <Barcode className="w-[17px] h-[17px] sm:w-[19px] sm:h-[19px]" />
               </button>
               <button
                 onClick={() => updateUi({ modal: 'notify' })}
                 aria-label="通知中心"
-                className={`p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border ${t.border} ${
-                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:text-[#EBC2A9] hover:bg-white/[0.08]' : 'bg-white shadow-sm hover:shadow-md text-stone-500 hover:text-[#C96F05]'
-                } active:scale-90 transition-all duration-200 relative`}
+                className={`p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border ${t.border} ${
+                  ui.isDark ? 'bg-white/[0.04] text-[#A3ADBF] hover:bg-white/[0.08]' : 'bg-white/90 shadow-sm text-stone-500'
+                } ${t.hoverPrimaryText} active:scale-90 transition-all duration-200 relative`}
               >
-                <Bell className="w-[17px] h-[17px] sm:w-5 sm:h-5" />
+                <Bell className="w-[17px] h-[17px] sm:w-[19px] sm:h-[19px]" />
                 {activeAlerts.length > 0 && (
                   <span
-                    className={`absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 border-2 ${
-                      ui.isDark ? 'border-[#1E2230]' : 'border-white'
-                    } rounded-full animate-bounce shadow-sm`}
+                    style={{ borderColor: t.cardHex }}
+                    className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-rose-500 border-2 rounded-full"
                   />
                 )}
               </button>
@@ -1391,44 +1393,25 @@ export default function App() {
           </main>
 
           {/* 懸浮膠囊導覽列 */}
-          <div className="fixed bottom-6 pb-safe left-0 right-0 z-40 flex justify-center pointer-events-none px-4">
+          <div className="fixed bottom-5 pb-safe left-0 right-0 z-40 flex justify-center pointer-events-none px-4">
             <div className="w-full max-w-md md:max-w-lg relative pointer-events-auto">
-              <div className="absolute -top-9 left-1/2 -translate-x-1/2 z-50 group">
-                <div
-                  className={`absolute -inset-1 rounded-full ${t.primary} blur-lg hl-glow pointer-events-none`}
-                />
+              <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-50 group">
                 <button
                   onClick={() => handleOpenTx(null)}
                   aria-label="新增記帳"
-                  className={`relative h-[70px] w-[70px] ${t.primary} ${t.primaryBtnText} rounded-full flex items-center justify-center shadow-[0_12px_28px_-6px_rgba(0,0,0,0.35)] active:scale-90 transition-all duration-200 border-[5px] ${
-                    ui.isDark
-                      ? settings.travelMode
-                        ? 'border-[#0E1522]'
-                        : 'border-[#14171F]'
-                      : settings.travelMode
-                        ? 'border-[#F0F7FC]'
-                        : 'border-[#FBF8F3]'
-                  } hover:scale-105 hover:rotate-90 z-10 overflow-hidden`}
+                  className={`hl-fab relative h-[66px] w-[66px] ${t.primary} ${t.primaryBtnText} rounded-full flex items-center justify-center active:scale-90 transition-all duration-200 border-[4px] hover:scale-105 hover:rotate-90 z-10 overflow-hidden`}
                 >
-                  <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-white/30 to-transparent rounded-t-full" />
-                  <Plus className="w-9 h-9 relative z-10 transition-transform" strokeWidth={3} />
+                  <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-white/25 to-transparent rounded-t-full" />
+                  <Plus className="w-8 h-8 relative z-10 transition-transform" strokeWidth={2.8} />
                 </button>
               </div>
 
               <nav
-                className={`w-full ${
-                  ui.isDark
-                    ? settings.travelMode
-                      ? 'bg-[#162032]/85 border-[#38BDF8]/15 shadow-[0_20px_40px_-12px_rgba(0,0,0,0.7)]'
-                      : 'bg-[#1E2230]/80 border-white/[0.06] shadow-[0_20px_40px_-12px_rgba(0,0,0,0.7)]'
-                    : settings.travelMode
-                      ? 'bg-white/80 border-[#D5E8F6]/80 shadow-[0_20px_40px_-14px_rgba(2,132,199,0.14)]'
-                      : 'bg-white/75 border-white/70 shadow-[0_20px_40px_-14px_rgba(63,51,40,0.25)]'
-                } backdrop-blur-2xl backdrop-saturate-150 border px-3 sm:px-5 flex justify-between items-center h-[72px] rounded-[2.25rem] transition-all duration-500 relative overflow-hidden`}
+                className={`hl-glass-dock w-full border ${t.border} px-3 sm:px-5 flex justify-between items-center h-[68px] rounded-[2rem] transition-all duration-500 relative overflow-hidden`}
               >
                 <div
-                  className={`absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent ${
-                    ui.isDark ? 'via-white/15' : 'via-white'
+                  className={`absolute top-0 left-8 right-8 h-px bg-gradient-to-r from-transparent ${
+                    ui.isDark ? 'via-white/15' : 'via-white/90'
                   } to-transparent`}
                 />
                 {[
@@ -1443,7 +1426,7 @@ export default function App() {
                   ]
                 ].map((group, gi) =>
                   group === null ? (
-                    <div key="fab-gap" className="w-[76px] shrink-0" />
+                    <div key="fab-gap" className="w-[74px] shrink-0" />
                   ) : (
                     <div key={`g-${gi}`} className="flex flex-1 justify-around relative z-10">
                       {group.map(({ key, label, Icon }) => {
@@ -1454,25 +1437,21 @@ export default function App() {
                             onClick={() => updateUi({ tab: key })}
                             aria-label={label}
                             aria-current={active ? 'page' : undefined}
-                            className={`relative flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-2xl transition-all duration-300 active:scale-90 ${
+                            style={{
+                              backgroundColor: active ? `${t.accentHex}1A` : 'transparent'
+                            }}
+                            className={`relative flex flex-col items-center justify-center gap-0.5 w-14 h-[52px] rounded-2xl transition-all duration-200 active:scale-90 ${
                               active ? t.primaryText : `${t.textM} hover:opacity-80`
                             }`}
                           >
-                            <span
-                              className={`absolute inset-x-1 inset-y-1 rounded-2xl transition-all duration-300 ${
-                                active
-                                  ? `${t.primary} opacity-[0.14] scale-100`
-                                  : 'opacity-0 scale-75'
-                              }`}
-                            />
                             <Icon
-                              className={`w-[22px] h-[22px] relative transition-transform duration-300 ${
+                              className={`w-[21px] h-[21px] relative transition-transform duration-200 ${
                                 active ? '-translate-y-px' : ''
                               }`}
-                              strokeWidth={active ? 2.6 : 2}
+                              strokeWidth={active ? 2.5 : 1.9}
                             />
                             <span
-                              className={`text-[10px] relative tracking-wider ${active ? 'font-black' : 'font-bold'}`}
+                              className={`text-[10px] relative tracking-wide ${active ? 'font-black' : 'font-bold'}`}
                             >
                               {label}
                             </span>

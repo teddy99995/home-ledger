@@ -68,29 +68,31 @@ const TxListItem = React.memo(
         }}
         className={`px-3.5 py-3 sm:px-4 sm:py-3.5 flex items-center gap-3 cursor-pointer active:scale-[0.99] ${
           isSelected
-            ? 'bg-indigo-500/10'
-            : ui.isDark
-              ? 'hover:bg-white/[0.03]'
-              : 'hover:bg-[#FBF8F3]/80'
+            ? 'bg-black/[0.04] dark:bg-white/[0.06]'
+            : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.03]'
         } relative overflow-hidden transition-colors duration-150 group`}
       >
         {batchMode && (
-          <div className="shrink-0 text-indigo-500">
+          <div className={`shrink-0 ${t.primaryText}`}>
             {isSelected ? <CheckSquare className="w-5 h-5" /> : <Square className="w-5 h-5 opacity-40" />}
           </div>
         )}
 
         <div
-          className={`shrink-0 w-11 h-11 rounded-[0.9rem] flex items-center justify-center text-[1.35rem] ${
-            tx.type === 'income'
-              ? 'bg-emerald-500/15 ring-1 ring-emerald-500/20'
-              : tx.type === 'transfer'
-                ? ui.isDark
-                  ? 'bg-white/[0.06] ring-1 ring-white/10'
-                  : 'bg-stone-100 ring-1 ring-stone-200'
-                : ui.isDark
-                  ? 'bg-white/[0.05] ring-1 ring-white/10'
-                  : 'bg-[#FFF4E2] ring-1 ring-[#F5A623]/15'
+          style={
+            tx.type === 'transfer'
+              ? undefined
+              : {
+                  backgroundColor: `${catObj?.color || t.accentHex}1F`,
+                  boxShadow: `inset 0 0 0 1px ${catObj?.color || t.accentHex}33`
+                }
+          }
+          className={`shrink-0 w-10 h-10 sm:w-11 sm:h-11 rounded-[0.9rem] flex items-center justify-center text-[1.25rem] sm:text-[1.35rem] ${
+            tx.type === 'transfer'
+              ? ui.isDark
+                ? 'bg-white/[0.06] ring-1 ring-white/10'
+                : 'bg-stone-100 ring-1 ring-stone-200/80'
+              : ''
           }`}
         >
           {tx.type === 'transfer' ? '🔁' : icon}
@@ -98,18 +100,18 @@ const TxListItem = React.memo(
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
-            <p className="font-extrabold text-[15px] truncate">
+            <p className="font-extrabold text-[14px] sm:text-[15px] truncate">
               {tx.type === 'transfer' ? '轉帳' : tx.category}
             </p>
             {tx.isNonEssential && (
-              <span className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-500">
+              <span className={`shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-md ${t.bg} border ${t.border} ${t.textM}`}>
                 非必要
               </span>
             )}
           </div>
           {(tx.recordTime || tx.note) && (
             <div className={`flex items-center gap-1 text-[11px] font-bold ${t.textM} mt-0.5 min-w-0`}>
-              {tx.recordTime && <span className="shrink-0">{tx.recordTime}</span>}
+              {tx.recordTime && <span className="shrink-0 hl-num">{tx.recordTime}</span>}
               {tx.recordTime && tx.note && <span className="opacity-40 shrink-0">·</span>}
               {tx.note && <span className="truncate">{tx.note}</span>}
             </div>
@@ -128,10 +130,10 @@ const TxListItem = React.memo(
           )}
         </div>
 
-        <div className="flex flex-col items-end gap-1 pl-1 shrink-0">
+        <div className="flex flex-col items-end gap-0.5 pl-1 shrink-0">
           <span
-            className={`font-black text-[17px] tracking-tight ${
-              tx.type === 'expense' ? t.text : tx.type === 'income' ? 'text-emerald-500' : t.textM
+            className={`hl-num font-black text-[16px] sm:text-[17px] tracking-tight ${
+              tx.type === 'expense' ? t.text : tx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : t.textM
             }`}
           >
             {maskAmount(
@@ -140,7 +142,7 @@ const TxListItem = React.memo(
             )}
           </span>
           {tx.foreignCurrency?.code && tx.foreignCurrency?.amount && (
-            <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-[#0EA5E9]/10 text-[#0EA5E9]">
+            <span className="hl-num text-[10px] font-black px-1.5 py-0.5 rounded-md bg-[#0EA5E9]/10 text-[#0EA5E9]">
               {tx.foreignCurrency.code}{' '}
               {maskAmount(
                 Number(tx.foreignCurrency.amount).toLocaleString(undefined, { maximumFractionDigits: 2 }),
@@ -157,9 +159,10 @@ const TxListItem = React.memo(
 
         {!batchMode && (
           <div
-            className={`flex absolute right-0 inset-y-0 items-center justify-center gap-1.5 pl-8 pr-3 bg-gradient-to-l ${
-              ui.isDark ? 'from-[#1E2230] via-[#1E2230]' : 'from-white via-white'
-            } to-transparent transition-transform duration-300 ${
+            style={{
+              background: `linear-gradient(to left, ${t.cardHex} 68%, transparent)`
+            }}
+            className={`flex absolute right-0 inset-y-0 items-center justify-center gap-1.5 pl-10 pr-3 transition-transform duration-300 ${
               isSwiped ? 'translate-x-0' : 'translate-x-full sm:group-hover:translate-x-0'
             }`}
           >

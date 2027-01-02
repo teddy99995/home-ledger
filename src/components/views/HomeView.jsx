@@ -59,7 +59,9 @@ const HomeView = React.memo(
       (ui.filterType && ui.filterType !== 'all') ||
         (ui.filterPayer && ui.filterPayer !== 'all') ||
         ui.filterMinAmount ||
-        ui.filterMaxAmount
+        ui.filterMaxAmount ||
+        ui.searchDateStart ||
+        ui.searchDateEnd
     );
 
     const hasAnyFilter = Boolean(
@@ -179,34 +181,34 @@ const HomeView = React.memo(
         />
 
         {/* 右欄 (交易明細與操作區) */}
-        <div className="w-full md:w-[65%] flex flex-col gap-5">
+        <div className="w-full md:w-[63%] lg:w-[65%] flex flex-col gap-4 min-w-0">
           {/* 快速記帳列 */}
-          <div className={`p-2 rounded-[1.5rem] border ${t.border} ${t.cardInner} shadow-sm flex gap-2 items-center`}>
+          <div className={`hl-card p-1.5 rounded-[1.5rem] border ${t.border} ${t.cardInner} flex gap-1.5 items-center`}>
             <button
               onClick={() => updateUi({ modal: 'ai' })}
-              className={`flex-1 py-4 rounded-xl font-bold text-sm ${t.primary} ${t.primaryBtnText} flex items-center justify-center gap-2 active:scale-95 shadow-md transition-all hover:brightness-110`}
+              className={`flex-1 py-3.5 px-3 rounded-[1.15rem] font-extrabold text-sm ${t.primary} ${t.primaryBtnText} flex items-center justify-center gap-2 active:scale-[0.98] shadow-sm transition-all hover:brightness-105 whitespace-nowrap`}
             >
-              <Mic className="w-5 h-5" /> 語音隨手記 (推薦)
+              <Mic className="w-4 h-4 shrink-0" /> 語音隨手記
             </button>
             <button
               onClick={() => handleOpenTx(null)}
-              className={`flex-1 py-4 rounded-xl font-bold text-sm ${t.bg} border ${t.border} flex items-center justify-center gap-2 active:scale-95 shadow-sm transition-all hover:text-indigo-500`}
+              className={`flex-1 py-3.5 px-3 rounded-[1.15rem] font-extrabold text-sm ${t.bg} border ${t.border} ${t.text} ${t.hoverPrimaryText} flex items-center justify-center gap-2 active:scale-[0.98] transition-all whitespace-nowrap`}
             >
-              <Plus className="w-5 h-5" /> 手動精細輸入
+              <Plus className="w-4 h-4 shrink-0" /> 手動記一筆
             </button>
           </div>
 
           {/* 搜尋與進階篩選 */}
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2.5">
             <div className="flex gap-2">
-              <div className="relative flex-1 group">
-                <Search className={`w-5 h-5 ${t.textM} absolute left-4 top-1/2 -translate-y-1/2`} />
+              <div className="relative flex-1 min-w-0 group">
+                <Search className={`w-4 h-4 ${t.textM} absolute left-4 top-1/2 -translate-y-1/2`} />
                 <input
                   type="text"
                   value={ui.search}
                   onChange={(e) => updateUi({ search: e.target.value })}
-                  placeholder="搜尋對帳明細、分類、備註..."
-                  className={`w-full ${t.cardInner} font-bold py-3.5 pl-12 pr-10 text-sm sm:text-base rounded-2xl border ${t.border} shadow-sm focus:outline-none focus:ring-2 ${t.ring} transition-all`}
+                  placeholder="搜尋明細、分類、備註..."
+                  className={`hl-card w-full ${t.cardInner} font-bold py-3 pl-10 pr-9 text-sm rounded-2xl border ${t.border} focus:outline-none focus:ring-2 ${t.ring} transition-all`}
                 />
                 {ui.search && (
                   <button
@@ -219,33 +221,90 @@ const HomeView = React.memo(
               </div>
               <button
                 onClick={() => setShowAdvFilter((v) => !v)}
-                title="進階篩選（收支類型、付款人、金額區間）"
-                className={`p-3.5 rounded-2xl border ${
-                  showAdvFilter || hasActiveAdvFilter
-                    ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-md`
-                    : `${t.cardInner} ${t.textM} ${t.border}`
-                } shadow-sm active:scale-95 transition-all`}
+                aria-label="進階與日期篩選"
+                title="進階篩選（日期區間、收支類型、付款人、金額）"
+                className={`p-3 rounded-2xl border shrink-0 ${
+                  showAdvFilter || hasActiveAdvFilter || ui.searchDateStart || ui.searchDateEnd
+                    ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-sm`
+                    : `${t.cardInner} ${t.textM} ${t.border} hl-card ${t.hoverPrimaryText}`
+                } active:scale-95 transition-all`}
               >
-                <SlidersHorizontal className="w-5 h-5" />
+                <SlidersHorizontal className="w-[18px] h-[18px]" />
               </button>
               <button
                 onClick={() => updateUi({ modal: 'tags' })}
+                aria-label="標籤篩選"
                 title="標籤篩選"
-                className={`p-3.5 rounded-2xl border ${
+                className={`p-3 rounded-2xl border shrink-0 ${
                   ui.filterTags.length > 0
-                    ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-md`
-                    : `${t.cardInner} ${t.textM} ${t.border}`
-                } shadow-sm active:scale-95 transition-all`}
+                    ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-sm`
+                    : `${t.cardInner} ${t.textM} ${t.border} hl-card ${t.hoverPrimaryText}`
+                } active:scale-95 transition-all`}
               >
-                <Filter className="w-5 h-5" />
+                <Filter className="w-[18px] h-[18px]" />
               </button>
             </div>
 
-            {/* 展開進階篩選面板 */}
+            {/* 已套用日期區間提示膠囊（例如從行事曆點擊某日跳轉） */}
+            {(ui.searchDateStart || ui.searchDateEnd) && !showAdvFilter && (
+              <div className="flex items-center gap-2 px-1">
+                <div
+                  className="hl-accent-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold"
+                >
+                  <Calendar className={`w-3.5 h-3.5 ${t.primaryText}`} />
+                  <span className={t.primaryText}>
+                    {ui.searchDateStart ? ui.searchDateStart.replace(/-/g, '/') : '不限'} ~{' '}
+                    {ui.searchDateEnd ? ui.searchDateEnd.replace(/-/g, '/') : '不限'}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="清除日期篩選"
+                    onClick={() => updateUi({ searchDateStart: '', searchDateEnd: '' })}
+                    className={`ml-0.5 p-0.5 rounded-full ${t.primaryText} hover:bg-black/10 dark:hover:bg-white/10`}
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* 展開進階篩選面板（含日期區間） */}
             {showAdvFilter && (
               <div
-                className={`p-4 rounded-2xl border ${t.border} ${t.cardInner} shadow-sm space-y-3 animate-in fade-in slide-in-from-top-2`}
+                className={`hl-card p-4 rounded-2xl border ${t.border} ${t.cardInner} space-y-3 animate-in fade-in slide-in-from-top-2`}
               >
+                <div className="flex items-center gap-2">
+                  <div
+                    className={`relative flex items-center flex-1 px-3 py-2.5 rounded-xl border ${t.border} ${t.bg} focus-within:ring-1 ${t.ring} transition-all min-w-0`}
+                  >
+                    <Calendar className={`w-3.5 h-3.5 ${t.textM} mr-1.5 shrink-0`} />
+                    <span className={`w-full font-bold text-xs truncate ${ui.searchDateStart ? t.text : t.textM}`}>
+                      {ui.searchDateStart ? ui.searchDateStart.replace(/-/g, '/') : '開始日期'}
+                    </span>
+                    <input
+                      type="date"
+                      value={ui.searchDateStart || ''}
+                      onChange={(e) => updateUi({ searchDateStart: e.target.value })}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                  </div>
+                  <span className={`font-bold text-xs ${t.textM} shrink-0`}>~</span>
+                  <div
+                    className={`relative flex items-center flex-1 px-3 py-2.5 rounded-xl border ${t.border} ${t.bg} focus-within:ring-1 ${t.ring} transition-all min-w-0`}
+                  >
+                    <Calendar className={`w-3.5 h-3.5 ${t.textM} mr-1.5 shrink-0`} />
+                    <span className={`w-full font-bold text-xs truncate ${ui.searchDateEnd ? t.text : t.textM}`}>
+                      {ui.searchDateEnd ? ui.searchDateEnd.replace(/-/g, '/') : '結束日期'}
+                    </span>
+                    <input
+                      type="date"
+                      value={ui.searchDateEnd || ''}
+                      onChange={(e) => updateUi({ searchDateEnd: e.target.value })}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                  </div>
+                </div>
+
                 <div className="flex flex-wrap gap-2 items-center justify-between">
                   <div className="flex gap-1.5 flex-wrap">
                     {[
@@ -279,7 +338,7 @@ const HomeView = React.memo(
                         onClick={() => updateUi({ filterPayer: opt.id })}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                           (ui.filterPayer || 'all') === opt.id
-                            ? 'bg-indigo-500 text-white shadow-sm'
+                            ? `${t.primary} ${t.primaryBtnText} shadow-sm`
                             : `${t.bg} ${t.textM} border ${t.border}`
                         }`}
                       >
@@ -295,7 +354,7 @@ const HomeView = React.memo(
                     placeholder="最低金額 $"
                     value={ui.filterMinAmount || ''}
                     onChange={(e) => updateUi({ filterMinAmount: e.target.value })}
-                    className={`flex-1 px-3 py-2 rounded-xl border ${t.border} ${t.bg} text-xs font-bold outline-none focus:ring-1 ${t.ring}`}
+                    className={`flex-1 min-w-0 px-3 py-2 rounded-xl border ${t.border} ${t.bg} text-xs font-bold outline-none focus:ring-1 ${t.ring}`}
                   />
                   <span className={`text-xs font-bold ${t.textM}`}>~</span>
                   <input
@@ -303,19 +362,21 @@ const HomeView = React.memo(
                     placeholder="最高金額 $"
                     value={ui.filterMaxAmount || ''}
                     onChange={(e) => updateUi({ filterMaxAmount: e.target.value })}
-                    className={`flex-1 px-3 py-2 rounded-xl border ${t.border} ${t.bg} text-xs font-bold outline-none focus:ring-1 ${t.ring}`}
+                    className={`flex-1 min-w-0 px-3 py-2 rounded-xl border ${t.border} ${t.bg} text-xs font-bold outline-none focus:ring-1 ${t.ring}`}
                   />
-                  {hasActiveAdvFilter && (
+                  {(hasActiveAdvFilter || ui.searchDateStart || ui.searchDateEnd) && (
                     <button
                       onClick={() =>
                         updateUi({
                           filterType: 'all',
                           filterPayer: 'all',
                           filterMinAmount: '',
-                          filterMaxAmount: ''
+                          filterMaxAmount: '',
+                          searchDateStart: '',
+                          searchDateEnd: ''
                         })
                       }
-                      className="px-3 py-2 rounded-xl text-xs font-bold text-rose-500 bg-rose-500/10 hover:bg-rose-500/20"
+                      className="shrink-0 px-3 py-2 rounded-xl text-xs font-bold text-rose-500 bg-rose-500/10 hover:bg-rose-500/20"
                     >
                       重設
                     </button>
@@ -323,114 +384,94 @@ const HomeView = React.memo(
                 </div>
               </div>
             )}
-
-            {/* 日期區間搜尋 */}
-            <div className="flex items-center gap-2">
-              <div
-                className={`relative flex items-center flex-1 p-3 rounded-2xl border ${t.border} ${t.cardInner} shadow-sm focus-within:ring-2 ${t.ring} transition-all`}
-              >
-                <Calendar className={`w-4 h-4 ${t.textM} mr-2 shrink-0`} />
-                <span className={`w-full font-bold text-sm ${ui.searchDateStart ? t.text : t.textM}`}>
-                  {ui.searchDateStart ? ui.searchDateStart.replace(/-/g, '/') : '開始日期'}
-                </span>
-                <input
-                  type="date"
-                  value={ui.searchDateStart || ''}
-                  onChange={(e) => updateUi({ searchDateStart: e.target.value })}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                />
-              </div>
-              <span className={`font-bold text-sm ${t.textM}`}>至</span>
-              <div
-                className={`relative flex items-center flex-1 p-3 rounded-2xl border ${t.border} ${t.cardInner} shadow-sm focus-within:ring-2 ${t.ring} transition-all`}
-              >
-                <Calendar className={`w-4 h-4 ${t.textM} mr-2 shrink-0`} />
-                <span className={`w-full font-bold text-sm ${ui.searchDateEnd ? t.text : t.textM}`}>
-                  {ui.searchDateEnd ? ui.searchDateEnd.replace(/-/g, '/') : '結束日期'}
-                </span>
-                <input
-                  type="date"
-                  value={ui.searchDateEnd || ''}
-                  onChange={(e) => updateUi({ searchDateEnd: e.target.value })}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                />
-              </div>
-              {(ui.searchDateStart || ui.searchDateEnd) && (
-                <button
-                  onClick={() => updateUi({ searchDateStart: '', searchDateEnd: '' })}
-                  className={`relative z-10 p-3 rounded-2xl ${t.cardInner} border ${t.border} shadow-sm active:scale-95 text-rose-500 hover:bg-rose-500/10 transition-all`}
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              )}
-            </div>
           </div>
 
-          {/* 週與月非必要開銷 */}
-          {!settings.travelMode && (
-            <div className="p-5 flex flex-col gap-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-500">
-              <div className="flex justify-between items-center">
-                <span className="font-bold text-sm flex items-center gap-2">
-                  <Target className="w-5 h-5" /> 本月非必要開銷
-                </span>
-                <div className="text-right">
-                  <span className="font-black text-xl">
-                    {maskAmount(`$${(fourSteps.monthlyNonEssential || 0).toLocaleString()}`, isPrivacy)}
-                  </span>
-                  <span className="text-xs font-bold opacity-70 ml-1">
-                    / 月可用 {maskAmount(`$${(fourSteps.current?.usable || 0).toLocaleString()}`, isPrivacy)}
-                  </span>
-                </div>
-              </div>
-              <div className="border-t border-indigo-500/20" />
-              <div className="flex justify-between items-center">
-                <span className="font-bold text-sm flex items-center gap-2">
-                  <Calendar className="w-5 h-5" /> 本週非必要開銷
-                </span>
-                <div className="text-right">
-                  <span className="font-black text-xl">
-                    {maskAmount(`$${(fourSteps.weeklyNonEssential || 0).toLocaleString()}`, isPrivacy)}
-                  </span>
-                  <span className="text-xs font-bold opacity-70 ml-1">
-                    / 週限額 {maskAmount(`$${(fourSteps.weeklyBudget || 0).toLocaleString()}`, isPrivacy)}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
+          {/* 週與月非必要開銷（中性精品卡片 + 進度條） */}
+          {!settings.travelMode &&
+            (() => {
+              const mVal = fourSteps.monthlyNonEssential || 0;
+              const mCap = fourSteps.current?.usable || 0;
+              const mPct = mCap > 0 ? Math.min(100, Math.round((mVal / mCap) * 100)) : 0;
+              const wVal = fourSteps.weeklyNonEssential || 0;
+              const wCap = fourSteps.weeklyBudget || 0;
+              const wPct = wCap > 0 ? Math.min(100, Math.round((wVal / wCap) * 100)) : 0;
+              const barCls = (pct) => (pct >= 100 ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-500' : t.primary);
 
-          {/* 交易明細列表（支援多選批次操作、左滑再記一筆與復原刪除） */}
-          <div className={`p-5 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card flex-1 space-y-4`}>
-            <div className="flex justify-between items-center px-1 border-b border-dashed border-stone-200 dark:border-stone-700 pb-3 gap-2 flex-wrap">
+              return (
+                <div className={`hl-card rounded-[1.5rem] border ${t.border} ${t.cardInner} p-4 grid grid-cols-2 gap-4`}>
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <Target className={`w-3.5 h-3.5 shrink-0 ${mPct >= 100 ? 'text-rose-500' : t.primaryText}`} />
+                      <span className={`text-[11px] font-extrabold ${t.textM} truncate`}>本月非必要</span>
+                    </div>
+                    <div className="flex items-baseline gap-1.5 flex-wrap">
+                      <span className={`hl-num font-black text-lg leading-none ${mPct >= 100 ? 'text-rose-500' : t.text}`}>
+                        {maskAmount(`$${mVal.toLocaleString()}`, isPrivacy)}
+                      </span>
+                      <span className={`hl-num text-[10px] font-bold ${t.textM}`}>
+                        / {maskAmount(`$${mCap.toLocaleString()}`, isPrivacy)}
+                      </span>
+                    </div>
+                    <div className={`h-1 w-full rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}>
+                      <div className={`h-full rounded-full transition-all duration-500 ${barCls(mPct)}`} style={{ width: `${mPct}%` }} />
+                    </div>
+                  </div>
+
+                  <div className={`space-y-2 min-w-0 border-l ${t.border} pl-4`}>
+                    <div className="flex items-center gap-1.5">
+                      <Calendar className={`w-3.5 h-3.5 shrink-0 ${wPct >= 100 ? 'text-rose-500' : t.primaryText}`} />
+                      <span className={`text-[11px] font-extrabold ${t.textM} truncate`}>本週非必要</span>
+                    </div>
+                    <div className="flex items-baseline gap-1.5 flex-wrap">
+                      <span className={`hl-num font-black text-lg leading-none ${wPct >= 100 ? 'text-rose-500' : t.text}`}>
+                        {maskAmount(`$${wVal.toLocaleString()}`, isPrivacy)}
+                      </span>
+                      <span className={`hl-num text-[10px] font-bold ${t.textM}`}>
+                        / {maskAmount(`$${wCap.toLocaleString()}`, isPrivacy)}
+                      </span>
+                    </div>
+                    <div className={`h-1 w-full rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}>
+                      <div className={`h-full rounded-full transition-all duration-500 ${barCls(wPct)}`} style={{ width: `${wPct}%` }} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+          {/* 交易明細列表（去雙層嵌套：標頭直接座落畫布上，下方為每日群組卡片） */}
+          <div className="flex-1 space-y-3.5 pt-1">
+            <div className="flex justify-between items-center px-1 gap-2 flex-wrap">
               <div className="flex items-center gap-2">
-                <h3 className="text-lg font-black tracking-wider">交易明細核實</h3>
-                <span className={`text-xs font-bold ${t.textM}`}>({totalFilteredCount} 筆)</span>
+                <h3 className="text-base sm:text-lg font-black tracking-tight">交易明細核實</h3>
+                <span className={`hl-num text-[10px] font-extrabold px-2 py-0.5 rounded-full ${t.cardInner} border ${t.border} ${t.textM}`}>
+                  {totalFilteredCount} 筆
+                </span>
               </div>
-              <div className="flex gap-2 items-center">
+              <div className="flex gap-1.5 items-center">
                 <button
                   onClick={() => (batchMode ? exitBatchMode() : setBatchMode(true))}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-all ${
                     batchMode
-                      ? 'bg-indigo-500 text-white border-transparent shadow-sm'
-                      : `${t.bg} ${t.border} ${t.textM} hover:text-indigo-500`
+                      ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-sm`
+                      : `${t.cardInner} ${t.border} ${t.textM} ${t.hoverPrimaryText}`
                   }`}
                 >
-                  {batchMode ? '完成批次' : '批次管理'}
+                  {batchMode ? '完成' : '批次'}
                 </button>
-                <span className={`text-xs font-bold ${t.textM}`}>
-                  {currentPage} / {totalPages}
+                <span className={`hl-num text-xs font-bold ${t.textM} px-1`}>
+                  {currentPage}/{totalPages}
                 </span>
                 <button
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                   disabled={currentPage === 1}
-                  className={`p-1.5 rounded-full ${t.bg} border ${t.border} shadow-sm active:scale-95 disabled:opacity-30`}
+                  className={`p-1.5 rounded-full ${t.cardInner} border ${t.border} active:scale-95 disabled:opacity-30`}
                 >
                   <ChevronLeft className={`w-4 h-4 ${t.textM}`} />
                 </button>
                 <button
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                   disabled={currentPage === totalPages || totalPages === 0}
-                  className={`p-1.5 rounded-full ${t.bg} border ${t.border} shadow-sm active:scale-95 disabled:opacity-30`}
+                  className={`p-1.5 rounded-full ${t.cardInner} border ${t.border} active:scale-95 disabled:opacity-30`}
                 >
                   <ChevronRight className={`w-4 h-4 ${t.textM}`} />
                 </button>
@@ -439,15 +480,15 @@ const HomeView = React.memo(
 
             {/* 批次操作工具列 */}
             {batchMode && (
-              <div className="p-3 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 space-y-2.5">
+              <div className={`hl-card p-3.5 rounded-2xl border ${t.border} ${t.cardInner} space-y-2.5`}>
                 <div className="flex justify-between items-center text-xs font-bold">
                   <button
                     onClick={toggleSelectAllPage}
-                    className="flex items-center gap-1.5 text-indigo-500 hover:underline"
+                    className={`flex items-center gap-1.5 ${t.primaryText} hover:underline`}
                   >
                     <CheckSquare className="w-4 h-4" /> 全選 / 取消本頁
                   </button>
-                  <span className={t.text}>已選擇 {selectedIds.length} 筆</span>
+                  <span className={`${t.text} hl-num`}>已選擇 {selectedIds.length} 筆</span>
                 </div>
 
                 {selectedIds.length > 0 && (
@@ -456,7 +497,7 @@ const HomeView = React.memo(
                       <select
                         value={batchCat}
                         onChange={(e) => setBatchCat(e.target.value)}
-                        className={`flex-1 px-2.5 py-2 rounded-xl border ${t.border} ${t.cardInner} text-xs font-bold outline-none`}
+                        className={`flex-1 px-2.5 py-2 rounded-xl border ${t.border} ${t.bg} text-xs font-bold outline-none`}
                       >
                         <option value="">批次改分類...</option>
                         {(data.categories.expense || []).map((c) => (
@@ -476,14 +517,14 @@ const HomeView = React.memo(
                           await onBatchUpdateCategory(selectedIds, batchCat);
                           exitBatchMode();
                         }}
-                        className="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-500 text-white disabled:opacity-40"
+                        className={`px-3 py-2 rounded-xl text-xs font-bold ${t.primary} ${t.primaryBtnText} disabled:opacity-40`}
                       >
                         套用
                       </button>
                     </div>
 
                     <div className="flex items-center gap-1 flex-1 min-w-[140px]">
-                      <div className={`flex items-center flex-1 px-2.5 py-2 rounded-xl border ${t.border} ${t.cardInner}`}>
+                      <div className={`flex items-center flex-1 px-2.5 py-2 rounded-xl border ${t.border} ${t.bg}`}>
                         <Tag className={`w-3.5 h-3.5 ${t.textM} mr-1`} />
                         <input
                           value={batchTag}
@@ -548,7 +589,7 @@ const HomeView = React.memo(
                 {groupedPaginatedTx.map((group) => (
                   <div key={group.date} className="hl-fade-up space-y-1.5">
                     {/* 每日日期標頭與收支小計 */}
-                    <div className="flex items-center justify-between px-2 pt-1 gap-2">
+                    <div className="flex items-center justify-between px-1.5 pt-0.5 gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <span className={`text-xs font-black tracking-wide ${t.text}`}>
                           {group.label}
@@ -561,9 +602,9 @@ const HomeView = React.memo(
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 text-[11px] font-extrabold shrink-0">
+                      <div className="hl-num flex items-center gap-2 text-[11px] font-extrabold shrink-0">
                         {group.inc > 0 && (
-                          <span className="text-emerald-500">
+                          <span className="text-emerald-600 dark:text-emerald-400">
                             收 {maskAmount(`+$${group.inc.toLocaleString()}`, isPrivacy)}
                           </span>
                         )}
@@ -578,7 +619,7 @@ const HomeView = React.memo(
                     {/* 該日明細群組卡片 */}
                     <div
                       className={`hl-card rounded-[1.5rem] border ${t.border} ${t.cardInner} overflow-hidden divide-y ${
-                        ui.isDark ? 'divide-white/[0.05]' : 'divide-[#F3EEE6]'
+                        ui.isDark ? 'divide-white/[0.05]' : 'divide-stone-200/60'
                       }`}
                     >
                       {group.items.map((tx) => (

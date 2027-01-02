@@ -146,7 +146,7 @@ export const ConfirmModal = React.memo(({ confirm, updateUi, t }) => {
     : isWarning
       ? 'from-amber-500/10'
       : isPrimary
-        ? 'from-indigo-500/10'
+        ? 'from-black/[0.03] dark:from-white/[0.05]'
         : 'from-red-500/10';
 
   const confirmBtnClass = isPrimary

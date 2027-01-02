@@ -693,51 +693,6 @@ const TxForm = React.memo(
                     (() => {
                       const banks = sortedAccounts.filter((a) => !a.isCredit);
                       const cards = sortedAccounts.filter((a) => a.isCredit);
-                      const renderBtn = (a) => (
-                        <button
-                          key={a.id}
-                          type="button"
-                          onClick={() => {
-                            setData({ ...data, accountId: a.id });
-                            if (!isEdit) saveLastAccountId(a.id);
-                            if (
-                              !isEdit &&
-                              settings.travelMode &&
-                              data.type === 'expense' &&
-                              safeTravelCurrencies.length > 0
-                            ) {
-                              if (a.isCredit) {
-                                setCurrency('TWD');
-                                setDeductFromReserve(false);
-                              } else if (currency === 'TWD') {
-                                let preferred = safeTravelCurrencies[0].code;
-                                try {
-                                  const saved = localStorage.getItem('homeLedgerLastCurrency');
-                                  if (
-                                    saved &&
-                                    saved !== 'TWD' &&
-                                    safeTravelCurrencies.some((c) => c.code === saved)
-                                  ) {
-                                    preferred = saved;
-                                  }
-                                } catch {
-                                  // 忽略 storage 例外
-                                }
-                                setCurrency(preferred);
-                                const target = safeTravelCurrencies.find((c) => c.code === preferred);
-                                setDeductFromReserve(Boolean(target?.linkedReserve));
-                              }
-                            }
-                          }}
-                          className={`shrink-0 px-3 py-1.5 font-extrabold text-xs rounded-lg transition-all active:scale-95 ${
-                            data.accountId === a.id
-                              ? `${t.cardInner} shadow-sm ${t.primaryText}`
-                              : t.textM
-                          }`}
-                        >
-                          {a.name}
-                        </button>
-                      );
 
                       return (
                         <React.Fragment>
@@ -853,7 +808,7 @@ const TxForm = React.memo(
                           className={`py-2 px-1 rounded-2xl border flex flex-col items-center justify-center transition-all duration-150 active:scale-90 ${
                             active
                               ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-md`
-                              : `${t.bg} ${t.border} hover:border-[#E3B59B]/50`
+                              : `${t.bg} ${t.border} hover:border-stone-400/50 dark:hover:border-white/25`
                           }`}
                         >
                           <span className="text-xl mb-1 leading-none">{c.icon}</span>
@@ -1277,8 +1232,8 @@ const TxForm = React.memo(
 
           {/* 金額橫幅 */}
           <div
-            className={`px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between cursor-pointer transition-colors border-b border-dashed ${
-              ui.isDark ? 'border-white/10 hover:bg-white/[0.03]' : 'border-[#EAE2D6] hover:bg-stone-50/60'
+            className={`px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between cursor-pointer transition-colors border-b border-dashed ${t.border} ${
+              ui.isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-stone-50/60'
             }`}
             onClick={() => setShowK((v) => !v)}
           >
@@ -1306,7 +1261,7 @@ const TxForm = React.memo(
               </div>
             </div>
             <span
-              className={`text-[2.2rem] sm:text-[2.5rem] leading-none font-black tracking-tight ${
+              className={`hl-num text-[2.2rem] sm:text-[2.5rem] leading-none font-black tracking-tight ${
                 activeCurrencyObj
                   ? t.primaryText
                   : data.type === 'income'
@@ -1332,14 +1287,14 @@ const TxForm = React.memo(
                   const isOp = ['÷', '×', '-', '+', '='].includes(k);
                   const isC = k === 'C' || k === '⌫';
                   let btnClass;
-                  if (ui.isDark) {
-                    if (isOp) btnClass = 'bg-[#E3B59B]/10 text-[#EBC2A9] border border-[#E3B59B]/15 hover:bg-[#E3B59B]/20';
-                    else if (isC) btnClass = 'bg-white/[0.03] text-[#A3ADBF] border border-white/[0.06] hover:bg-white/[0.08]';
+                  if (isOp) {
+                    btnClass = `hl-accent-pill ${t.primaryText}`;
+                  } else if (ui.isDark) {
+                    if (isC) btnClass = 'bg-white/[0.04] text-[#A3ADBF] border border-white/[0.06] hover:bg-white/[0.08]';
                     else btnClass = 'bg-white/[0.06] text-[#F5F3EF] border border-white/[0.07] hover:bg-white/[0.11] shadow-sm';
                   } else {
-                    if (isOp) btnClass = 'bg-[#FFF4E2] text-[#C96F05] border border-[#F5A623]/20 hover:bg-[#FDE8C8]';
-                    else if (isC) btnClass = 'bg-[#F5F0E8] text-[#857C72] border border-[#EAE2D6] hover:bg-[#EDE5D9]';
-                    else btnClass = 'bg-white text-[#3A2F25] border border-[#EFE8DC] hover:bg-[#FBF8F3] shadow-[0_2px_6px_-2px_rgba(63,51,40,0.12)]';
+                    if (isC) btnClass = `${t.bg} ${t.textM} border ${t.border} hover:brightness-95`;
+                    else btnClass = `bg-white ${t.text} border ${t.border} hover:bg-black/[0.02] shadow-[0_2px_6px_-2px_rgba(32,26,20,0.08)]`;
                   }
                   return (
                     <button

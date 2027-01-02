@@ -14,6 +14,7 @@ import {
   ReceiptText
 } from 'lucide-react';
 import { getLocalYYYYMM, calculateDaysDiff, maskAmount } from '../../utils/formatters';
+import { EmptyState } from '../common/UI';
 
 const LifeView = React.memo(
   ({
@@ -74,7 +75,17 @@ const LifeView = React.memo(
             </div>
             <div className={`hl-card rounded-[1.75rem] border ${t.border} ${t.cardInner} flex flex-col overflow-hidden`}>
               {data.savings.length === 0 ? (
-                <div className={`py-14 text-center text-xs font-bold ${t.textM}`}>沒有設定任何存錢計畫</div>
+                <div className="p-4">
+                  <EmptyState
+                    icon="💰"
+                    title="尚未設定存錢計畫"
+                    description="建立每月固定存入目標，系統會自動幫你預留不可動用資金"
+                    actionLabel="+ 新增計畫"
+                    onAction={() => updateUi({ modal: 'saving' })}
+                    t={t}
+                    compact
+                  />
+                </div>
               ) : (
                 data.savings.map((s, i, arr) => (
                   <div
@@ -86,7 +97,7 @@ const LifeView = React.memo(
                     }`}
                   >
                     <div className="flex gap-3 items-center min-w-0">
-                      <div className="text-2xl bg-indigo-500/10 ring-1 ring-indigo-500/15 w-11 h-11 flex justify-center items-center rounded-[0.9rem] shrink-0">
+                      <div className="text-2xl bg-teal-500/12 ring-1 ring-teal-500/15 w-11 h-11 flex justify-center items-center rounded-[0.9rem] shrink-0">
                         {s.icon}
                       </div>
                       <div className="min-w-0">
@@ -102,7 +113,7 @@ const LifeView = React.memo(
                       </div>
                     </div>
                     <div className="flex gap-2.5 items-center shrink-0">
-                      <span className="font-black text-lg text-indigo-500 dark:text-indigo-400">
+                      <span className="hl-num font-black text-lg text-teal-600 dark:text-teal-400">
                         {mAmt(Number(s.amount).toLocaleString())}
                       </span>
                       {!s.isSaved && (
@@ -147,7 +158,17 @@ const LifeView = React.memo(
             </div>
             <div className={`hl-card rounded-[1.75rem] border ${t.border} ${t.cardInner} flex flex-col overflow-hidden`}>
               {data.bills.length === 0 ? (
-                <div className={`py-14 text-center text-xs font-bold ${t.textM}`}>沒有固定帳單</div>
+                <div className="p-4">
+                  <EmptyState
+                    icon="🧾"
+                    title="沒有固定帳單"
+                    description="新增房租、水電、網路或電信費，一鍵繳費並寫入帳本"
+                    actionLabel="+ 新增帳單"
+                    onAction={() => updateUi({ modal: 'bill', selectedItem: null })}
+                    t={t}
+                    compact
+                  />
+                </div>
               ) : (
                 data.bills.map((b, i, arr) => (
                   <div
@@ -174,7 +195,7 @@ const LifeView = React.memo(
                       </div>
                     </div>
                     <div className="flex gap-2 items-center shrink-0">
-                      <span className="font-black text-lg pr-1">{mAmt(Number(b.amount).toLocaleString())}</span>
+                      <span className="hl-num font-black text-lg pr-1">{mAmt(Number(b.amount).toLocaleString())}</span>
                       {!b.isPaid && (
                         <button
                           onClick={() =>
@@ -231,9 +252,13 @@ const LifeView = React.memo(
             </form>
 
             {data.shopping.length === 0 ? (
-              <div className={`hl-card py-16 text-center text-sm font-bold ${t.textM} ${t.cardInner} rounded-[1.75rem] border ${t.border}`}>
-                購物清單空空如也！
-              </div>
+              <EmptyState
+                icon="🛒"
+                title="購物清單空空如也"
+                description="在上方輸入待買物品，買完可一鍵轉成記帳支出"
+                t={t}
+                compact
+              />
             ) : (
               data.shopping.map((s) => (
                 <div
@@ -246,7 +271,7 @@ const LifeView = React.memo(
                   >
                     <CheckCircle2
                       className={`w-6 h-6 shrink-0 transition-colors ${
-                        s.completed ? 'text-emerald-500' : `${t.textM} group-hover:text-indigo-400`
+                        s.completed ? 'text-emerald-500' : `${t.textM} ${t.groupHoverPrimaryText}`
                       }`}
                     />
                     <span className={`font-extrabold text-[15px] truncate transition-all ${s.completed ? 'line-through opacity-50' : ''}`}>
@@ -290,16 +315,22 @@ const LifeView = React.memo(
               </button>
             </div>
             {data.notes.length === 0 ? (
-              <div className={`hl-card py-16 text-center text-sm font-bold ${t.textM} ${t.cardInner} rounded-[1.75rem] border ${t.border}`}>
-                還沒有共同筆記，點擊右上角建立第一則吧！
-              </div>
+              <EmptyState
+                icon="📝"
+                title="還沒有共同筆記"
+                description="記錄旅行待辦、家庭清單或重要備忘"
+                actionLabel="+ 新增筆記"
+                onAction={() => updateUi({ modal: 'note', selectedItem: null })}
+                t={t}
+                compact
+              />
             ) : (
               <div className="grid grid-cols-2 gap-3.5">
                 {data.notes.map((n) => (
                   <div
                     key={n.id}
                     onClick={() => updateUi({ selectedItem: n, modal: 'note' })}
-                    className={`hl-card ${t.cardInner} border ${t.border} rounded-[1.75rem] p-5 cursor-pointer min-h-[155px] relative hover:-translate-y-0.5 hover:border-[#E3B59B]/50 transition-all group`}
+                    className={`hl-card ${t.cardInner} border ${t.border} rounded-[1.75rem] p-5 cursor-pointer min-h-[155px] relative hover:-translate-y-0.5 transition-all group`}
                   >
                     <h4 className={`font-extrabold text-base mb-2 truncate ${t.text} ${t.groupHoverPrimaryText} transition-colors`}>
                       {n.title}
@@ -330,9 +361,15 @@ const LifeView = React.memo(
             </div>
 
             {data.events.length === 0 ? (
-              <div className={`hl-card py-16 text-center text-sm font-bold ${t.textM} ${t.cardInner} rounded-[1.75rem] border ${t.border}`}>
-                還沒有設定重要的日子喔！
-              </div>
+              <EmptyState
+                icon="🎉"
+                title="還沒有設定重要日子"
+                description="記下紀念日、生日或出發日，倒數不再錯過"
+                actionLabel="+ 新增日子"
+                onAction={() => updateUi({ modal: 'event' })}
+                t={t}
+                compact
+              />
             ) : (
               data.events.map((e) => {
                 const d = calculateDaysDiff(e.date);
@@ -348,11 +385,11 @@ const LifeView = React.memo(
                       </div>
                       <div className="min-w-0">
                         <div className="font-extrabold text-base truncate">{e.title}</div>
-                        <div className={`text-xs font-bold ${t.textM} mt-0.5`}>{e.date}</div>
+                        <div className={`hl-num text-xs font-bold ${t.textM} mt-0.5`}>{e.date}</div>
                       </div>
                     </div>
                     <div className="flex items-center gap-3 shrink-0 relative z-10">
-                      <span className="font-black text-xl sm:text-2xl text-pink-500">
+                      <span className="hl-num font-black text-xl sm:text-2xl text-pink-500">
                         {d === 0 ? '今天 🎉' : d > 0 ? `${d} 天` : `已過 ${Math.abs(d)} 天`}
                       </span>
                       <Trash2
@@ -380,10 +417,15 @@ const LifeView = React.memo(
             </div>
             <div className="grid grid-cols-1 gap-4">
               {data.goals.length === 0 ? (
-                <div className={`hl-card ${t.cardInner} p-12 rounded-[2rem] border ${t.border} text-center font-bold`}>
-                  <Target className={`w-14 h-14 ${t.textM} mx-auto mb-4 opacity-50`} />
-                  <p className={`text-base ${t.textM}`}>還沒有設定存錢目標喔！</p>
-                </div>
+                <EmptyState
+                  icon="🎯"
+                  title="還沒有設定存錢目標"
+                  description="建立旅遊基金、購屋頭期款或夢想清單，逐步累積達成率"
+                  actionLabel="+ 新增願望"
+                  onAction={() => updateUi({ modal: 'goal' })}
+                  t={t}
+                  compact
+                />
               ) : (
                 data.goals.map((g) => {
                   const prog = Math.min((g.currentAmount / (g.targetAmount || 1)) * 100, 100);
@@ -394,9 +436,10 @@ const LifeView = React.memo(
                       className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card relative overflow-hidden transition-all hover:-translate-y-0.5`}
                     >
                       <div
-                        className={`absolute -top-12 -right-12 w-40 h-40 rounded-full blur-[44px] pointer-events-none ${
-                          isOk ? 'bg-emerald-500/15' : 'bg-[#F5A623]/15'
-                        }`}
+                        className="absolute -top-12 -right-12 w-40 h-40 rounded-full pointer-events-none"
+                        style={{
+                          background: `radial-gradient(circle, ${isOk ? '#10B981' : t.accentHex}22, transparent 68%)`
+                        }}
                       />
                       <div className="flex justify-between items-center mb-4 pr-8 relative z-10">
                         <div className="font-extrabold text-lg sm:text-xl flex items-center gap-2 truncate">
@@ -404,7 +447,7 @@ const LifeView = React.memo(
                           <span className="truncate">{g.title}</span>
                         </div>
                         <div
-                          className={`shrink-0 text-xs font-black px-2.5 py-1 rounded-full ${
+                          className={`hl-num shrink-0 text-xs font-black px-2.5 py-1 rounded-full ${
                             isOk
                               ? 'bg-emerald-500/15 text-emerald-500'
                               : `${t.primaryText} ${t.bg} border ${t.border}`
@@ -414,14 +457,14 @@ const LifeView = React.memo(
                         </div>
                       </div>
                       <div className="flex justify-between items-end mb-3 relative z-10">
-                        <span className="text-3xl sm:text-4xl font-black tracking-tight">
+                        <span className="hl-num text-3xl sm:text-4xl font-black tracking-tight">
                           {mAmt(g.currentAmount.toLocaleString())}
                         </span>
-                        <span className={`text-xs sm:text-sm font-bold ${t.textM}`}>
+                        <span className={`hl-num text-xs sm:text-sm font-bold ${t.textM}`}>
                           / {mAmt(g.targetAmount.toLocaleString())}
                         </span>
                       </div>
-                      <div className={`h-2.5 w-full ${t.bg} rounded-full overflow-hidden mb-5 relative z-10`}>
+                      <div className={`h-2 w-full ${t.bg} rounded-full overflow-hidden mb-5 relative z-10`}>
                         <div
                           className={`h-full rounded-full transition-all duration-1000 ease-out ${
                             isOk ? 'bg-emerald-500' : t.primary
@@ -432,7 +475,7 @@ const LifeView = React.memo(
                       {!isOk && (
                         <button
                           onClick={() => updateUi({ modal: 'fund', selectedItem: g })}
-                          className={`w-full py-3.5 ${t.bg} font-extrabold text-sm rounded-2xl flex justify-center items-center gap-2 active:scale-[0.98] border ${t.border} transition-all hover:border-[#E3B59B]/60 relative z-10`}
+                          className={`w-full py-3.5 ${t.bg} ${t.hoverPrimaryText} font-extrabold text-sm rounded-2xl flex justify-center items-center gap-2 active:scale-[0.98] border ${t.border} transition-all relative z-10`}
                         >
                           <Coins className={`w-4 h-4 ${t.primaryText}`} /> 存入資金
                         </button>

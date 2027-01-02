@@ -200,6 +200,7 @@ export const getTheme = (isDark, travelMode = false, palette = 'milktea') => {
         input: 'bg-[#14171F] text-white',
         ring: 'focus:ring-[#E3B59B]',
         bgHex: '#14171F',
+        cardHex: '#1E2230',
         accentHex: '#E3B59B',
         borderHex: '#2B3142',
         isDark: true
@@ -218,6 +219,7 @@ export const getTheme = (isDark, travelMode = false, palette = 'milktea') => {
         input: 'bg-[#FBF8F3] text-[#3A2F25]',
         ring: 'focus:ring-[#F5A623]',
         bgHex: '#FBF8F3',
+        cardHex: '#FFFFFF',
         accentHex: '#F5A623',
         borderHex: '#EFE8DC',
         isDark: false
@@ -238,6 +240,7 @@ export const getTheme = (isDark, travelMode = false, palette = 'milktea') => {
         input: 'bg-[#121916] text-white',
         ring: 'focus:ring-[#86C9A5]',
         bgHex: '#121916',
+        cardHex: '#1B2521',
         accentHex: '#86C9A5',
         borderHex: '#283630',
         isDark: true
@@ -256,6 +259,7 @@ export const getTheme = (isDark, travelMode = false, palette = 'milktea') => {
         input: 'bg-[#F4F8F5] text-[#24352C]',
         ring: 'focus:ring-[#2F855A]',
         bgHex: '#F4F8F5',
+        cardHex: '#FFFFFF',
         accentHex: '#2F855A',
         borderHex: '#E2ECE5',
         isDark: false
@@ -276,6 +280,7 @@ export const getTheme = (isDark, travelMode = false, palette = 'milktea') => {
         input: 'bg-[#1A1418] text-white',
         ring: 'focus:ring-[#E8A5B5]',
         bgHex: '#1A1418',
+        cardHex: '#261E24',
         accentHex: '#E8A5B5',
         borderHex: '#382B34',
         isDark: true
@@ -294,6 +299,7 @@ export const getTheme = (isDark, travelMode = false, palette = 'milktea') => {
         input: 'bg-[#FCF6F7] text-[#3F2830]',
         ring: 'focus:ring-[#D95D78]',
         bgHex: '#FCF6F7',
+        cardHex: '#FFFFFF',
         accentHex: '#D95D78',
         borderHex: '#F2E2E6',
         isDark: false
@@ -314,6 +320,7 @@ export const getTheme = (isDark, travelMode = false, palette = 'milktea') => {
         input: 'bg-[#111722] text-white',
         ring: 'focus:ring-[#8BBCE8]',
         bgHex: '#111722',
+        cardHex: '#1A2232',
         accentHex: '#8BBCE8',
         borderHex: '#273349',
         isDark: true
@@ -332,6 +339,7 @@ export const getTheme = (isDark, travelMode = false, palette = 'milktea') => {
         input: 'bg-[#F4F7FB] text-[#1E2E42]',
         ring: 'focus:ring-[#2B6CB0]',
         bgHex: '#F4F7FB',
+        cardHex: '#FFFFFF',
         accentHex: '#2B6CB0',
         borderHex: '#E1E8F2',
         isDark: false
@@ -354,6 +362,7 @@ export const getTheme = (isDark, travelMode = false, palette = 'milktea') => {
       primaryBtnText: 'text-white',
       border: isDark ? 'border-[#23324A]' : 'border-[#D5E8F6]',
       bgHex: isDark ? '#0E1522' : '#F0F7FC',
+      cardHex: isDark ? '#162032' : '#FFFFFF',
       accentHex: isDark ? '#0EA5E9' : '#0284C7',
       borderHex: isDark ? '#23324A' : '#D5E8F6'
     };

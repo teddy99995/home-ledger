@@ -185,7 +185,13 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
       .map(([name, value]) => {
         const catObj = catList.find((c) => c.name === name);
         const icon = catObj?.icon || '✨';
-        return { name, value, percentage: Math.round((value / total) * 100), icon };
+        return {
+          name,
+          value,
+          percentage: Math.round((value / total) * 100),
+          icon,
+          color: catObj?.color || null
+        };
       })
       .sort((a, b) => b.value - a.value);
   }, [tStats, ui.chartView, data.categories]);

@@ -106,17 +106,18 @@ const WalletsView = React.memo(
       <div className="space-y-5 animate-in fade-in duration-300">
         {/* 全帳號三分離資產儀表板 */}
         <div
-          className={`p-5 sm:p-6 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card relative overflow-hidden space-y-4`}
+          className={`hl-hero p-5 sm:p-6 rounded-[2rem] border ${t.border} ${t.cardInner} relative overflow-hidden space-y-4`}
         >
           <div
-            className={`absolute -top-12 -right-12 w-44 h-44 bg-gradient-to-bl ${
-              ui.isDark ? 'from-[#E3B59B]/15' : 'from-[#F5A623]/15'
-            } to-transparent rounded-full blur-[40px] pointer-events-none`}
+            className="absolute -top-14 -right-14 w-48 h-48 rounded-full pointer-events-none"
+            style={{
+              background: `radial-gradient(circle, ${t.accentHex}24, transparent 68%)`
+            }}
           />
-          <div className="flex justify-between items-end relative z-10 border-b border-dashed border-stone-200 dark:border-white/10 pb-4 gap-3">
+          <div className={`flex justify-between items-end relative z-10 border-b border-dashed ${t.border} pb-4 gap-3`}>
             <div className="min-w-0">
               <p className={`text-xs font-extrabold tracking-wider ${t.textM} mb-1.5`}>全帳號總資產</p>
-              <h2 className="text-2xl sm:text-3xl font-black tracking-tight truncate">
+              <h2 className="hl-num text-2xl sm:text-3xl font-black tracking-tight truncate">
                 {isPrivacy ? '' : '$'}
                 <AnimatedNumber value={totalAssets} masked={isPrivacy} />
               </h2>
@@ -125,7 +126,7 @@ const WalletsView = React.memo(
               <p className={`text-xs font-extrabold tracking-wider ${t.textM} mb-1.5 flex items-center justify-end gap-1`}>
                 實際可動資金 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
               </p>
-              <h2 className={`text-3xl sm:text-4xl font-black tracking-tight ${t.primaryText} truncate`}>
+              <h2 className={`hl-num text-3xl sm:text-4xl font-black tracking-tight ${t.primaryText} truncate`}>
                 {isPrivacy ? '' : '$'}
                 <AnimatedNumber value={liquidCash} masked={isPrivacy} />
               </h2>
@@ -136,26 +137,26 @@ const WalletsView = React.memo(
             <button
               type="button"
               onClick={() => switchTab('todos')}
-              className={`text-left px-4 py-3 rounded-2xl border transition-all active:scale-[0.98] ${
+              className={`text-left px-4 py-3 rounded-2xl border border-transparent transition-all active:scale-[0.98] ${
                 ui.isDark
-                  ? 'border-rose-500/15 bg-rose-500/[0.06] hover:bg-rose-500/[0.11]'
-                  : 'border-rose-100 bg-rose-50/70 hover:bg-rose-50'
+                  ? 'bg-rose-500/[0.08] hover:bg-rose-500/[0.13]'
+                  : 'bg-rose-50/90 hover:bg-rose-100/80'
               }`}
             >
               <p className={`text-[10px] font-bold ${t.textM} tracking-wider`}>待繳固定開銷</p>
-              <p className="text-lg font-black text-rose-500 mt-0.5">{mAmt(unpaidBillsTotal.toLocaleString())}</p>
+              <p className="hl-num text-lg font-black text-rose-500 mt-0.5">{mAmt(unpaidBillsTotal.toLocaleString())}</p>
             </button>
             <button
               type="button"
               onClick={() => switchTab('todos')}
-              className={`text-left px-4 py-3 rounded-2xl border transition-all active:scale-[0.98] ${
+              className={`text-left px-4 py-3 rounded-2xl border border-transparent transition-all active:scale-[0.98] ${
                 ui.isDark
-                  ? 'border-emerald-500/15 bg-emerald-500/[0.06] hover:bg-emerald-500/[0.11]'
-                  : 'border-emerald-100 bg-emerald-50/70 hover:bg-emerald-50'
+                  ? 'bg-emerald-500/[0.08] hover:bg-emerald-500/[0.13]'
+                  : 'bg-emerald-50/90 hover:bg-emerald-100/80'
               }`}
             >
               <p className={`text-[10px] font-bold ${t.textM} tracking-wider`}>待存不可動資金</p>
-              <p className="text-lg font-black text-emerald-500 mt-0.5">{mAmt(unpaidSavingsTotal.toLocaleString())}</p>
+              <p className="hl-num text-lg font-black text-emerald-600 dark:text-emerald-400 mt-0.5">{mAmt(unpaidSavingsTotal.toLocaleString())}</p>
             </button>
           </div>
 
@@ -565,9 +566,14 @@ const WalletsView = React.memo(
                   ? ui.isDark
                     ? 'bg-emerald-500/15 ring-1 ring-emerald-500/20'
                     : 'bg-emerald-50 ring-1 ring-emerald-100'
-                  : ui.isDark
-                    ? 'bg-[#E3B59B]/10 ring-1 ring-[#E3B59B]/15'
-                    : 'bg-[#FFF4E2] ring-1 ring-[#F5A623]/15';
+                  : '';
+              const tileStyle =
+                !a.isCredit && !a.isUntouchable
+                  ? {
+                      backgroundColor: `${t.accentHex}1F`,
+                      boxShadow: `inset 0 0 0 1px ${t.accentHex}33`,
+                    }
+                  : undefined;
 
               return (
                 <div
@@ -575,7 +581,10 @@ const WalletsView = React.memo(
                   className={`hl-card p-4 rounded-[1.65rem] ${t.cardInner} border ${t.border} relative flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 group`}
                 >
                   <div className="flex items-center gap-2.5 mb-3">
-                    <div className={`w-10 h-10 rounded-[0.85rem] flex items-center justify-center text-2xl shrink-0 ${tileClass}`}>
+                    <div
+                      className={`w-10 h-10 rounded-[0.85rem] flex items-center justify-center text-2xl shrink-0 ${tileClass}`}
+                      style={tileStyle}
+                    >
                       {a.icon}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -639,7 +648,7 @@ const WalletsView = React.memo(
             <button
               type="button"
               onClick={() => updateUi({ modal: 'account', selectedItem: null })}
-              className={`bg-transparent border-2 border-dashed ${t.border} rounded-[1.65rem] p-4 flex flex-col items-center justify-center ${t.textM} cursor-pointer min-h-[148px] hover:border-[#E3B59B] ${t.hoverPrimaryText} hover:bg-[#E3B59B]/10 transition-all active:scale-95`}
+              className={`bg-transparent border-2 border-dashed ${t.border} rounded-[1.65rem] p-4 flex flex-col items-center justify-center ${t.textM} cursor-pointer min-h-[148px] ${t.hoverPrimaryText} hover:border-current hover:bg-black/[0.02] dark:hover:bg-white/[0.04] transition-all active:scale-95`}
             >
               <div className={`w-10 h-10 rounded-full ${t.bg} border ${t.border} flex items-center justify-center mb-2`}>
                 <Plus className="w-5 h-5" />

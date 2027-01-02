@@ -5,10 +5,52 @@
 body {
   /* 禁用左右滑動返回上一頁的瀏覽器原生行為 */
   overscroll-behavior-x: none;
-  
+
   /* 禁用上下滑動到底時的橡皮筋回彈效果 */
   overscroll-behavior-y: none;
-  
+
   /* 確保整體禁用觸控邊緣反彈，讓 Web App 具備原生軟體的封閉感 */
-  overscroll-behavior: none; 
+  overscroll-behavior: none;
+}
+
+@layer components {
+  .hl-num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+  }
+
+  .hl-card {
+    box-shadow: var(--hl-card-shadow);
+  }
+
+  .hl-hero {
+    box-shadow: var(--hl-hero-shadow);
+  }
+
+  .hl-glass-header {
+    background-color: color-mix(in srgb, var(--hl-bg) 85%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    backdrop-filter: blur(22px) saturate(165%);
+  }
+
+  .hl-glass-dock {
+    background-color: color-mix(in srgb, var(--hl-surface) 84%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    backdrop-filter: blur(24px) saturate(170%);
+    box-shadow: var(--hl-dock-shadow);
+  }
+
+  .hl-fab {
+    border-color: var(--hl-bg);
+    box-shadow: 0 12px 26px -8px color-mix(in srgb, var(--hl-accent) 52%, rgba(0, 0, 0, 0.45));
+  }
+
+  .hl-accent-pill {
+    background-color: color-mix(in srgb, var(--hl-accent) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--hl-accent) 26%, transparent);
+  }
+
+  .hl-accent-pill:hover {
+    background-color: color-mix(in srgb, var(--hl-accent) 22%, transparent);
+  }
 }

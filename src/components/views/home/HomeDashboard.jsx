@@ -39,20 +39,11 @@ const HomeDashboard = React.memo(
     const mAmt = (val) => maskAmount(`$${val}`, isPrivacy);
 
     return (
-      <div className="w-full md:w-[37%] lg:w-[35%] md:min-w-[290px] flex flex-col gap-5 shrink-0">
+      <div className="w-full md:w-[37%] lg:w-[35%] md:min-w-[290px] flex flex-col gap-4 shrink-0">
         {/* 日期標題（日常模式：快切上/下月；旅行模式：旅程名稱與結束旅程） */}
         <div
-          className={`hl-card px-4 sm:px-5 py-4 rounded-[2rem] border ${t.border} ${t.cardInner} relative overflow-hidden`}
+          className={`hl-card px-4 py-3 rounded-[1.5rem] border ${t.border} ${t.cardInner} relative overflow-hidden`}
         >
-          <div
-            className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${
-              settings.travelMode
-                ? 'from-[#0EA5E9]/15'
-                : ui.isDark
-                  ? 'from-indigo-500/10'
-                  : 'from-[#E3B59B]/20'
-            } to-transparent rounded-full blur-[40px] pointer-events-none`}
-          />
           {settings.travelMode ? (
             <div className="flex items-center justify-between gap-2.5 relative z-10">
               <button
@@ -85,7 +76,7 @@ const HomeDashboard = React.memo(
               )}
             </div>
           ) : (
-            <div className="flex flex-col items-center gap-2 relative z-10">
+            <div className="flex flex-col items-center gap-1.5 relative z-10">
               <div className="w-full flex items-center justify-between gap-2">
                 <button
                   type="button"
@@ -94,17 +85,17 @@ const HomeDashboard = React.memo(
                     hapticTap();
                     updateUi({ date: new Date(ui.date.getFullYear(), ui.date.getMonth() - 1, 1) });
                   }}
-                  className={`p-2 rounded-full border ${t.border} ${t.bg} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all shrink-0`}
+                  className={`p-1.5 rounded-full border ${t.border} ${t.bg} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all shrink-0`}
                 >
-                  <ChevronLeft className="w-5 h-5" />
+                  <ChevronLeft className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() => updateUi({ modal: 'date' })}
-                  className={`flex items-center gap-1.5 font-black text-xl sm:text-2xl ${t.text} active:scale-95 transition-all whitespace-nowrap`}
+                  className={`flex items-center gap-1 font-black text-lg sm:text-xl ${t.text} hl-num active:scale-95 transition-all whitespace-nowrap`}
                 >
                   {`${ui.date.getFullYear()}年${ui.date.getMonth() + 1}月`}
-                  <ChevronDown className="w-5 h-5 opacity-70" />
+                  <ChevronDown className="w-4 h-4 opacity-60" />
                 </button>
                 <button
                   type="button"
@@ -113,9 +104,9 @@ const HomeDashboard = React.memo(
                     hapticTap();
                     updateUi({ date: new Date(ui.date.getFullYear(), ui.date.getMonth() + 1, 1) });
                   }}
-                  className={`p-2 rounded-full border ${t.border} ${t.bg} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all shrink-0`}
+                  className={`p-1.5 rounded-full border ${t.border} ${t.bg} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all shrink-0`}
                 >
-                  <ChevronRight className="w-5 h-5" />
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
               {!isCurrentMonth && (
@@ -125,7 +116,7 @@ const HomeDashboard = React.memo(
                     hapticTap();
                     updateUi({ date: new Date() });
                   }}
-                  className={`px-3 py-1 rounded-full text-[11px] font-black ${t.primary} ${t.primaryBtnText} shadow-sm active:scale-95 transition-all`}
+                  className={`px-3 py-0.5 rounded-full text-[10px] font-black ${t.primary} ${t.primaryBtnText} shadow-sm active:scale-95 transition-all`}
                 >
                   回本月
                 </button>
@@ -134,162 +125,126 @@ const HomeDashboard = React.memo(
           )}
         </div>
 
-        {/* 總收入與總支出（日常模式顯示，旅行模式改由專屬旅程儀表板統整） */}
-        {!settings.travelMode &&
-          (() => {
-            const incMom = prevMonthStats ? calcPercentChange(hStats.inc, prevMonthStats.inc) : null;
-            const expMom = prevMonthStats ? calcPercentChange(hStats.exp, prevMonthStats.exp) : null;
-            return (
-              <div className="grid grid-cols-2 md:grid-cols-1 xl:grid-cols-2 gap-3 relative z-10">
-                <div
-                  className={`hl-card p-3.5 sm:p-4 rounded-[1.75rem] border ${
-                    ui.isDark
-                      ? 'border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.12] via-[#1E2230] to-[#1E2230]'
-                      : 'border-emerald-200/70 bg-gradient-to-br from-emerald-50/90 via-white to-white'
-                  } relative overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5`}
-                >
-                  <div
-                    className={`absolute -right-5 -bottom-5 w-24 h-24 ${
-                      ui.isDark ? 'bg-emerald-500/15' : 'bg-emerald-400/15'
-                    } rounded-full blur-[24px] pointer-events-none`}
-                  />
-                  <div className="flex items-center justify-between mb-2.5 relative z-10 gap-1">
-                    <span
-                      className={`text-[11px] font-extrabold tracking-wide ${
-                        ui.isDark ? 'text-emerald-400/90' : 'text-emerald-700/80'
-                      }`}
-                    >
-                      總收入
-                    </span>
-                    <span
-                      className={`p-1.5 rounded-xl shrink-0 ${
-                        ui.isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-500/10 text-emerald-600'
-                      }`}
-                    >
-                      <TrendingUp className="w-3.5 h-3.5" />
-                    </span>
-                  </div>
-                  <h2
-                    className={`text-[1.25rem] sm:text-[1.45rem] md:text-[1.65rem] xl:text-[1.35rem] leading-tight font-black ${
-                      ui.isDark ? 'text-emerald-400' : 'text-emerald-600'
-                    } tracking-tight relative z-10 whitespace-nowrap`}
-                  >
-                    {isPrivacy ? '' : '$'}
-                    <AnimatedNumber value={hStats.inc} masked={isPrivacy} />
-                  </h2>
-                  {incMom !== null && (
-                    <span
-                      className={`mt-2 self-start text-[10px] font-black px-2 py-0.5 rounded-full relative z-10 whitespace-nowrap ${
-                        incMom >= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
-                      }`}
-                    >
-                      較上月 {incMom >= 0 ? `+${incMom}%` : `${incMom}%`}
-                    </span>
-                  )}
-                </div>
-
-                <div
-                  className={`hl-card p-3.5 sm:p-4 rounded-[1.75rem] border ${
-                    ui.isDark
-                      ? 'border-rose-500/20 bg-gradient-to-br from-rose-500/[0.12] via-[#1E2230] to-[#1E2230]'
-                      : 'border-rose-200/70 bg-gradient-to-br from-rose-50/90 via-white to-white'
-                  } relative overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5`}
-                >
-                  <div
-                    className={`absolute -right-5 -bottom-5 w-24 h-24 ${
-                      ui.isDark ? 'bg-rose-500/15' : 'bg-rose-400/15'
-                    } rounded-full blur-[24px] pointer-events-none`}
-                  />
-                  <div className="flex items-center justify-between mb-2.5 relative z-10 gap-1">
-                    <span
-                      className={`text-[11px] font-extrabold tracking-wide ${
-                        ui.isDark ? 'text-rose-400/90' : 'text-rose-700/80'
-                      }`}
-                    >
-                      總支出
-                    </span>
-                    <span
-                      className={`p-1.5 rounded-xl shrink-0 ${
-                        ui.isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-500/10 text-rose-500'
-                      }`}
-                    >
-                      <TrendingDown className="w-3.5 h-3.5" />
-                    </span>
-                  </div>
-                  <h2
-                    className={`text-[1.25rem] sm:text-[1.45rem] md:text-[1.65rem] xl:text-[1.35rem] leading-tight font-black ${
-                      ui.isDark ? 'text-rose-400' : 'text-rose-500'
-                    } tracking-tight relative z-10 whitespace-nowrap`}
-                  >
-                    {isPrivacy ? '' : '$'}
-                    <AnimatedNumber value={hStats.exp} masked={isPrivacy} />
-                  </h2>
-                  {expMom !== null && (
-                    <span
-                      className={`mt-2 self-start text-[10px] font-black px-2 py-0.5 rounded-full relative z-10 whitespace-nowrap ${
-                        expMom <= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
-                      }`}
-                    >
-                      較上月 {expMom >= 0 ? `+${expMom}%` : `${expMom}%`}
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
-
-        {/* 實際結餘（僅日常模式顯示，避免旅行模式誤顯示「本期入不敷出」） */}
+        {/* 旗艦收支總覽卡（整合實際餘額 + 總收入 + 總支出） */}
         {!settings.travelMode &&
           (() => {
             const net = hStats.inc - hStats.exp;
             const savingRate = hStats.inc > 0 ? Math.round((net / hStats.inc) * 100) : null;
             const expRatio =
               hStats.inc > 0 ? Math.min(100, Math.round((hStats.exp / hStats.inc) * 100)) : hStats.exp > 0 ? 100 : 0;
+            const incMom = prevMonthStats ? calcPercentChange(hStats.inc, prevMonthStats.inc) : null;
+            const expMom = prevMonthStats ? calcPercentChange(hStats.exp, prevMonthStats.exp) : null;
+
             return (
               <div
-                className={`hl-card relative overflow-hidden px-5 py-5 rounded-[2rem] border ${t.border} ${t.cardInner}`}
+                className={`hl-hero relative overflow-hidden p-5 sm:p-6 rounded-[2rem] border ${t.border} ${t.cardInner}`}
               >
                 <div
-                  className={`absolute -top-12 -right-10 w-40 h-40 rounded-full blur-[50px] pointer-events-none ${
-                    net >= 0 ? (ui.isDark ? 'bg-[#E3B59B]/15' : 'bg-[#F5A623]/15') : 'bg-rose-500/15'
-                  }`}
+                  className="absolute -top-16 -right-14 w-52 h-52 rounded-full pointer-events-none"
+                  style={{
+                    background: `radial-gradient(circle at top right, ${net >= 0 ? t.accentHex : '#F43F5E'}22, transparent 66%)`
+                  }}
                 />
-                <div className="flex items-center justify-between relative z-10 mb-1.5">
-                  <span className={`text-[11px] font-extrabold tracking-wider ${t.textM}`}>實際餘額</span>
-                  {savingRate !== null && (
-                    <span
-                      className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                        savingRate >= 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
-                      }`}
-                    >
-                      儲蓄率 {savingRate}%
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between mb-1.5 gap-2">
+                    <span className={`text-[11px] font-extrabold tracking-widest uppercase ${t.textM}`}>
+                      實際餘額
                     </span>
-                  )}
-                </div>
-                <h2
-                  className={`relative z-10 text-[2.75rem] sm:text-[3.25rem] leading-none font-black tracking-tighter ${
-                    net >= 0 ? t.text : 'text-[#F43F5E]'
-                  }`}
-                >
-                  {!isPrivacy && (
-                    <span className={`text-[0.55em] align-top mr-0.5 ${t.textM}`}>$</span>
-                  )}
-                  <AnimatedNumber value={net} masked={isPrivacy} />
-                </h2>
-                <div className="relative z-10 mt-4 space-y-1.5">
-                  <div
-                    className={`w-full h-1.5 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.06]' : 'bg-stone-100'}`}
-                  >
-                    <div
-                      className={`h-full rounded-full transition-all duration-700 ${
-                        expRatio >= 100 ? 'bg-rose-500' : expRatio >= 80 ? 'bg-amber-500' : 'bg-emerald-500'
-                      }`}
-                      style={{ width: `${expRatio}%` }}
-                    />
+                    {savingRate !== null && (
+                      <span
+                        className={`text-[10px] font-black px-2.5 py-0.5 rounded-full hl-num shrink-0 ${
+                          savingRate >= 0
+                            ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                            : 'bg-rose-500/12 text-rose-500'
+                        }`}
+                      >
+                        儲蓄率 {savingRate}%
+                      </span>
+                    )}
                   </div>
-                  <div className={`flex justify-between text-[10px] font-bold ${t.textM}`}>
-                    <span>支出佔收入 {hStats.inc > 0 ? `${Math.round((hStats.exp / hStats.inc) * 100)}%` : '—'}</span>
-                    <span>{net >= 0 ? '收支健康' : '本期入不敷出'}</span>
+                  <h2
+                    className={`hl-num text-[2.6rem] sm:text-[3.1rem] leading-none font-black tracking-tighter whitespace-nowrap ${
+                      net >= 0 ? t.text : 'text-rose-500'
+                    }`}
+                  >
+                    {!isPrivacy && (
+                      <span className={`text-[0.52em] align-top mr-0.5 font-extrabold ${t.textM}`}>$</span>
+                    )}
+                    <AnimatedNumber value={net} masked={isPrivacy} />
+                  </h2>
+
+                  <div className="mt-4 space-y-1.5">
+                    <div
+                      className={`w-full h-1 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}
+                    >
+                      <div
+                        className={`h-full rounded-full transition-all duration-700 ${
+                          expRatio >= 100 ? 'bg-rose-500' : expRatio >= 80 ? 'bg-amber-500' : 'bg-emerald-500'
+                        }`}
+                        style={{ width: `${expRatio}%` }}
+                      />
+                    </div>
+                    <div className={`flex justify-between text-[10px] font-bold ${t.textM}`}>
+                      <span className="hl-num">
+                        支出佔收入 {hStats.inc > 0 ? `${Math.round((hStats.exp / hStats.inc) * 100)}%` : '—'}
+                      </span>
+                      <span>{net >= 0 ? '收支健康' : '本期入不敷出'}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 整合式收入 / 支出列（md 單欄確保 iPad 左欄完整顯示不截斷） */}
+                <div className={`relative z-10 border-t ${t.border} mt-5 pt-4 grid grid-cols-2 md:grid-cols-1 xl:grid-cols-2 gap-2.5`}>
+                  <div className={`rounded-2xl ${t.bg} px-3.5 py-3 flex flex-col justify-between gap-1.5 min-w-0`}>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className={`text-[11px] font-extrabold ${t.textM}`}>總收入</span>
+                      <span className="w-6 h-6 rounded-lg bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <TrendingUp className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-1.5 flex-wrap">
+                      <span className="hl-num text-[1.15rem] sm:text-[1.25rem] md:text-[1.35rem] xl:text-[1.1rem] leading-tight font-black text-emerald-600 dark:text-emerald-400 tracking-tight whitespace-nowrap">
+                        {isPrivacy ? '' : '$'}
+                        <AnimatedNumber value={hStats.inc} masked={isPrivacy} />
+                      </span>
+                      {incMom !== null && (
+                        <span
+                          className={`hl-num text-[9.5px] font-black px-1.5 py-0.5 rounded-full whitespace-nowrap ${
+                            incMom >= 0
+                              ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-rose-500/12 text-rose-500'
+                          }`}
+                        >
+                          {incMom >= 0 ? `+${incMom}%` : `${incMom}%`}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className={`rounded-2xl ${t.bg} px-3.5 py-3 flex flex-col justify-between gap-1.5 min-w-0`}>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className={`text-[11px] font-extrabold ${t.textM}`}>總支出</span>
+                      <span className="w-6 h-6 rounded-lg bg-rose-500/12 text-rose-500 flex items-center justify-center shrink-0">
+                        <TrendingDown className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-1.5 flex-wrap">
+                      <span className="hl-num text-[1.15rem] sm:text-[1.25rem] md:text-[1.35rem] xl:text-[1.1rem] leading-tight font-black text-rose-500 tracking-tight whitespace-nowrap">
+                        {isPrivacy ? '' : '$'}
+                        <AnimatedNumber value={hStats.exp} masked={isPrivacy} />
+                      </span>
+                      {expMom !== null && (
+                        <span
+                          className={`hl-num text-[9.5px] font-black px-1.5 py-0.5 rounded-full whitespace-nowrap ${
+                            expMom <= 0
+                              ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-rose-500/12 text-rose-500'
+                          }`}
+                        >
+                          {expMom >= 0 ? `+${expMom}%` : `${expMom}%`}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -590,54 +545,54 @@ const HomeDashboard = React.memo(
             );
           })()}
 
-        {/* 四步驟預算面板 */}
+        {/* 單層建築感預算配置卡（消除多層嵌套卡片與紫色衝突） */}
         {!settings.travelMode && (
-          <div className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card relative overflow-hidden`}>
+          <div className={`hl-card rounded-[1.85rem] border ${t.border} ${t.cardInner} overflow-hidden`}>
+            <div className={`px-5 py-3.5 border-b ${t.border} flex items-center justify-between gap-2`}>
+              <span className={`text-[11px] font-extrabold tracking-widest uppercase ${t.textM}`}>
+                本月預算配置
+              </span>
+              {ui.filterAccount && ui.filterAccount !== 'all' && (
+                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${t.bg} ${t.primaryText}`}>
+                  {activeAccounts.find((a) => a.id === ui.filterAccount)?.name || '單一帳戶'}
+                </span>
+              )}
+            </div>
+
             {!ui.filterAccount || ui.filterAccount === 'all' ? (
-              <div className="space-y-4 relative z-10">
-                <div
-                  className={`relative p-5 rounded-[1.5rem] border ${
-                    ui.isDark
-                      ? 'border-indigo-500/20 bg-indigo-500/5'
-                      : 'border-indigo-100 bg-gradient-to-br from-indigo-50 to-white'
-                  } overflow-hidden shadow-sm`}
-                >
-                  <div className="flex justify-between items-center mb-3">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-indigo-500/10 rounded-[0.85rem] text-indigo-600 dark:text-indigo-400">
+              <div className={`divide-y ${ui.isDark ? 'divide-white/[0.06]' : 'divide-stone-200/70'}`}>
+                <div className="px-5 py-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-xl bg-teal-500/12 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
                         <Home className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <span className={`text-sm font-extrabold ${t.text} block whitespace-nowrap`}>共同家用</span>
+                        <span className={`hl-num text-[10px] font-bold ${t.textM} block whitespace-nowrap`}>
+                          可用 {mAmt(fourSteps.joint.usable.toLocaleString())}
+                        </span>
                       </div>
-                      <span className={`text-[15px] font-extrabold ${t.text}`}>共同家用</span>
                     </div>
-                    <div className="text-right">
-                      <span className={`text-[9px] font-bold ${t.textM} block mb-0.5`}>總可用分配</span>
-                      <span className="font-black text-sm text-indigo-600 dark:text-indigo-400">
-                        {mAmt(fourSteps.joint.usable.toLocaleString())}
+                    <div className="text-right shrink-0">
+                      <span className={`text-[10px] font-bold ${t.textM} block`}>剩餘</span>
+                      <span
+                        className={`hl-num font-black text-lg xl:text-xl leading-tight tracking-tight whitespace-nowrap ${
+                          fourSteps.joint.remain < 0 ? 'text-rose-500' : t.text
+                        }`}
+                      >
+                        {maskAmount(
+                          `${fourSteps.joint.remain < 0 ? '−' : ''}$${Math.abs(fourSteps.joint.remain).toLocaleString()}`,
+                          isPrivacy
+                        )}
                       </span>
                     </div>
                   </div>
-                  <div
-                    className={`flex justify-between items-end gap-2 pt-3 border-t border-dashed ${
-                      ui.isDark ? 'border-indigo-500/20' : 'border-indigo-200'
-                    }`}
-                  >
-                    <span className={`text-[11px] font-bold ${t.textM} whitespace-nowrap shrink-0`}>剩餘可運用</span>
-                    <span
-                      className={`font-black text-xl xl:text-[1.6rem] leading-none tracking-tight whitespace-nowrap ${
-                        fourSteps.joint.remain < 0 ? 'text-rose-500' : t.text
-                      }`}
-                    >
-                      {maskAmount(
-                        `${fourSteps.joint.remain < 0 ? '−' : ''}$${Math.abs(fourSteps.joint.remain).toLocaleString()}`,
-                        isPrivacy
-                      )}
-                    </span>
-                  </div>
                   {fourSteps.joint.usable > 0 && (
-                    <div className="mt-3 w-full h-1.5 rounded-full bg-indigo-500/10 overflow-hidden">
+                    <div className={`w-full h-1 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}>
                       <div
                         className={`h-full rounded-full transition-all duration-700 ${
-                          fourSteps.joint.remain < 0 ? 'bg-rose-500' : 'bg-indigo-500'
+                          fourSteps.joint.remain < 0 ? 'bg-rose-500' : 'bg-teal-500'
                         }`}
                         style={{
                           width: `${Math.max(0, Math.min(100, Math.round((fourSteps.joint.remain / fourSteps.joint.usable) * 100)))}%`
@@ -647,46 +602,35 @@ const HomeDashboard = React.memo(
                   )}
                 </div>
 
-                <div
-                  className={`relative p-5 rounded-[1.5rem] border ${
-                    ui.isDark
-                      ? 'border-emerald-500/20 bg-emerald-500/5'
-                      : 'border-emerald-100 bg-gradient-to-br from-emerald-50 to-white'
-                  } overflow-hidden shadow-sm`}
-                >
-                  <div className="flex justify-between items-center mb-3 gap-2">
+                <div className="px-5 py-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="p-2 bg-emerald-500/10 rounded-[0.85rem] text-emerald-600 dark:text-emerald-400 shrink-0">
+                      <span className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                         <Wallet className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <span className={`text-sm font-extrabold ${t.text} block whitespace-nowrap`}>個人零用</span>
+                        <span className={`hl-num text-[10px] font-bold ${t.textM} block whitespace-nowrap`}>
+                          可用 {mAmt(fourSteps.personal.usable.toLocaleString())}
+                        </span>
                       </div>
-                      <span className={`text-[15px] font-extrabold ${t.text} whitespace-nowrap`}>個人零用</span>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className={`text-[9px] font-bold ${t.textM} block mb-0.5 whitespace-nowrap`}>總可用分配</span>
-                      <span className="font-black text-sm text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                        {mAmt(fourSteps.personal.usable.toLocaleString())}
+                      <span className={`text-[10px] font-bold ${t.textM} block`}>剩餘</span>
+                      <span
+                        className={`hl-num font-black text-lg xl:text-xl leading-tight tracking-tight whitespace-nowrap ${
+                          fourSteps.personal.remain < 0 ? 'text-rose-500' : t.text
+                        }`}
+                      >
+                        {maskAmount(
+                          `${fourSteps.personal.remain < 0 ? '−' : ''}$${Math.abs(fourSteps.personal.remain).toLocaleString()}`,
+                          isPrivacy
+                        )}
                       </span>
                     </div>
                   </div>
-                  <div
-                    className={`flex justify-between items-end gap-2 pt-3 border-t border-dashed ${
-                      ui.isDark ? 'border-emerald-500/20' : 'border-emerald-200'
-                    }`}
-                  >
-                    <span className={`text-[11px] font-bold ${t.textM} whitespace-nowrap shrink-0`}>剩餘可運用</span>
-                    <span
-                      className={`font-black text-xl xl:text-[1.6rem] leading-none tracking-tight whitespace-nowrap ${
-                        fourSteps.personal.remain < 0 ? 'text-rose-500' : t.text
-                      }`}
-                    >
-                      {maskAmount(
-                        `${fourSteps.personal.remain < 0 ? '−' : ''}$${Math.abs(fourSteps.personal.remain).toLocaleString()}`,
-                        isPrivacy
-                      )}
-                    </span>
-                  </div>
                   {fourSteps.personal.usable > 0 && (
-                    <div className="mt-3 w-full h-1.5 rounded-full bg-emerald-500/10 overflow-hidden">
+                    <div className={`w-full h-1 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}>
                       <div
                         className={`h-full rounded-full transition-all duration-700 ${
                           fourSteps.personal.remain < 0 ? 'bg-rose-500' : 'bg-emerald-500'
@@ -700,39 +644,39 @@ const HomeDashboard = React.memo(
                 </div>
               </div>
             ) : (
-              <div className="space-y-4 relative z-10">
-                <div className="flex justify-between items-end gap-2">
+              <div className="px-5 py-4 space-y-3">
+                <div className="flex justify-between items-baseline gap-2">
                   <span className={`text-xs font-bold ${t.textM} whitespace-nowrap`}>帳戶總預算</span>
-                  <span className="font-black text-lg whitespace-nowrap">
+                  <span className="hl-num font-black text-base whitespace-nowrap">
                     {mAmt(fourSteps.current.total.toLocaleString())}
                   </span>
                 </div>
-                <div className="flex justify-between items-end gap-2 text-rose-500">
+                <div className="flex justify-between items-baseline gap-2 text-rose-500">
                   <span className="text-xs font-bold whitespace-nowrap">已扣固定帳單</span>
-                  <span className="font-black text-lg whitespace-nowrap">
+                  <span className="hl-num font-black text-base whitespace-nowrap">
                     {maskAmount(`−$${fourSteps.current.bills.toLocaleString()}`, isPrivacy)}
                   </span>
                 </div>
-                <div className="flex justify-between items-end gap-2 text-emerald-500 border-b border-dashed border-stone-200 dark:border-stone-700 pb-4">
+                <div className={`flex justify-between items-baseline gap-2 text-emerald-600 dark:text-emerald-400 border-b border-dashed ${t.border} pb-3`}>
                   <span className="text-xs font-bold whitespace-nowrap">已扣目標存款</span>
-                  <span className="font-black text-lg whitespace-nowrap">
+                  <span className="hl-num font-black text-base whitespace-nowrap">
                     {maskAmount(`−$${fourSteps.current.savings.toLocaleString()}`, isPrivacy)}
                   </span>
                 </div>
-                <div className="flex justify-between items-end gap-2 pt-2">
-                  <span className={`text-sm font-bold ${t.text} whitespace-nowrap`}>分配日常可用</span>
-                  <span className="font-black text-2xl xl:text-3xl text-indigo-500 whitespace-nowrap">
+                <div className="flex justify-between items-baseline gap-2 pt-0.5">
+                  <span className={`text-sm font-extrabold ${t.text} whitespace-nowrap`}>分配日常可用</span>
+                  <span className={`hl-num font-black text-xl xl:text-2xl ${t.primaryText} whitespace-nowrap`}>
                     {mAmt(fourSteps.current.usable.toLocaleString())}
                   </span>
                 </div>
               </div>
             )}
 
-            <div className={`mt-4 p-4 sm:p-5 rounded-2xl ${t.bg} border ${t.border} shadow-inner relative z-10 space-y-2.5`}>
+            <div className={`${t.bg} border-t ${t.border} px-5 py-4 space-y-2`}>
               <div className="flex justify-between items-center gap-2">
                 <span className={`text-xs font-bold ${t.textM} whitespace-nowrap shrink-0`}>目前帳戶總剩餘</span>
                 <span
-                  className={`font-black text-xl xl:text-2xl whitespace-nowrap ${
+                  className={`hl-num font-black text-lg xl:text-xl whitespace-nowrap ${
                     fourSteps.current.remain < 0 ? 'text-rose-500' : t.text
                   }`}
                 >
@@ -744,7 +688,7 @@ const HomeDashboard = React.memo(
               </div>
               <div className="flex justify-between items-center gap-2">
                 <span className={`text-xs font-bold ${t.textM} whitespace-nowrap shrink-0`}>建議每日安全額度</span>
-                <span className="font-black text-lg xl:text-xl text-emerald-500 whitespace-nowrap">
+                <span className="hl-num font-black text-base xl:text-lg text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                   {mAmt(fourSteps.safeDailySpend.toLocaleString())}
                 </span>
               </div>
@@ -754,7 +698,7 @@ const HomeDashboard = React.memo(
 
         {/* 分類預算進度卡片（有設定時顯示） */}
         {!settings.travelMode && categoryBudgetItems.length > 0 && (
-          <div className={`p-5 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card space-y-3`}>
+          <div className={`hl-card p-5 rounded-[1.85rem] border ${t.border} ${t.cardInner} space-y-3`}>
             <div className="flex justify-between items-center">
               <h3 className={`font-black text-sm flex items-center gap-1.5 ${t.text}`}>
                 <Target className="w-4 h-4 text-rose-500" /> 分類預算監控
@@ -777,13 +721,13 @@ const HomeDashboard = React.memo(
                         <span>{item.icon}</span> {item.name}
                         {isOver && <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />}
                       </span>
-                      <span className={isOver ? 'text-rose-500' : isWarn ? 'text-amber-500' : t.textM}>
+                      <span className={`hl-num ${isOver ? 'text-rose-500' : isWarn ? 'text-amber-500' : t.textM}`}>
                         {isPrivacy
                           ? `•••• (${item.pct}%)`
                           : `$${item.spent.toLocaleString()} / $${item.limit.toLocaleString()} (${item.pct}%)`}
                       </span>
                     </div>
-                    <div className={`h-2 w-full rounded-full ${t.bg} overflow-hidden`}>
+                    <div className={`h-1.5 w-full rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}>
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${
                           isOver ? 'bg-rose-500' : isWarn ? 'bg-amber-500' : 'bg-emerald-500'
@@ -801,14 +745,14 @@ const HomeDashboard = React.memo(
         {/* 帳戶與幣別篩選器 */}
         <div className="flex flex-col gap-2">
           <div
-            className={`flex p-1.5 rounded-2xl border ${t.border} ${t.cardInner} overflow-x-auto hide-scrollbar gap-1 shadow-sm`}
+            className={`hl-card flex p-1.5 rounded-2xl border ${t.border} ${t.cardInner} overflow-x-auto hide-scrollbar gap-1`}
           >
             <button
               onClick={() => updateUi({ filterAccount: 'all' })}
-              className={`shrink-0 px-4 py-2 font-bold text-sm rounded-xl transition-all ${
+              className={`shrink-0 px-3.5 py-2 font-extrabold text-xs sm:text-sm rounded-xl transition-all active:scale-95 ${
                 !ui.filterAccount || ui.filterAccount === 'all'
-                  ? `${t.bg} shadow-md ${t.primaryText}`
-                  : t.textM
+                  ? `${t.primary} ${t.primaryBtnText} shadow-sm`
+                  : `${t.textM} hover:opacity-80`
               }`}
             >
               全部帳戶
@@ -817,8 +761,10 @@ const HomeDashboard = React.memo(
               <button
                 key={a.id}
                 onClick={() => updateUi({ filterAccount: a.id })}
-                className={`shrink-0 px-4 py-2 font-bold text-sm rounded-xl transition-all ${
-                  ui.filterAccount === a.id ? `${t.bg} shadow-md ${t.primaryText}` : t.textM
+                className={`shrink-0 px-3.5 py-2 font-extrabold text-xs sm:text-sm rounded-xl transition-all active:scale-95 ${
+                  ui.filterAccount === a.id
+                    ? `${t.primary} ${t.primaryBtnText} shadow-sm`
+                    : `${t.textM} hover:opacity-80`
                 }`}
               >
                 {a.name}
@@ -826,33 +772,24 @@ const HomeDashboard = React.memo(
             ))}
           </div>
           {settings.travelMode && (
-            <div className={`flex p-1.5 rounded-2xl border ${t.border} ${t.cardInner} shadow-sm`}>
-              <button
-                onClick={() => updateUi({ filterCurrency: 'all' })}
-                className={`flex-1 py-2 font-bold text-sm rounded-xl transition-all ${
-                  !ui.filterCurrency || ui.filterCurrency === 'all'
-                    ? `${t.bg} shadow-md ${t.primaryText}`
-                    : t.textM
-                }`}
-              >
-                全幣別
-              </button>
-              <button
-                onClick={() => updateUi({ filterCurrency: 'twd' })}
-                className={`flex-1 py-2 font-bold text-sm rounded-xl transition-all ${
-                  ui.filterCurrency === 'twd' ? `${t.bg} shadow-md ${t.primaryText}` : t.textM
-                }`}
-              >
-                台幣明細
-              </button>
-              <button
-                onClick={() => updateUi({ filterCurrency: 'foreign' })}
-                className={`flex-1 py-2 font-bold text-sm rounded-xl transition-all ${
-                  ui.filterCurrency === 'foreign' ? `${t.bg} shadow-md ${t.primaryText}` : t.textM
-                }`}
-              >
-                外幣明細
-              </button>
+            <div className={`hl-card flex p-1.5 rounded-2xl border ${t.border} ${t.cardInner} gap-1`}>
+              {[
+                { id: 'all', label: '全幣別' },
+                { id: 'twd', label: '台幣明細' },
+                { id: 'foreign', label: '外幣明細' }
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  onClick={() => updateUi({ filterCurrency: opt.id })}
+                  className={`flex-1 py-2 font-extrabold text-xs sm:text-sm rounded-xl transition-all active:scale-95 ${
+                    (ui.filterCurrency || 'all') === opt.id
+                      ? `${t.primary} ${t.primaryBtnText} shadow-sm`
+                      : `${t.textM} hover:opacity-80`
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           )}
         </div>

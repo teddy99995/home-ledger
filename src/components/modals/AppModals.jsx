@@ -167,9 +167,12 @@ const AppModals = React.memo(
         className="fixed inset-0 z-[50] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm animate-in fade-in duration-300"
       >
         <div
-          className={`hl-sheet w-full max-w-md md:max-w-xl ${t.cardInner} rounded-t-[2rem] sm:rounded-[2rem] flex flex-col shadow-[0_-20px_60px_-15px_rgba(0,0,0,0.45)] overflow-hidden mt-10 sm:mt-0 h-[92vh] sm:h-auto sm:max-h-[92vh] border ${
-            ui.isDark ? 'border-white/[0.07]' : 'border-stone-200/80'
-          }`}
+          style={{
+            boxShadow: ui.isDark
+              ? '0 1px 0 rgba(255,255,255,0.08) inset, 0 -20px 60px -15px rgba(0,0,0,0.6)'
+              : '0 1px 0 rgba(255,255,255,0.9) inset, 0 -20px 55px -15px rgba(32,26,20,0.28)'
+          }}
+          className={`hl-sheet w-full max-w-md md:max-w-xl ${t.cardInner} rounded-t-[2rem] sm:rounded-[2rem] flex flex-col overflow-hidden mt-10 sm:mt-0 h-[92vh] sm:h-auto sm:max-h-[92vh] border ${t.border}`}
         >
           <div className="sm:hidden flex justify-center pt-2.5">
             <div className={`w-10 h-1.5 rounded-full ${ui.isDark ? 'bg-white/15' : 'bg-stone-300'}`} />

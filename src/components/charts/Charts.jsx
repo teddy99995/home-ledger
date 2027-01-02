@@ -126,7 +126,7 @@ export const LineChart = React.memo(({ data, scopeLabel, isPrivacy = false, t })
                   cy={getY(d.inc)}
                   r={isSelected ? 5.5 : 3.5}
                   fill="#10B981"
-                  stroke={t.isDark ? '#1E2230' : '#FFF'}
+                  stroke={t.cardHex}
                   strokeWidth="2"
                 />
                 <circle
@@ -134,7 +134,7 @@ export const LineChart = React.memo(({ data, scopeLabel, isPrivacy = false, t })
                   cy={getY(d.exp)}
                   r={isSelected ? 5.5 : 3.5}
                   fill="#F43F5E"
-                  stroke={t.isDark ? '#1E2230' : '#FFF'}
+                  stroke={t.cardHex}
                   strokeWidth="2"
                 />
                 <text
@@ -186,7 +186,7 @@ export const MonthlyBarChart = React.memo(({ allTxs, baseDate, scopeLabel, isPri
     <div className={`${t.cardInner} rounded-[2rem] p-5 border ${t.border} hl-card space-y-4`}>
       <div className="flex justify-between items-center gap-2">
         <h4 className={`font-black text-sm flex items-center gap-1.5 ${t.text} truncate`}>
-          <BarChart3 className="w-5 h-5 text-indigo-500 shrink-0" />
+          <BarChart3 className={`w-5 h-5 shrink-0 ${t.primaryText}`} />
           <span className="truncate">
             近 6 個月收支對比{scopeLabel ? ` · ${scopeLabel}` : ''}
           </span>
@@ -198,7 +198,7 @@ export const MonthlyBarChart = React.memo(({ allTxs, baseDate, scopeLabel, isPri
       </div>
 
       {current && (
-        <div className={`flex justify-between items-center p-3 rounded-xl ${t.bg} border ${t.border} text-xs font-bold`}>
+        <div className={`hl-num flex justify-between items-center p-3 rounded-xl ${t.bg} border ${t.border} text-xs font-bold`}>
           <span className={t.text}>{current.ym}</span>
           <div className="flex gap-3">
             <span className="text-emerald-500">
@@ -207,7 +207,7 @@ export const MonthlyBarChart = React.memo(({ allTxs, baseDate, scopeLabel, isPri
             <span className="text-rose-500">
               {maskAmount(`-$${current.exp.toLocaleString()}`, isPrivacy)}
             </span>
-            <span className={current.net >= 0 ? 'text-indigo-500' : 'text-amber-500'}>
+            <span className={current.net >= 0 ? t.primaryText : 'text-amber-500'}>
               淨額 {maskAmount(`${current.net >= 0 ? '+' : ''}$${current.net.toLocaleString()}`, isPrivacy)}
             </span>
           </div>
@@ -224,8 +224,9 @@ export const MonthlyBarChart = React.memo(({ allTxs, baseDate, scopeLabel, isPri
               key={m.ym}
               type="button"
               onClick={() => setSelectedIdx(idx)}
+              style={isSelected ? { boxShadow: `inset 0 0 0 1px ${t.accentHex}66` } : undefined}
               className={`flex flex-col items-center gap-2 h-full justify-end p-1.5 rounded-xl transition-all ${
-                isSelected ? `${t.bg} ring-1 ring-indigo-500/40 shadow-sm` : 'hover:bg-black/5 dark:hover:bg-white/5'
+                isSelected ? `${t.bg} shadow-sm` : 'hover:bg-black/5 dark:hover:bg-white/5'
               }`}
             >
               <div className="flex items-end gap-1 h-24 w-full justify-center">
@@ -319,7 +320,7 @@ export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filter
           </span>
         </h4>
         <span
-          className={`text-xs font-black px-2.5 py-1 rounded-full shrink-0 ${
+          className={`hl-num text-xs font-black px-2.5 py-1 rounded-full shrink-0 ${
             delta >= 0 ? 'bg-emerald-500/10 text-emerald-500' : 'bg-rose-500/10 text-rose-500'
           }`}
         >
@@ -331,7 +332,7 @@ export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filter
         <span className={`text-xs font-bold ${t.textM}`}>
           {active.ym} {isSingleAccount ? '餘額' : '淨值'}
         </span>
-        <span className={`text-2xl font-black ${t.text}`}>
+        <span className={`hl-num text-2xl font-black ${t.text}`}>
           {maskAmount(`$${active.value.toLocaleString()}`, isPrivacy)}
         </span>
       </div>
@@ -369,7 +370,7 @@ export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filter
                 cy={cy}
                 r={isAct ? 5 : 3.5}
                 fill="#0EA5E9"
-                stroke={t.isDark ? '#1E2230' : '#FFF'}
+                stroke={t.cardHex}
                 strokeWidth="2"
               />
               <text
@@ -399,8 +400,8 @@ export const PayerStatsCard = React.memo(({ payerStats, isPrivacy = false, t }) 
       key: 'joint',
       label: '共同帳戶',
       icon: '🏠',
-      color: 'bg-indigo-500',
-      textColor: 'text-indigo-500',
+      color: 'bg-teal-500',
+      textColor: 'text-teal-600 dark:text-teal-400',
       data: payerStats.joint
     },
     {
@@ -408,7 +409,7 @@ export const PayerStatsCard = React.memo(({ payerStats, isPrivacy = false, t }) 
       label: '老公付款',
       icon: '👨',
       color: 'bg-sky-500',
-      textColor: 'text-sky-500',
+      textColor: 'text-sky-600 dark:text-sky-400',
       data: payerStats.husband
     },
     {
@@ -425,15 +426,15 @@ export const PayerStatsCard = React.memo(({ payerStats, isPrivacy = false, t }) 
     <div className={`${t.cardInner} rounded-[2rem] p-6 border ${t.border} hl-card space-y-4`}>
       <div className="flex justify-between items-center">
         <h3 className="font-black text-base flex items-center gap-2">
-          <Users className="w-5 h-5 text-indigo-500" /> 家庭成員支出統計
+          <Users className={`w-5 h-5 ${t.primaryText}`} /> 家庭成員支出統計
         </h3>
-        <span className={`text-xs font-bold ${t.textM}`}>
+        <span className={`hl-num text-xs font-bold ${t.textM}`}>
           總計 {maskAmount(`$${payerStats.total.toLocaleString()}`, isPrivacy)}
         </span>
       </div>
 
       {/* 堆疊比例條 */}
-      <div className={`h-3.5 w-full rounded-full overflow-hidden flex ${t.bg}`}>
+      <div className={`h-2.5 w-full rounded-full overflow-hidden flex ${t.bg}`}>
         {members.map((m) => {
           const pct = payerStats.total > 0 ? (m.data.amount / total) * 100 : 0;
           if (pct <= 0) return null;
@@ -455,10 +456,10 @@ export const PayerStatsCard = React.memo(({ payerStats, isPrivacy = false, t }) 
             <div key={m.key} className={`p-3 rounded-2xl border ${t.border} ${t.bg} text-center space-y-1`}>
               <div className="text-xl">{m.icon}</div>
               <p className={`text-[11px] font-bold ${t.textM}`}>{m.label}</p>
-              <p className={`font-black text-sm ${m.textColor} truncate`}>
+              <p className={`hl-num font-black text-sm ${m.textColor} truncate`}>
                 {maskAmount(`$${m.data.amount.toLocaleString()}`, isPrivacy)}
               </p>
-              <p className={`text-[10px] font-bold ${t.textM}`}>
+              <p className={`hl-num text-[10px] font-bold ${t.textM}`}>
                 {pct}% · {m.data.count} 筆
               </p>
             </div>

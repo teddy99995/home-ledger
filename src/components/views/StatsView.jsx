@@ -63,14 +63,14 @@ const StatsView = React.memo(
         {/* 帳戶與幣別雙層篩選器 */}
         <div className="flex flex-col gap-2">
           <div
-            className={`flex p-1.5 rounded-2xl border ${t.border} ${t.cardInner} overflow-x-auto hide-scrollbar gap-1 shadow-sm`}
+            className={`hl-card flex p-1.5 rounded-2xl border ${t.border} ${t.cardInner} overflow-x-auto hide-scrollbar gap-1`}
           >
             <button
               onClick={() => updateUi({ filterAccount: 'all' })}
-              className={`shrink-0 px-4 py-2 font-bold text-sm rounded-xl transition-all ${
+              className={`shrink-0 px-3.5 py-2 font-extrabold text-xs sm:text-sm rounded-xl transition-all active:scale-95 ${
                 !ui.filterAccount || ui.filterAccount === 'all'
-                  ? `${t.bg} shadow-md ${t.primaryText}`
-                  : t.textM
+                  ? `${t.primary} ${t.primaryBtnText} shadow-sm`
+                  : `${t.textM} hover:opacity-80`
               }`}
             >
               全部帳戶
@@ -79,8 +79,10 @@ const StatsView = React.memo(
               <button
                 key={a.id}
                 onClick={() => updateUi({ filterAccount: a.id })}
-                className={`shrink-0 px-4 py-2 font-bold text-sm rounded-xl transition-all ${
-                  ui.filterAccount === a.id ? `${t.bg} shadow-md ${t.primaryText}` : t.textM
+                className={`shrink-0 px-3.5 py-2 font-extrabold text-xs sm:text-sm rounded-xl transition-all active:scale-95 ${
+                  ui.filterAccount === a.id
+                    ? `${t.primary} ${t.primaryBtnText} shadow-sm`
+                    : `${t.textM} hover:opacity-80`
                 }`}
               >
                 {a.name}
@@ -89,40 +91,31 @@ const StatsView = React.memo(
           </div>
 
           {settings.travelMode && (
-            <div className={`flex p-1.5 rounded-2xl border ${t.border} ${t.cardInner} shadow-sm`}>
-              <button
-                onClick={() => updateUi({ filterCurrency: 'all' })}
-                className={`flex-1 py-2 font-bold text-sm rounded-xl transition-all ${
-                  !ui.filterCurrency || ui.filterCurrency === 'all'
-                    ? `${t.bg} shadow-md ${t.primaryText}`
-                    : t.textM
-                }`}
-              >
-                全幣別
-              </button>
-              <button
-                onClick={() => updateUi({ filterCurrency: 'twd' })}
-                className={`flex-1 py-2 font-bold text-sm rounded-xl transition-all ${
-                  ui.filterCurrency === 'twd' ? `${t.bg} shadow-md ${t.primaryText}` : t.textM
-                }`}
-              >
-                台幣明細
-              </button>
-              <button
-                onClick={() => updateUi({ filterCurrency: 'foreign' })}
-                className={`flex-1 py-2 font-bold text-sm rounded-xl transition-all ${
-                  ui.filterCurrency === 'foreign' ? `${t.bg} shadow-md ${t.primaryText}` : t.textM
-                }`}
-              >
-                外幣明細
-              </button>
+            <div className={`hl-card flex p-1.5 rounded-2xl border ${t.border} ${t.cardInner} gap-1`}>
+              {[
+                { id: 'all', label: '全幣別' },
+                { id: 'twd', label: '台幣明細' },
+                { id: 'foreign', label: '外幣明細' }
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  onClick={() => updateUi({ filterCurrency: opt.id })}
+                  className={`flex-1 py-2 font-extrabold text-xs sm:text-sm rounded-xl transition-all active:scale-95 ${
+                    (ui.filterCurrency || 'all') === opt.id
+                      ? `${t.primary} ${t.primaryBtnText} shadow-sm`
+                      : `${t.textM} hover:opacity-80`
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           )}
         </div>
 
         {/* 日期模式切換 */}
         <div
-          className={`flex ${t.cardInner} p-1.5 rounded-2xl border ${t.border} shadow-sm overflow-x-auto hide-scrollbar gap-1`}
+          className={`hl-card flex ${t.cardInner} p-1.5 rounded-2xl border ${t.border} overflow-x-auto hide-scrollbar gap-1`}
         >
           {[
             { id: 'month', label: '當月分析' },
@@ -133,8 +126,10 @@ const StatsView = React.memo(
             <button
               key={v.id}
               onClick={() => updateUi({ statsView: v.id })}
-              className={`shrink-0 flex-1 px-2 py-3 rounded-xl text-sm font-bold transition-all ${
-                ui.statsView === v.id ? `${t.bg} ${t.text} shadow-md` : t.textM
+              className={`shrink-0 flex-1 px-2.5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all active:scale-95 ${
+                ui.statsView === v.id
+                  ? `${t.primary} ${t.primaryBtnText} shadow-sm`
+                  : `${t.textM} hover:opacity-80`
               }`}
             >
               {v.label}
@@ -366,7 +361,7 @@ const StatsView = React.memo(
                 cy="50"
                 r="42"
                 fill="transparent"
-                stroke={ui.isDark ? '#2B3142' : '#F2EDE4'}
+                stroke={t.borderHex}
                 strokeWidth="8"
               />
               <circle
@@ -385,7 +380,7 @@ const StatsView = React.memo(
                 cy="50"
                 r="30"
                 fill="transparent"
-                stroke={ui.isDark ? '#2B3142' : '#F2EDE4'}
+                stroke={t.borderHex}
                 strokeWidth="8"
               />
               <circle
@@ -411,7 +406,7 @@ const StatsView = React.memo(
               >
                 {ui.chartView === 'expense' ? '內圈 · 總支出' : '外圈 · 總收入'}
               </span>
-              <span className={`text-3xl sm:text-4xl font-black mt-0.5 tracking-tight ${t.text}`}>
+              <span className={`hl-num text-3xl sm:text-4xl font-black mt-0.5 tracking-tight ${t.text}`}>
                 {mAmt((ui.chartView === 'expense' ? tStats.exp : tStats.inc).toLocaleString())}
               </span>
             </div>
@@ -429,6 +424,8 @@ const StatsView = React.memo(
                     ? Number(categoryBudgets[item.name] || 0)
                     : 0;
                 const isOverBudget = catBudget > 0 && item.value > catBudget;
+                const catColor =
+                  item.color || (ui.chartView === 'income' ? '#10B981' : t.accentHex);
 
                 // MoM 分類漲跌幅（僅當月分析顯示）
                 const prevCatVal =
@@ -453,20 +450,18 @@ const StatsView = React.memo(
                       <div className="flex justify-between items-center gap-2">
                         <div className="flex gap-2.5 font-bold text-sm items-center min-w-0 flex-wrap">
                           <span
-                            className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0 ${
-                              ui.chartView === 'income'
-                                ? 'bg-emerald-500/15 ring-1 ring-emerald-500/20'
-                                : ui.isDark
-                                  ? 'bg-[#E3B59B]/10 ring-1 ring-[#E3B59B]/15'
-                                  : 'bg-[#FFF4E2] ring-1 ring-[#F5A623]/15'
-                            }`}
+                            style={{
+                              backgroundColor: `${catColor}1F`,
+                              boxShadow: `inset 0 0 0 1px ${catColor}33`
+                            }}
+                            className="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0"
                           >
                             {item.icon}
                           </span>
                           <span className="font-extrabold">{item.name}</span>
                           {catBudget > 0 && (
                             <span
-                              className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                              className={`hl-num text-[10px] font-black px-2 py-0.5 rounded-full ${
                                 isOverBudget
                                   ? 'bg-rose-500/15 text-rose-500'
                                   : 'bg-emerald-500/10 text-emerald-500'
@@ -477,7 +472,7 @@ const StatsView = React.memo(
                           )}
                           {momPct !== null && (
                             <span
-                              className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                              className={`hl-num text-[10px] font-black px-2 py-0.5 rounded-full ${
                                 ui.chartView === 'expense'
                                   ? momPct > 0
                                     ? 'bg-rose-500/10 text-rose-500'
@@ -496,7 +491,7 @@ const StatsView = React.memo(
                             }`}
                           />
                         </div>
-                        <div className="font-black text-base shrink-0">
+                        <div className="hl-num font-black text-base shrink-0">
                           {mAmt(item.value.toLocaleString())}{' '}
                           <span className={`text-xs font-bold ${t.textM} ml-0.5`}>({item.percentage}%)</span>
                         </div>
@@ -504,14 +499,11 @@ const StatsView = React.memo(
 
                       <div className={`h-1.5 w-full rounded-full ${t.cardInner} overflow-hidden`}>
                         <div
-                          className={`h-full rounded-full transition-all duration-500 ${
-                            isOverBudget
-                              ? 'bg-rose-500'
-                              : ui.chartView === 'expense'
-                                ? 'bg-rose-400'
-                                : 'bg-emerald-500'
-                          }`}
-                          style={{ width: `${Math.min(100, item.percentage)}%` }}
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{
+                            width: `${Math.min(100, item.percentage)}%`,
+                            backgroundColor: isOverBudget ? '#F43F5E' : catColor
+                          }}
                         />
                       </div>
                     </div>
@@ -531,7 +523,7 @@ const StatsView = React.memo(
                               className="flex justify-between items-center text-xs py-1.5 border-b border-dashed border-stone-200 dark:border-white/10 last:border-0 cursor-pointer hover:opacity-80"
                             >
                               <div className="flex gap-2 items-center min-w-0">
-                                <span className={`font-bold ${t.textM} shrink-0`}>
+                                <span className={`hl-num font-bold ${t.textM} shrink-0`}>
                                   {tx.date.substring(5).replace('-', '/')}
                                 </span>
                                 <span className={`font-bold ${t.text} truncate max-w-[180px]`}>
@@ -539,7 +531,7 @@ const StatsView = React.memo(
                                 </span>
                               </div>
                               <span
-                                className={`font-black shrink-0 ${
+                                className={`hl-num font-black shrink-0 ${
                                   ui.chartView === 'expense' ? 'text-rose-500' : 'text-emerald-500'
                                 }`}
                               >
@@ -563,7 +555,10 @@ const StatsView = React.memo(
         <div className={`hl-card ${t.cardInner} rounded-[2rem] p-6 border ${t.border} space-y-5`}>
           <div>
             <h3 className="font-extrabold text-lg mb-2 flex items-center gap-2">
-              <span className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500">
+              <span
+                style={{ backgroundColor: `${t.accentHex}1F` }}
+                className={`p-2 rounded-xl ${t.primaryText}`}
+              >
                 <ArrowRightLeft className="w-5 h-5" />
               </span>
               {ui.statsView === 'month' ? '本月' : ui.statsView === 'year' ? '年度' : '區間'}代墊結算
@@ -583,7 +578,7 @@ const StatsView = React.memo(
                 <div className="flex flex-col items-center">
                   <div
                     className={`w-14 h-14 rounded-2xl flex items-center justify-center text-2xl shadow-sm ${
-                      settlement.who === 'husband' ? 'bg-[#EAE0D5]' : 'bg-[#FEF0C7]'
+                      settlement.who === 'husband' ? 'bg-sky-500/15' : 'bg-rose-500/15'
                     }`}
                   >
                     {settlement.who === 'husband' ? '👨' : '👩'}
@@ -595,14 +590,14 @@ const StatsView = React.memo(
 
                 <div className="flex flex-col items-center flex-1 px-2 relative">
                   <div className="flex items-center justify-center w-full text-rose-500">
-                    <ArrowRight className="w-5 h-5 mr-1 animate-pulse" strokeWidth={3} />
-                    <span className="text-3xl font-black mx-1 tracking-tight">
+                    <ArrowRight className="w-5 h-5 mr-1" strokeWidth={2.5} />
+                    <span className="hl-num text-3xl font-black mx-1 tracking-tight">
                       {mAmt(Math.round(settlement.amt).toLocaleString())}
                     </span>
-                    <ArrowRight className="w-5 h-5 ml-1 animate-pulse" strokeWidth={3} />
+                    <ArrowRight className="w-5 h-5 ml-1" strokeWidth={2.5} />
                   </div>
                   {settlement.txIds?.length > 0 && (
-                    <span className={`text-[10px] font-bold ${t.textM} mt-1`}>
+                    <span className={`hl-num text-[10px] font-bold ${t.textM} mt-1`}>
                       共 {settlement.txIds.length} 筆待結清
                     </span>
                   )}
@@ -611,7 +606,7 @@ const StatsView = React.memo(
                 <div className="flex flex-col items-center">
                   <div
                     className={`w-14 h-14 rounded-2xl flex items-center justify-center text-2xl shadow-sm ${
-                      settlement.to === 'husband' ? 'bg-[#EAE0D5]' : 'bg-[#FEF0C7]'
+                      settlement.to === 'husband' ? 'bg-sky-500/15' : 'bg-rose-500/15'
                     }`}
                   >
                     {settlement.to === 'husband' ? '👨' : '👩'}
@@ -651,7 +646,7 @@ const StatsView = React.memo(
           {/* 自由提問區 */}
           <div className={`pt-4 border-t border-dashed ${t.border} space-y-3`}>
             <h4 className={`font-black text-sm flex items-center gap-2 ${t.text}`}>
-              <MessageSquare className="w-4 h-4 text-indigo-500" /> 問問 AI 財務助理
+              <MessageSquare className={`w-4 h-4 ${t.primaryText}`} /> 問問 AI 財務助理
             </h4>
             <div className="flex flex-wrap gap-1.5">
               {QUICK_AI_QUESTIONS.map((q) => (
@@ -660,7 +655,7 @@ const StatsView = React.memo(
                   type="button"
                   disabled={isAiQaLoading}
                   onClick={() => handleSubmitQuestion(q)}
-                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold border ${t.border} ${t.bg} ${t.textM} hover:text-indigo-500 hover:border-indigo-500/40 transition-all active:scale-95`}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold border ${t.border} ${t.bg} ${t.textM} ${t.hoverPrimaryText} transition-all active:scale-95`}
                 >
                   {q}
                 </button>
@@ -688,7 +683,7 @@ const StatsView = React.memo(
               </button>
             </form>
             {aiQaAnswer && (
-              <div className={`p-4 rounded-2xl border border-indigo-500/20 bg-indigo-500/5 text-sm font-bold leading-relaxed ${t.text}`}>
+              <div className={`hl-accent-pill p-4 rounded-2xl text-sm font-bold leading-relaxed ${t.text}`}>
                 {aiQaAnswer}
               </div>
             )}
