@@ -125,6 +125,7 @@ export function useLedgerActions({
         }
 
         if (restoredTxs.length > 0) {
+          const latestByCard = new Map();
           for (const tx of restoredTxs) {
             if (
               tx?.type !== 'transfer' ||
@@ -138,14 +139,24 @@ export function useLedgerActions({
 
             const stmtKey =
               tx.settledStatementKey || calcCreditCardSummary(card, data.tx).statementKey;
-            if (!card.lastPaidStatement || stmtKey >= card.lastPaidStatement) {
-              await updateDoc(getDocRef('shared_accounts', card.id), {
-                lastPaidStatement: stmtKey,
-                lastPaidDate: tx.date || '',
-                lastPaidAmount: Number(tx.amount) || 0,
-                updatedAt: serverTimestamp()
+            const prevBest = latestByCard.get(card.id)?.stmtKey ?? card.lastPaidStatement;
+            if (!prevBest || stmtKey >= prevBest) {
+              latestByCard.set(card.id, {
+                cardId: card.id,
+                stmtKey,
+                date: tx.date || '',
+                amount: Number(tx.amount) || 0
               });
             }
+          }
+
+          for (const entry of latestByCard.values()) {
+            await updateDoc(getDocRef('shared_accounts', entry.cardId), {
+              lastPaidStatement: entry.stmtKey,
+              lastPaidDate: entry.date,
+              lastPaidAmount: entry.amount,
+              updatedAt: serverTimestamp()
+            });
           }
         }
       } catch (err) {
@@ -474,15 +485,62 @@ export function useLedgerActions({
   const handleRestoreTrashTx = useCallback(
     async (tx) => {
       if (!tx?.id) return;
-      await doAction(async () => {
+      try {
         await updateDoc(getDocRef('shared_ledger', tx.id), {
           isDeleted: false,
           deletedAt: null
         });
         await syncCardLastPaidAfterLedgerChange({ restoredTxs: [tx] });
-      }, '已復原紀錄');
+        hapticSuccess();
+        showToast('✨ 已復原紀錄');
+      } catch (e) {
+        showToast(`復原失敗: ${e.message}`, 'error');
+      }
     },
-    [doAction, syncCardLastPaidAfterLedgerChange]
+    [syncCardLastPaidAfterLedgerChange, showToast]
+  );
+
+  const handleBatchRestoreTrash = useCallback(
+    async (ids) => {
+      if (!Array.isArray(ids) || ids.length === 0) return;
+      try {
+        const idSet = new Set(ids);
+        const targetTxs = (data.trash || []).filter((tx) => idSet.has(tx.id));
+        await commitInBatches(
+          ids.map((id) => ({
+            type: 'update',
+            ref: getDocRef('shared_ledger', id),
+            data: { isDeleted: false, deletedAt: null }
+          }))
+        );
+        if (targetTxs.length > 0) {
+          await syncCardLastPaidAfterLedgerChange({ restoredTxs: targetTxs });
+        }
+        hapticSuccess();
+        showToast(`✨ 已批次復原 ${ids.length} 筆紀錄`);
+      } catch (e) {
+        showToast(`批次復原失敗: ${e.message}`, 'error');
+      }
+    },
+    [data.trash, syncCardLastPaidAfterLedgerChange, showToast]
+  );
+
+  const handleBatchHardDeleteTrash = useCallback(
+    async (ids, customSuccessMsg = null) => {
+      if (!Array.isArray(ids) || ids.length === 0) return;
+      try {
+        await commitInBatches(
+          ids.map((id) => ({
+            type: 'delete',
+            ref: getDocRef('shared_ledger', id)
+          }))
+        );
+        showToast(customSuccessMsg || `🗑️ 已永久刪除 ${ids.length} 筆紀錄`);
+      } catch (e) {
+        showToast(`永久刪除失敗: ${e.message}`, 'error');
+      }
+    },
+    [showToast]
   );
 
   const handleDuplicateTx = useCallback(
@@ -1239,6 +1297,8 @@ export function useLedgerActions({
     handleBatchAiSave,
     handleSoftDeleteTx,
     handleRestoreTrashTx,
+    handleBatchRestoreTrash,
+    handleBatchHardDeleteTrash,
     handleDuplicateTx,
     handleTxSave,
     handleBatchDelete,

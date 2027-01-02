@@ -1,8 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect, Suspense, lazy } from 'react';
 import {
   X,
-  Trash2,
-  ChevronLeft,
   Coins,
   Settings,
   Barcode,
@@ -39,6 +37,7 @@ const AIForm = lazy(() => import('../forms/AIForm'));
 const SettingsForm = lazy(() => import('../forms/SettingsForm'));
 const CategoryBudgetModal = lazy(() => import('../forms/CategoryBudgetModal'));
 const BackupRestoreModal = lazy(() => import('../forms/BackupRestoreModal'));
+const TrashRestoreModal = lazy(() => import('../forms/TrashRestoreModal'));
 const MonthlySummaryCardModal = lazy(() => import('../forms/MonthlySummaryCardModal'));
 const CategoryForm = lazy(() => import('../forms/CategoryForm'));
 const DatePickerModal = lazy(() => import('../forms/DatePickerModal'));
@@ -144,6 +143,8 @@ const AppModals = React.memo(
     handleDeleteFxSwapGroup,
     handleRenameCategoryData,
     handleRestoreTrashTx,
+    handleBatchRestoreTrash,
+    handleBatchHardDeleteTrash,
     handleRestoreJSON,
     handleImportCSV,
     setDismissedAlerts,
@@ -478,63 +479,16 @@ const AppModals = React.memo(
                     />
                   )}
                   {ui.modal === 'trash' && (
-                    <div className="space-y-4 pb-8 pt-2">
-                      <button
-                        onClick={() => updateUi({ modal: 'settings' })}
-                        className={`text-sm font-bold ${t.textM} mb-2 flex items-center gap-1.5 hover:text-indigo-500 transition-colors`}
-                      >
-                        <ChevronLeft className="w-4 h-4" /> 返回設定
-                      </button>
-                      <p className={`text-xs font-bold ${t.textM} mb-4 bg-black/5 dark:bg-white/5 p-3 rounded-xl`}>
-                        💡 垃圾桶內的紀錄會保留 15 天，系統將自動永久清除過期資料。
-                      </p>
-                      {data.trash && data.trash.length === 0 ? (
-                        <EmptyState
-                          icon="🗑️"
-                          title="垃圾桶目前是空的"
-                          description="刪除的紀錄會在此安全保留 15 天，隨時可以復原"
-                          t={t}
-                          compact
-                        />
-                      ) : (
-                        data.trash?.map((tx) => (
-                          <div
-                            key={tx.id}
-                            className={`p-4 rounded-2xl border ${t.border} ${t.bg} shadow-sm flex items-center justify-between`}
-                          >
-                            <div className="truncate pr-4">
-                              <p className={`font-bold text-base truncate ${t.text}`}>
-                                {tx.type === 'transfer' ? '🔁 轉帳' : tx.category}{' '}
-                                <span className={`hl-num text-xs ${t.textM} ml-1`}>${Number(tx.amount || 0).toLocaleString()}</span>
-                              </p>
-                              <p className={`text-xs font-bold ${t.textM} truncate mt-1`}>
-                                {tx.date} {tx.note && `· ${tx.note}`}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <button
-                                onClick={() => handleRestoreTrashTx(tx)}
-                                className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-500 hover:bg-emerald-100 active:scale-95 transition-all"
-                                title="復原"
-                              >
-                                <ArchiveRestore className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={() =>
-                                  confirmDel('確定要永久刪除這筆紀錄嗎？(無法復原)', () =>
-                                    deleteDoc(getDocRef('shared_ledger', tx.id))
-                                  )
-                                }
-                                className="p-2 rounded-lg bg-red-50 dark:bg-red-500/10 text-red-500 hover:bg-red-100 active:scale-95 transition-all"
-                                title="永久刪除"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
+                    <TrashRestoreModal
+                      data={data}
+                      ui={ui}
+                      confirmFlow={confirmFlow}
+                      onRestoreTx={handleRestoreTrashTx}
+                      onBatchRestore={handleBatchRestoreTrash}
+                      onBatchHardDelete={handleBatchHardDeleteTrash}
+                      onBack={() => updateUi({ modal: 'settings' })}
+                      t={t}
+                    />
                   )}
                   {ui.modal === 'categories' && (
                     <CategoryForm
