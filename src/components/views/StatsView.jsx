@@ -205,6 +205,7 @@ const StatsView = React.memo(
               totalAssets={scopedTotalAssets}
               baseDate={ui.date}
               filterAccount={ui.filterAccount}
+              accounts={activeAccounts}
               scopeLabel={selectedAccountName}
               isPrivacy={isPrivacy}
               t={t}
@@ -306,11 +307,13 @@ const StatsView = React.memo(
         )}
 
         {/* 收支動態切換 */}
-        <div className={`hl-card flex ${t.cardInner} p-1.5 rounded-2xl border ${t.border}`}>
+        <div className={`hl-card hl-sheen flex ${t.cardInner} p-1.5 rounded-2xl border ${t.border} gap-1.5`}>
           <button
             onClick={() => updateUi({ chartView: 'expense' })}
             className={`flex-1 py-3 rounded-xl text-sm font-extrabold transition-all active:scale-[0.98] ${
-              ui.chartView === 'expense' ? 'bg-rose-500/15 text-rose-500 shadow-sm' : t.textM
+              ui.chartView === 'expense'
+                ? 'bg-gradient-to-br from-rose-500/20 to-rose-500/10 text-rose-500 ring-1 ring-rose-500/30 shadow-sm'
+                : `${t.textM} hover:bg-black/[0.03] dark:hover:bg-white/[0.04]`
             }`}
           >
             支出分析
@@ -318,7 +321,9 @@ const StatsView = React.memo(
           <button
             onClick={() => updateUi({ chartView: 'income' })}
             className={`flex-1 py-3 rounded-xl text-sm font-extrabold transition-all active:scale-[0.98] ${
-              ui.chartView === 'income' ? 'bg-emerald-500/15 text-emerald-500 shadow-sm' : t.textM
+              ui.chartView === 'income'
+                ? 'bg-gradient-to-br from-emerald-500/20 to-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/30 shadow-sm'
+                : `${t.textM} hover:bg-black/[0.03] dark:hover:bg-white/[0.04]`
             }`}
           >
             收入分析
@@ -327,7 +332,7 @@ const StatsView = React.memo(
 
         {/* 雙同心圓環儀表板 + 分類明細（含 MoM 漲跌幅） */}
         <div
-          className={`hl-card ${t.cardInner} rounded-[2rem] p-5 sm:p-7 border ${t.border} flex flex-col items-center relative overflow-hidden`}
+          className={`hl-card hl-sheen ${t.cardInner} rounded-[2rem] p-5 sm:p-7 border ${t.border} flex flex-col items-center relative overflow-hidden`}
         >
           <div
             className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-56 h-56 rounded-full blur-[80px] opacity-20 pointer-events-none transition-colors duration-1000 ${

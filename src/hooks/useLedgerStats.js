@@ -7,23 +7,30 @@ import {
   calcStats,
   calcPayerStats,
   calcCreditCardSummary,
-  formatAccountLabel
+  formatAccountLabel,
+  parseAccountFilter,
+  formatFilterScopeLabel
 } from '../utils/formatters';
 
 const ITEMS_PER_PAGE = 15;
 
-const matchesAccount = (tx, accountId) => {
-  if (!accountId || accountId === 'all') return true;
+const matchesScope = (tx, scope) => {
+  if (!scope || scope.mode === 'all') return true;
   if (tx.type === 'transfer') {
-    return tx.fromAccountId === accountId || tx.toAccountId === accountId;
+    return scope.matchingIds.has(tx.fromAccountId) || scope.matchingIds.has(tx.toAccountId);
   }
-  return tx.accountId === accountId;
+  return scope.matchingIds.has(tx.accountId);
 };
 
 export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlerts }) {
   const activeAccounts = useMemo(
     () => data.accounts.filter((a) => !a.isArchived),
     [data.accounts]
+  );
+
+  const accountScope = useMemo(
+    () => parseAccountFilter(ui.filterAccount, activeAccounts),
+    [ui.filterAccount, activeAccounts]
   );
 
   const cMonth = getLocalYYYYMM(ui.date);
@@ -85,8 +92,8 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
 
   const filteredBaseTxs = useMemo(() => {
     let result = baseTxs;
-    if (ui.filterAccount && ui.filterAccount !== 'all') {
-      result = result.filter((tx) => matchesAccount(tx, ui.filterAccount));
+    if (accountScope.mode !== 'all') {
+      result = result.filter((tx) => matchesScope(tx, accountScope));
     }
     if (ui.filterCurrency === 'twd') {
       result = result.filter((tx) => !isForeignTx(tx));
@@ -94,12 +101,12 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
       result = result.filter((tx) => isForeignTx(tx));
     }
     return result;
-  }, [baseTxs, ui.filterAccount, ui.filterCurrency]);
+  }, [baseTxs, accountScope, ui.filterCurrency]);
 
   const filteredAllTxs = useMemo(() => {
     let result = data.tx;
-    if (ui.filterAccount && ui.filterAccount !== 'all') {
-      result = result.filter((tx) => matchesAccount(tx, ui.filterAccount));
+    if (accountScope.mode !== 'all') {
+      result = result.filter((tx) => matchesScope(tx, accountScope));
     }
     if (ui.filterCurrency === 'twd') {
       result = result.filter((tx) => !isForeignTx(tx));
@@ -107,14 +114,14 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
       result = result.filter((tx) => isForeignTx(tx));
     }
     return result;
-  }, [data.tx, ui.filterAccount, ui.filterCurrency]);
+  }, [data.tx, accountScope, ui.filterCurrency]);
 
   const deferredSearch = useDeferredValue(ui.search);
 
   const displayTx = useMemo(() => {
     let source = !settings.travelMode && isSearching ? data.tx : baseTxs;
-    if (ui.filterAccount && ui.filterAccount !== 'all') {
-      source = source.filter((tx) => matchesAccount(tx, ui.filterAccount));
+    if (accountScope.mode !== 'all') {
+      source = source.filter((tx) => matchesScope(tx, accountScope));
     }
     if (ui.filterCurrency === 'twd') source = source.filter((tx) => !isForeignTx(tx));
     else if (ui.filterCurrency === 'foreign') source = source.filter((tx) => isForeignTx(tx));
@@ -143,7 +150,7 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
     baseTxs,
     settings.travelMode,
     isSearching,
-    ui.filterAccount,
+    accountScope,
     ui.filterCurrency,
     deferredSearch,
     ui.filterTags,
@@ -468,9 +475,7 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
     }
 
     const current =
-      !ui.filterAccount || ui.filterAccount === 'all'
-        ? all
-        : calcForAccs(activeAccounts.filter((a) => a.id === ui.filterAccount));
+      accountScope.mode === 'all' ? all : calcForAccs(accountScope.matchedAccounts);
 
     const todayDate = new Date();
     const lastDayOfMonth = new Date(todayDate.getFullYear(), todayDate.getMonth() + 1, 0).getDate();
@@ -506,19 +511,15 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
     rollover.budget,
     baseTxs,
     filteredBaseTxs,
-    ui.filterAccount,
+    accountScope,
     activeAccounts
   ]);
 
   const scopedTotalAssets =
-    !ui.filterAccount || ui.filterAccount === 'all' ? totalAssets : accBal[ui.filterAccount] || 0;
-  const selectedAccountName =
-    !ui.filterAccount || ui.filterAccount === 'all'
-      ? null
-      : formatAccountLabel(
-          data.accounts.find((a) => a.id === ui.filterAccount),
-          { includeCardPrefix: true }
-        ) || null;
+    accountScope.mode === 'all'
+      ? totalAssets
+      : accountScope.matchedAccounts.reduce((sum, a) => sum + (accBal[a.id] || 0), 0);
+  const selectedAccountName = formatFilterScopeLabel(ui.filterAccount, activeAccounts);
 
   return {
     activeAccounts,

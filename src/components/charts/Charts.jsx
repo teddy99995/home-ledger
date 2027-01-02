@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { TrendingUp, BarChart3, Users, Landmark } from 'lucide-react';
-import { getLocalYYYYMM, maskAmount } from '../../utils/formatters';
+import { getLocalYYYYMM, maskAmount, parseAccountFilter } from '../../utils/formatters';
 
 // 互動式年度收支趨勢折線圖（支援滑鼠懸停與觸控點擊 Tooltip）
 export const LineChart = React.memo(({ data, scopeLabel, isPrivacy = false, t }) => {
@@ -23,18 +23,23 @@ export const LineChart = React.memo(({ data, scopeLabel, isPrivacy = false, t })
   const activeItem = activeIdx !== null ? data[activeIdx] : null;
 
   return (
-    <div className={`w-full ${t.cardInner} rounded-[2rem] p-5 border ${t.border} hl-card space-y-3`}>
-      <div className="flex justify-between items-center">
-        <h4 className={`font-black text-sm flex items-center gap-2 ${t.text}`}>
-          <TrendingUp className="w-5 h-5 text-emerald-500" /> 年度收支趨勢
-          {scopeLabel && <span className={`text-xs font-bold ${t.primaryText}`}>· {scopeLabel}</span>}
+    <div className={`hl-sheen w-full ${t.cardInner} rounded-[2rem] p-5 border ${t.border} hl-card space-y-3 overflow-hidden`}>
+      <div className="flex justify-between items-center gap-2">
+        <h4 className={`font-black text-sm flex items-center gap-2 ${t.text} min-w-0`}>
+          <span className="w-7 h-7 rounded-xl bg-emerald-500/12 text-emerald-500 ring-1 ring-emerald-500/20 flex items-center justify-center shrink-0">
+            <TrendingUp className="w-4 h-4" />
+          </span>
+          <span className="truncate">
+            年度收支趨勢
+            {scopeLabel && <span className={`text-xs font-bold ${t.primaryText} ml-1`}>· {scopeLabel}</span>}
+          </span>
         </h4>
-        <div className="flex gap-3 text-xs font-bold">
+        <div className="flex gap-2.5 text-[11px] font-bold shrink-0">
           <span className="flex items-center gap-1 text-emerald-500">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> 收入
+            <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.6)]" /> 收入
           </span>
           <span className="flex items-center gap-1 text-rose-500">
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> 支出
+            <span className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.6)]" /> 支出
           </span>
         </div>
       </div>
@@ -46,7 +51,7 @@ export const LineChart = React.memo(({ data, scopeLabel, isPrivacy = false, t })
         {activeItem ? (
           <>
             <span className={t.text}>{activeItem.month} 月明細</span>
-            <div className="flex gap-3">
+            <div className="flex gap-3 hl-num">
               <span className="text-emerald-500">
                 收 {maskAmount(`$${activeItem.inc.toLocaleString()}`, isPrivacy)}
               </span>
@@ -183,15 +188,24 @@ export const MonthlyBarChart = React.memo(({ allTxs, baseDate, scopeLabel, isPri
   const current = months[selectedIdx] || months[months.length - 1];
 
   return (
-    <div className={`${t.cardInner} rounded-[2rem] p-5 border ${t.border} hl-card space-y-4`}>
+    <div className={`hl-sheen ${t.cardInner} rounded-[2rem] p-5 border ${t.border} hl-card space-y-4 overflow-hidden`}>
       <div className="flex justify-between items-center gap-2">
-        <h4 className={`font-black text-sm flex items-center gap-1.5 ${t.text} truncate`}>
-          <BarChart3 className={`w-5 h-5 shrink-0 ${t.primaryText}`} />
+        <h4 className={`font-black text-sm flex items-center gap-2 ${t.text} truncate`}>
+          <span
+            className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ring-1"
+            style={{
+              backgroundColor: `${t.accentHex}1F`,
+              color: t.accentHex,
+              borderColor: `${t.accentHex}33`
+            }}
+          >
+            <BarChart3 className="w-4 h-4" />
+          </span>
           <span className="truncate">
             近 6 個月收支對比{scopeLabel ? ` · ${scopeLabel}` : ''}
           </span>
         </h4>
-        <div className="flex gap-3 text-[11px] font-bold shrink-0">
+        <div className="flex gap-2.5 text-[11px] font-bold shrink-0">
           <span className="text-emerald-500">● 收入</span>
           <span className="text-rose-500">● 支出</span>
         </div>
@@ -231,11 +245,15 @@ export const MonthlyBarChart = React.memo(({ allTxs, baseDate, scopeLabel, isPri
             >
               <div className="flex items-end gap-1 h-24 w-full justify-center">
                 <div
-                  className="w-3 rounded-t-md bg-emerald-500/85 transition-all duration-500"
+                  className={`w-3 rounded-t-md bg-gradient-to-t from-emerald-600 to-emerald-400 transition-all duration-500 ${
+                    isSelected ? 'shadow-[0_0_10px_rgba(16,185,129,0.35)]' : 'opacity-85'
+                  }`}
                   style={{ height: `${m.inc > 0 ? incH : 3}%` }}
                 />
                 <div
-                  className="w-3 rounded-t-md bg-rose-500/85 transition-all duration-500"
+                  className={`w-3 rounded-t-md bg-gradient-to-t from-rose-600 to-rose-400 transition-all duration-500 ${
+                    isSelected ? 'shadow-[0_0_10px_rgba(244,63,94,0.35)]' : 'opacity-85'
+                  }`}
                   style={{ height: `${m.exp > 0 ? expH : 3}%` }}
                 />
               </div>
@@ -250,10 +268,14 @@ export const MonthlyBarChart = React.memo(({ allTxs, baseDate, scopeLabel, isPri
   );
 });
 
-// 資產淨值 / 單一帳戶餘額近 6 個月成長曲線（由目前餘額反推各月底數值）
-export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filterAccount, scopeLabel, isPrivacy = false, t }) => {
+// 資產淨值 / 成員或單一帳戶餘額近 6 個月成長曲線（由目前餘額反推各月底數值）
+export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filterAccount, accounts = [], scopeLabel, isPrivacy = false, t }) => {
   const [hoverIdx, setHoverIdx] = useState(null);
-  const isSingleAccount = Boolean(filterAccount && filterAccount !== 'all');
+  const scope = useMemo(
+    () => parseAccountFilter(filterAccount, accounts),
+    [filterAccount, accounts]
+  );
+  const isScoped = scope.mode !== 'all';
 
   const series = useMemo(() => {
     const nowYm = getLocalYYYYMM(baseDate);
@@ -262,10 +284,10 @@ export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filter
       if (!tx.month) return;
       const amt = Number(tx.amount) || 0;
       if (tx.type === 'transfer') {
-        if (!isSingleAccount) return;
+        if (!isScoped) return;
         let delta = 0;
-        if (tx.fromAccountId === filterAccount) delta -= amt;
-        if (tx.toAccountId === filterAccount) delta += amt;
+        if (scope.matchingIds.has(tx.fromAccountId)) delta -= amt;
+        if (scope.matchingIds.has(tx.toAccountId)) delta += amt;
         if (delta !== 0) monthlyNet[tx.month] = (monthlyNet[tx.month] || 0) + delta;
         return;
       }
@@ -290,7 +312,7 @@ export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filter
     });
 
     return points.reverse();
-  }, [allTxs, totalAssets, baseDate, isSingleAccount, filterAccount]);
+  }, [allTxs, totalAssets, baseDate, isScoped, scope]);
 
   if (series.length === 0) return null;
 
@@ -311,36 +333,44 @@ export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filter
   const delta = series[series.length - 1].value - series[0].value;
 
   return (
-    <div className={`${t.cardInner} rounded-[2rem] p-5 border ${t.border} hl-card space-y-3`}>
-      <div className="flex justify-between items-center gap-2">
-        <h4 className={`font-black text-sm flex items-center gap-1.5 ${t.text} truncate`}>
-          <Landmark className="w-5 h-5 text-sky-500 shrink-0" />
+    <div className={`hl-sheen relative overflow-hidden ${t.cardInner} rounded-[2rem] p-5 border ${t.border} hl-card space-y-3`}>
+      <div
+        aria-hidden="true"
+        className="absolute -top-10 -right-10 w-36 h-36 rounded-full bg-sky-500/12 blur-[30px] pointer-events-none"
+      />
+      <div className="relative z-10 flex justify-between items-center gap-2">
+        <h4 className={`font-black text-sm flex items-center gap-2 ${t.text} truncate`}>
+          <span className="w-7 h-7 rounded-xl bg-sky-500/12 text-sky-500 ring-1 ring-sky-500/20 flex items-center justify-center shrink-0">
+            <Landmark className="w-4 h-4" />
+          </span>
           <span className="truncate">
-            {isSingleAccount ? `帳戶餘額趨勢${scopeLabel ? ` · ${scopeLabel}` : ''}` : '資產淨值趨勢'}
+            {isScoped ? `帳戶餘額趨勢${scopeLabel ? ` · ${scopeLabel}` : ''}` : '資產淨值趨勢'}
           </span>
         </h4>
         <span
-          className={`hl-num text-xs font-black px-2.5 py-1 rounded-full shrink-0 ${
-            delta >= 0 ? 'bg-emerald-500/10 text-emerald-500' : 'bg-rose-500/10 text-rose-500'
+          className={`hl-num text-[11px] font-black px-2.5 py-1 rounded-full shrink-0 border ${
+            delta >= 0
+              ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
+              : 'bg-rose-500/10 text-rose-500 border-rose-500/20'
           }`}
         >
           6個月 {maskAmount(`${delta >= 0 ? '+' : ''}$${delta.toLocaleString()}`, isPrivacy)}
         </span>
       </div>
 
-      <div className="flex justify-between items-baseline px-1">
+      <div className="relative z-10 flex justify-between items-baseline px-1">
         <span className={`text-xs font-bold ${t.textM}`}>
-          {active.ym} {isSingleAccount ? '餘額' : '淨值'}
+          {active.ym} {isScoped ? '餘額' : '淨值'}
         </span>
         <span className={`hl-num text-2xl font-black ${t.text}`}>
           {maskAmount(`$${active.value.toLocaleString()}`, isPrivacy)}
         </span>
       </div>
 
-      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto overflow-visible">
+      <svg viewBox={`0 0 ${w} ${h}`} className="relative z-10 w-full h-auto overflow-visible">
         <defs>
           <linearGradient id="netWorthGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0EA5E9" stopOpacity="0.28" />
+            <stop offset="0%" stopColor="#0EA5E9" stopOpacity="0.32" />
             <stop offset="100%" stopColor="#0EA5E9" stopOpacity="0.0" />
           </linearGradient>
         </defs>
@@ -368,7 +398,7 @@ export const NetWorthChart = React.memo(({ allTxs, totalAssets, baseDate, filter
               <circle
                 cx={cx}
                 cy={cy}
-                r={isAct ? 5 : 3.5}
+                r={isAct ? 5.5 : 3.5}
                 fill="#0EA5E9"
                 stroke={t.cardHex}
                 strokeWidth="2"
@@ -400,8 +430,11 @@ export const PayerStatsCard = React.memo(({ payerStats, isPrivacy = false, t }) 
       key: 'joint',
       label: '共同帳戶',
       icon: '🏠',
-      color: 'bg-teal-500',
-      textColor: 'text-teal-600 dark:text-teal-400',
+      color: 'bg-amber-500',
+      textColor: 'text-amber-600 dark:text-amber-400',
+      cardClass: t.isDark
+        ? 'border-amber-400/20 bg-gradient-to-br from-amber-500/[0.12] via-[#1D202A] to-transparent'
+        : 'border-amber-200/75 bg-gradient-to-br from-amber-50/90 via-white to-white shadow-sm',
       data: payerStats.joint
     },
     {
@@ -410,31 +443,43 @@ export const PayerStatsCard = React.memo(({ payerStats, isPrivacy = false, t }) 
       icon: '👨',
       color: 'bg-sky-500',
       textColor: 'text-sky-600 dark:text-sky-400',
+      cardClass: t.isDark
+        ? 'border-sky-400/20 bg-gradient-to-br from-sky-500/[0.12] via-[#182230] to-transparent'
+        : 'border-sky-200/75 bg-gradient-to-br from-sky-50/90 via-white to-white shadow-sm',
       data: payerStats.husband
     },
     {
       key: 'wife',
       label: '老婆付款',
       icon: '👩',
-      color: 'bg-rose-500',
-      textColor: 'text-rose-500',
+      color: 'bg-pink-500',
+      textColor: 'text-pink-600 dark:text-pink-400',
+      cardClass: t.isDark
+        ? 'border-pink-400/20 bg-gradient-to-br from-pink-500/[0.12] via-[#271C24] to-transparent'
+        : 'border-pink-200/75 bg-gradient-to-br from-pink-50/90 via-white to-white shadow-sm',
       data: payerStats.wife
     }
   ];
 
   return (
-    <div className={`${t.cardInner} rounded-[2rem] p-6 border ${t.border} hl-card space-y-4`}>
-      <div className="flex justify-between items-center">
+    <div className={`hl-sheen ${t.cardInner} rounded-[2rem] p-5 sm:p-6 border ${t.border} hl-card space-y-4 overflow-hidden`}>
+      <div className="flex justify-between items-center gap-2">
         <h3 className="font-black text-base flex items-center gap-2">
-          <Users className={`w-5 h-5 ${t.primaryText}`} /> 家庭成員支出統計
+          <span
+            className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+            style={{ backgroundColor: `${t.accentHex}1F`, color: t.accentHex }}
+          >
+            <Users className="w-4 h-4" />
+          </span>
+          家庭成員支出統計
         </h3>
-        <span className={`hl-num text-xs font-bold ${t.textM}`}>
+        <span className={`hl-num text-[11px] font-bold px-2.5 py-1 rounded-full ${t.bg} border ${t.border} ${t.textM}`}>
           總計 {maskAmount(`$${payerStats.total.toLocaleString()}`, isPrivacy)}
         </span>
       </div>
 
       {/* 堆疊比例條 */}
-      <div className={`h-2.5 w-full rounded-full overflow-hidden flex ${t.bg}`}>
+      <div className={`h-2.5 w-full rounded-full overflow-hidden flex ${t.bg} border ${t.border}`}>
         {members.map((m) => {
           const pct = payerStats.total > 0 ? (m.data.amount / total) * 100 : 0;
           if (pct <= 0) return null;
@@ -453,9 +498,12 @@ export const PayerStatsCard = React.memo(({ payerStats, isPrivacy = false, t }) 
         {members.map((m) => {
           const pct = payerStats.total > 0 ? Math.round((m.data.amount / total) * 100) : 0;
           return (
-            <div key={m.key} className={`p-3 rounded-2xl border ${t.border} ${t.bg} text-center space-y-1`}>
+            <div
+              key={m.key}
+              className={`p-3 rounded-2xl border ${m.cardClass} text-center space-y-1 transition-all`}
+            >
               <div className="text-xl">{m.icon}</div>
-              <p className={`text-[11px] font-bold ${t.textM}`}>{m.label}</p>
+              <p className={`text-[11px] font-extrabold ${t.textM}`}>{m.label}</p>
               <p className={`hl-num font-black text-sm ${m.textColor} truncate`}>
                 {maskAmount(`$${m.data.amount.toLocaleString()}`, isPrivacy)}
               </p>

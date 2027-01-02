@@ -344,6 +344,80 @@ export const formatAccountLabel = (
   return `${prefix}${name} · ${owner.label}`;
 };
 
+export const OWNER_FILTER_PREFIX = 'owner:';
+export const makeOwnerFilterId = (ownerId) => `${OWNER_FILTER_PREFIX}${ownerId}`;
+
+export const parseAccountFilter = (filterValue, accounts = []) => {
+  const safeAccounts = Array.isArray(accounts) ? accounts : [];
+  if (!filterValue || filterValue === 'all') {
+    return {
+      mode: 'all',
+      ownerId: null,
+      account: null,
+      matchedAccounts: safeAccounts,
+      matchingIds: new Set(safeAccounts.map((a) => a.id))
+    };
+  }
+  const rawStr = String(filterValue);
+  if (rawStr.startsWith(OWNER_FILTER_PREFIX)) {
+    const raw = rawStr.slice(OWNER_FILTER_PREFIX.length);
+    const ownerId = ['husband', 'wife', 'joint'].includes(raw) ? raw : 'joint';
+    const matchedAccounts = safeAccounts.filter((a) => (a.type || 'joint') === ownerId);
+    if (safeAccounts.length > 0 && matchedAccounts.length === 0) {
+      return {
+        mode: 'all',
+        ownerId: null,
+        account: null,
+        matchedAccounts: safeAccounts,
+        matchingIds: new Set(safeAccounts.map((a) => a.id))
+      };
+    }
+    return {
+      mode: 'owner',
+      ownerId,
+      account: null,
+      matchedAccounts,
+      matchingIds: new Set(matchedAccounts.map((a) => a.id))
+    };
+  }
+  const account = safeAccounts.find((a) => a.id === filterValue) || null;
+  if (!account) {
+    if (safeAccounts.length === 0) {
+      return {
+        mode: 'single',
+        ownerId: null,
+        account: null,
+        matchedAccounts: [],
+        matchingIds: new Set([filterValue])
+      };
+    }
+    return {
+      mode: 'all',
+      ownerId: null,
+      account: null,
+      matchedAccounts: safeAccounts,
+      matchingIds: new Set(safeAccounts.map((a) => a.id))
+    };
+  }
+  return {
+    mode: 'single',
+    ownerId: account.type || 'joint',
+    account,
+    matchedAccounts: [account],
+    matchingIds: new Set([account.id])
+  };
+};
+
+export const formatFilterScopeLabel = (filterValue, accounts = []) => {
+  const scope = parseAccountFilter(filterValue, accounts);
+  if (scope.mode === 'all') return null;
+  if (scope.mode === 'owner') {
+    const meta = getAccountOwnerMeta({ type: scope.ownerId });
+    return `${meta.emoji} ${meta.label}全部帳戶`;
+  }
+  return scope.account ? formatAccountLabel(scope.account, { includeCardPrefix: true }) : null;
+};
+
 export const PRIVACY_MASK = '••••';
 export const maskAmount = (formatted, isPrivacy) => (isPrivacy ? PRIVACY_MASK : formatted);
 

@@ -183,10 +183,10 @@ const HomeView = React.memo(
         {/* 右欄 (交易明細與操作區) */}
         <div className="w-full md:w-[63%] lg:w-[65%] flex flex-col gap-4 min-w-0">
           {/* 快速記帳列 */}
-          <div className={`hl-card p-1.5 rounded-[1.5rem] border ${t.border} ${t.cardInner} flex gap-1.5 items-center`}>
+          <div className={`hl-card hl-sheen p-1.5 rounded-[1.5rem] border ${t.border} ${t.cardInner} flex gap-1.5 items-center`}>
             <button
               onClick={() => updateUi({ modal: 'ai' })}
-              className={`flex-1 py-3.5 px-3 rounded-[1.15rem] font-extrabold text-sm ${t.primary} ${t.primaryBtnText} flex items-center justify-center gap-2 active:scale-[0.98] shadow-sm transition-all hover:brightness-105 whitespace-nowrap`}
+              className={`flex-1 py-3.5 px-3 rounded-[1.15rem] font-extrabold text-sm ${t.primary} ${t.primaryBtnText} hl-primary-btn flex items-center justify-center gap-2 active:scale-[0.98] transition-all hover:brightness-105 whitespace-nowrap`}
             >
               <Mic className="w-4 h-4 shrink-0" /> 語音隨手記
             </button>
@@ -194,7 +194,13 @@ const HomeView = React.memo(
               onClick={() => handleOpenTx(null)}
               className={`flex-1 py-3.5 px-3 rounded-[1.15rem] font-extrabold text-sm ${t.bg} border ${t.border} ${t.text} ${t.hoverPrimaryText} flex items-center justify-center gap-2 active:scale-[0.98] transition-all whitespace-nowrap`}
             >
-              <Plus className="w-4 h-4 shrink-0" /> 手動記一筆
+              <span
+                className="w-5 h-5 rounded-lg flex items-center justify-center shrink-0"
+                style={{ backgroundColor: `${t.accentHex}1F`, color: t.accentHex }}
+              >
+                <Plus className="w-3.5 h-3.5" strokeWidth={2.8} />
+              </span>
+              手動記一筆
             </button>
           </div>
 
@@ -606,25 +612,32 @@ const HomeView = React.memo(
                     {/* 每日日期標頭與收支小計 */}
                     <div className="flex items-center justify-between px-1.5 pt-0.5 gap-2">
                       <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className="w-1.5 h-3.5 rounded-full shrink-0"
+                          style={{
+                            backgroundColor: group.badge ? t.accentHex : ui.isDark ? 'rgba(255,255,255,0.18)' : 'rgba(120,113,108,0.28)'
+                          }}
+                        />
                         <span className={`text-xs font-black tracking-wide ${t.text}`}>
                           {group.label}
                         </span>
                         {group.badge && (
                           <span
-                            className={`text-[10px] font-black px-2 py-0.5 rounded-full ${t.primary} ${t.primaryBtnText}`}
+                            className={`text-[10px] font-black px-2 py-0.5 rounded-full ${t.primary} ${t.primaryBtnText} hl-primary-btn`}
                           >
                             {group.badge}
                           </span>
                         )}
                       </div>
-                      <div className="hl-num flex items-center gap-2 text-[11px] font-extrabold shrink-0">
+                      <div className="hl-num flex items-center gap-1.5 text-[10.5px] font-extrabold shrink-0">
                         {group.inc > 0 && (
-                          <span className="text-emerald-600 dark:text-emerald-400">
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/15">
                             收 {maskAmount(`+$${group.inc.toLocaleString()}`, isPrivacy)}
                           </span>
                         )}
                         {group.exp > 0 && (
-                          <span className={t.textM}>
+                          <span className={`px-2 py-0.5 rounded-full ${t.bg} border ${t.border} ${t.textM}`}>
                             支 {maskAmount(`−$${group.exp.toLocaleString()}`, isPrivacy)}
                           </span>
                         )}

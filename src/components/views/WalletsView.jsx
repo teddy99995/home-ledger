@@ -183,12 +183,12 @@ const WalletsView = React.memo(
       <div className="space-y-5 animate-in fade-in duration-300">
         {/* 全帳號三分離資產儀表板 */}
         <div
-          className={`hl-hero p-5 sm:p-6 rounded-[2rem] border ${t.border} ${t.cardInner} relative overflow-hidden space-y-4`}
+          className={`hl-hero hl-sheen p-5 sm:p-6 rounded-[2rem] border ${t.border} ${t.cardInner} relative overflow-hidden space-y-4`}
         >
           <div
             className="absolute -top-14 -right-14 w-48 h-48 rounded-full pointer-events-none"
             style={{
-              background: `radial-gradient(circle, ${t.accentHex}24, transparent 68%)`
+              background: `radial-gradient(circle, ${t.accentHex}28, transparent 68%)`
             }}
           />
           <div className={`flex justify-between items-end relative z-10 border-b border-dashed ${t.border} pb-4 gap-3`}>
@@ -214,26 +214,34 @@ const WalletsView = React.memo(
             <button
               type="button"
               onClick={() => switchTab('todos')}
-              className={`text-left px-4 py-3 rounded-2xl border border-transparent transition-all active:scale-[0.98] ${
+              className={`relative overflow-hidden text-left px-4 py-3.5 rounded-2xl border transition-all active:scale-[0.98] ${
                 ui.isDark
-                  ? 'bg-rose-500/[0.08] hover:bg-rose-500/[0.13]'
-                  : 'bg-rose-50/90 hover:bg-rose-100/80'
+                  ? 'border-rose-500/25 bg-gradient-to-br from-rose-500/[0.16] via-[#261A22] to-[#14171F] hover:brightness-110'
+                  : 'border-rose-200/80 bg-gradient-to-br from-rose-50/95 via-white to-white shadow-sm hover:shadow-md'
               }`}
             >
-              <p className={`text-[10px] font-bold ${t.textM} tracking-wider`}>待繳固定開銷</p>
-              <p className="hl-num text-lg font-black text-rose-500 mt-0.5">{mAmt(unpaidBillsTotal.toLocaleString())}</p>
+              <div
+                aria-hidden="true"
+                className="absolute -right-5 -bottom-5 w-20 h-20 rounded-full bg-rose-500/20 blur-[22px] pointer-events-none"
+              />
+              <p className={`relative z-10 text-[10px] font-extrabold ${t.textM} tracking-wider`}>待繳固定開銷</p>
+              <p className="relative z-10 hl-num text-lg sm:text-xl font-black text-rose-500 mt-0.5">{mAmt(unpaidBillsTotal.toLocaleString())}</p>
             </button>
             <button
               type="button"
               onClick={() => switchTab('todos')}
-              className={`text-left px-4 py-3 rounded-2xl border border-transparent transition-all active:scale-[0.98] ${
+              className={`relative overflow-hidden text-left px-4 py-3.5 rounded-2xl border transition-all active:scale-[0.98] ${
                 ui.isDark
-                  ? 'bg-emerald-500/[0.08] hover:bg-emerald-500/[0.13]'
-                  : 'bg-emerald-50/90 hover:bg-emerald-100/80'
+                  ? 'border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.16] via-[#192328] to-[#14171F] hover:brightness-110'
+                  : 'border-emerald-200/80 bg-gradient-to-br from-emerald-50/95 via-white to-white shadow-sm hover:shadow-md'
               }`}
             >
-              <p className={`text-[10px] font-bold ${t.textM} tracking-wider`}>待存不可動資金</p>
-              <p className="hl-num text-lg font-black text-emerald-600 dark:text-emerald-400 mt-0.5">{mAmt(unpaidSavingsTotal.toLocaleString())}</p>
+              <div
+                aria-hidden="true"
+                className="absolute -right-5 -bottom-5 w-20 h-20 rounded-full bg-emerald-500/20 blur-[22px] pointer-events-none"
+              />
+              <p className={`relative z-10 text-[10px] font-extrabold ${t.textM} tracking-wider`}>待存不可動資金</p>
+              <p className="relative z-10 hl-num text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">{mAmt(unpaidSavingsTotal.toLocaleString())}</p>
             </button>
           </div>
 
@@ -243,8 +251,8 @@ const WalletsView = React.memo(
               onClick={() => switchTab('fx')}
               className={`w-full text-left relative z-10 px-4 py-3 rounded-2xl border flex items-center justify-between gap-2 flex-wrap transition-all active:scale-[0.99] ${
                 ui.isDark
-                  ? 'border-[#0EA5E9]/20 bg-[#0EA5E9]/[0.07] hover:bg-[#0EA5E9]/[0.12]'
-                  : 'border-[#0EA5E9]/20 bg-[#E0F2FE]/50 hover:bg-[#E0F2FE]/80'
+                  ? 'border-[#0EA5E9]/25 bg-gradient-to-r from-[#0EA5E9]/[0.12] to-[#0EA5E9]/[0.04] hover:brightness-110'
+                  : 'border-[#0EA5E9]/25 bg-gradient-to-r from-[#E0F2FE]/80 to-white shadow-sm'
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
@@ -254,12 +262,12 @@ const WalletsView = React.memo(
                 </span>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <span className="text-base font-black text-[#0EA5E9]">
+                <span className="hl-num text-base font-black text-[#0EA5E9]">
                   {isPrivacy ? '••••' : `≈ NT$${totalFxTwd.toLocaleString()}`}
                 </span>
                 {totalFxUnrealized !== null && (
                   <span
-                    className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                    className={`hl-num text-[10px] font-black px-2 py-0.5 rounded-full ${
                       totalFxUnrealized >= 0
                         ? 'bg-emerald-500/15 text-emerald-500'
                         : 'bg-rose-500/15 text-rose-500'
@@ -277,7 +285,7 @@ const WalletsView = React.memo(
 
         {/* 四分頁切換列：台幣帳戶 / 信用卡 / 待辦 / 外幣儲備 */}
         <div
-          className={`hl-card grid grid-cols-2 sm:grid-cols-4 p-1.5 rounded-[1.35rem] border ${t.border} ${t.cardInner} gap-1`}
+          className={`hl-card hl-sheen grid grid-cols-2 sm:grid-cols-4 p-1.5 rounded-[1.35rem] border ${t.border} ${t.cardInner} gap-1`}
         >
           {[
             {
@@ -285,14 +293,14 @@ const WalletsView = React.memo(
               label: '台幣帳戶',
               Icon: Wallet,
               badge: twdAccounts.length,
-              activeTone: `${t.primary} ${t.primaryBtnText} shadow-md`
+              activeTone: `${t.primary} ${t.primaryBtnText} hl-primary-btn`
             },
             {
               id: 'cards',
               label: '信用卡',
               Icon: CreditCard,
               badge: creditCards.length,
-              activeTone: `${t.primary} ${t.primaryBtnText} shadow-md`
+              activeTone: `${t.primary} ${t.primaryBtnText} hl-primary-btn`
             },
             {
               id: 'todos',
@@ -300,14 +308,14 @@ const WalletsView = React.memo(
               Icon: AlertTriangle,
               badge: pendingCount,
               hasAlert: pendingCount > 0,
-              activeTone: `${t.primary} ${t.primaryBtnText} shadow-md`
+              activeTone: `${t.primary} ${t.primaryBtnText} hl-primary-btn`
             },
             {
               id: 'fx',
               label: '外幣儲備',
               Icon: Globe,
               badge: fxItems.length,
-              activeTone: 'bg-[#0EA5E9] text-white shadow-md'
+              activeTone: 'bg-gradient-to-b from-[#38BDF8] to-[#0284C7] text-white shadow-[0_6px_16px_-8px_rgba(14,165,233,0.7)]'
             }
           ].map(({ id, label, Icon, badge, hasAlert, activeTone }) => {
             const active = walletTab === id;

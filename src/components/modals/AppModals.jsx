@@ -246,30 +246,39 @@ const AppModals = React.memo(
             }}
             onPointerUp={handleDragEnd}
             onPointerCancel={handleDragEnd}
-            className="touch-none select-none cursor-grab active:cursor-grabbing shrink-0"
+            style={{
+              backgroundImage: `radial-gradient(ellipse 70% 100% at 50% 0%, ${t.accentHex}${ui.isDark ? '1F' : '16'}, transparent 75%)`
+            }}
+            className="touch-none select-none cursor-grab active:cursor-grabbing shrink-0 relative border-b border-dashed border-transparent"
           >
-            <div className="flex justify-center pt-2.5 pb-0.5">
+            <div className="flex justify-center pt-2.5 pb-1">
               <div
-                className={`w-10 h-1.5 rounded-full transition-all ${
+                className={`h-1.5 rounded-full transition-all ${
                   isDragging
-                    ? 'w-12 opacity-80'
-                    : ''
-                } ${ui.isDark ? 'bg-white/20' : 'bg-stone-300'}`}
+                    ? 'w-14 opacity-90'
+                    : 'w-10 opacity-70'
+                } ${ui.isDark ? 'bg-white/25' : 'bg-stone-300'}`}
               />
             </div>
-            <div className="flex justify-between items-center px-6 pt-3 sm:pt-4 pb-4">
-              <h3 className="font-black text-xl sm:text-2xl flex items-center gap-2 tracking-tight">
-                {ui.modal === 'settings' && <Settings className={`w-6 h-6 ${t.textM}`} />}
-                {ui.modal === 'barcode' && <Barcode className={`w-6 h-6 ${t.textM}`} />}
-                {ui.modal === 'notify' && <Bell className={`w-6 h-6 ${t.textM}`} />}
-                {ui.modal === 'categories' && <List className={`w-6 h-6 ${t.textM}`} />}
-                {ui.modal === 'category_budgets' && <Target className="w-6 h-6 text-rose-500" />}
-                {ui.modal === 'backup' && <Database className="w-6 h-6 text-sky-500" />}
-                {ui.modal === 'trash' && <ArchiveRestore className={`w-6 h-6 ${t.textM}`} />}
-                {ui.modal === 'saving' && <Coins className={`w-6 h-6 ${t.textM}`} />}
-                {ui.modal === 'fx_reserve' && <Globe className="w-6 h-6 text-[#0EA5E9]" />}
-                {ui.modal === 'card_settle' && <CreditCard className={`w-6 h-6 ${t.primaryText}`} />}
-                {ui.modal === 'cash_withdraw' && <Banknote className="w-6 h-6 text-emerald-500" />}
+            <div className="flex justify-between items-center px-6 pt-2.5 sm:pt-3.5 pb-4">
+              <h3 className="font-black text-xl sm:text-2xl flex items-center gap-2.5 tracking-tight">
+                {['settings', 'barcode', 'notify', 'categories', 'category_budgets', 'backup', 'trash', 'saving', 'fx_reserve', 'card_settle', 'cash_withdraw'].includes(ui.modal) && (
+                  <span
+                    className={`w-9 h-9 rounded-xl ${t.bg} border ${t.border} flex items-center justify-center shrink-0 shadow-sm`}
+                  >
+                    {ui.modal === 'settings' && <Settings className={`w-5 h-5 ${t.textM}`} />}
+                    {ui.modal === 'barcode' && <Barcode className={`w-5 h-5 ${t.textM}`} />}
+                    {ui.modal === 'notify' && <Bell className={`w-5 h-5 ${t.textM}`} />}
+                    {ui.modal === 'categories' && <List className={`w-5 h-5 ${t.textM}`} />}
+                    {ui.modal === 'category_budgets' && <Target className="w-5 h-5 text-rose-500" />}
+                    {ui.modal === 'backup' && <Database className="w-5 h-5 text-sky-500" />}
+                    {ui.modal === 'trash' && <ArchiveRestore className={`w-5 h-5 ${t.textM}`} />}
+                    {ui.modal === 'saving' && <Coins className={`w-5 h-5 ${t.textM}`} />}
+                    {ui.modal === 'fx_reserve' && <Globe className="w-5 h-5 text-[#0EA5E9]" />}
+                    {ui.modal === 'card_settle' && <CreditCard className={`w-5 h-5 ${t.primaryText}`} />}
+                    {ui.modal === 'cash_withdraw' && <Banknote className="w-5 h-5 text-emerald-500" />}
+                  </span>
+                )}
                 {getModalTitle(ui)}
               </h3>
               <button
@@ -277,7 +286,7 @@ const AppModals = React.memo(
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => updateUi({ modal: null, selectedTx: null })}
                 aria-label="關閉"
-                className={`p-2 ${t.bg} border ${t.border} rounded-full active:scale-90 transition-all hover:text-rose-500 hover:rotate-90 duration-200`}
+                className={`hl-icon-btn p-2 border ${t.border} rounded-full active:scale-90 transition-all hover:text-rose-500 hover:rotate-90 duration-200`}
               >
                 <X className={`w-5 h-5 ${t.textM}`} />
               </button>

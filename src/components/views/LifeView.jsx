@@ -44,7 +44,7 @@ const LifeView = React.memo(
     return (
       <div className="space-y-6 animate-in fade-in duration-300">
         {/* 生活導覽列 */}
-        <div className={`hl-card p-1.5 rounded-[1.5rem] border ${t.border} ${t.cardInner} grid grid-cols-3 sm:grid-cols-6 gap-1.5`}>
+        <div className={`hl-card hl-sheen p-1.5 rounded-[1.5rem] border ${t.border} ${t.cardInner} grid grid-cols-3 sm:grid-cols-6 gap-1.5`}>
           {[
             { id: 'savings', label: '存錢計畫', icon: <Coins className="w-4 h-4" /> },
             { id: 'bills', label: '固定帳單', icon: <CalendarClock className="w-4 h-4" /> },
@@ -58,7 +58,7 @@ const LifeView = React.memo(
               onClick={() => updateUi({ subTab: item.id })}
               className={`py-2.5 rounded-2xl text-[11px] font-extrabold flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
                 ui.subTab === item.id
-                  ? `${t.primary} ${t.primaryBtnText} shadow-sm`
+                  ? `${t.primary} ${t.primaryBtnText} hl-primary-btn shadow-sm`
                   : `${t.textM} hover:bg-black/[0.03] dark:hover:bg-white/[0.04]`
               }`}
             >
@@ -73,12 +73,12 @@ const LifeView = React.memo(
               <h3 className="text-lg font-black tracking-tight">每月存錢計畫</h3>
               <button
                 onClick={() => updateUi({ modal: 'saving' })}
-                className={`px-4 py-2 ${t.primary} ${t.primaryBtnText} rounded-xl text-xs font-extrabold shadow-sm active:scale-95 transition-all hover:brightness-105`}
+                className={`px-4 py-2 ${t.primary} ${t.primaryBtnText} hl-primary-btn rounded-xl text-xs font-extrabold shadow-sm active:scale-95 transition-all hover:brightness-105`}
               >
                 + 新增
               </button>
             </div>
-            <div className={`hl-card rounded-[1.75rem] border ${t.border} ${t.cardInner} flex flex-col overflow-hidden`}>
+            <div className={`hl-card hl-sheen rounded-[1.75rem] border ${t.border} ${t.cardInner} flex flex-col overflow-hidden`}>
               {data.savings.length === 0 ? (
                 <div className="p-4">
                   <EmptyState
@@ -411,11 +411,11 @@ const LifeView = React.memo(
                 return (
                   <div
                     key={e.id}
-                    className={`hl-card p-4 sm:p-5 rounded-[1.75rem] flex justify-between items-center gap-3 border ${t.border} ${t.cardInner} relative overflow-hidden hover:-translate-y-0.5 transition-all`}
+                    className={`hl-card hl-sheen p-4 sm:p-5 rounded-[1.75rem] flex justify-between items-center gap-3 border ${t.border} ${t.cardInner} relative overflow-hidden hover:-translate-y-0.5 transition-all`}
                   >
-                    <div className="absolute -right-8 -bottom-8 w-28 h-28 bg-pink-500/10 rounded-full blur-[28px] pointer-events-none" />
+                    <div className="absolute -right-8 -bottom-8 w-28 h-28 bg-pink-500/15 rounded-full blur-[28px] pointer-events-none" />
                     <div className="flex gap-3.5 items-center min-w-0 relative z-10">
-                      <div className="text-2xl bg-pink-500/10 ring-1 ring-pink-500/15 w-12 h-12 flex items-center justify-center rounded-2xl shrink-0">
+                      <div className="text-2xl bg-pink-500/12 ring-1 ring-pink-500/20 w-12 h-12 flex items-center justify-center rounded-2xl shrink-0 shadow-sm">
                         {e.icon}
                       </div>
                       <div className="min-w-0">
@@ -445,7 +445,7 @@ const LifeView = React.memo(
               <h2 className="text-xl font-black tracking-tight">夢想撲滿</h2>
               <button
                 onClick={() => updateUi({ modal: 'goal' })}
-                className={`text-xs font-extrabold ${t.primary} ${t.primaryBtnText} px-4 py-2.5 rounded-full shadow-md active:scale-95 transition-all hover:brightness-105`}
+                className={`text-xs font-extrabold ${t.primary} ${t.primaryBtnText} hl-primary-btn px-4 py-2.5 rounded-full shadow-md active:scale-95 transition-all hover:brightness-105`}
               >
                 + 新增願望
               </button>
@@ -468,12 +468,12 @@ const LifeView = React.memo(
                   return (
                     <div
                       key={g.id}
-                      className={`p-6 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card relative overflow-hidden transition-all hover:-translate-y-0.5`}
+                      className={`hl-sheen p-6 rounded-[2rem] border ${t.border} ${t.cardInner} hl-card relative overflow-hidden transition-all hover:-translate-y-0.5`}
                     >
                       <div
                         className="absolute -top-12 -right-12 w-40 h-40 rounded-full pointer-events-none"
                         style={{
-                          background: `radial-gradient(circle, ${isOk ? '#10B981' : t.accentHex}22, transparent 68%)`
+                          background: `radial-gradient(circle, ${isOk ? '#10B981' : t.accentHex}28, transparent 68%)`
                         }}
                       />
                       <div className="flex justify-between items-center mb-4 pr-8 relative z-10">
@@ -484,7 +484,7 @@ const LifeView = React.memo(
                         <div
                           className={`hl-num shrink-0 text-xs font-black px-2.5 py-1 rounded-full ${
                             isOk
-                              ? 'bg-emerald-500/15 text-emerald-500'
+                              ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/25'
                               : `${t.primaryText} ${t.bg} border ${t.border}`
                           }`}
                         >
@@ -499,10 +499,10 @@ const LifeView = React.memo(
                           / {mAmt(g.targetAmount.toLocaleString())}
                         </span>
                       </div>
-                      <div className={`h-2 w-full ${t.bg} rounded-full overflow-hidden mb-5 relative z-10`}>
+                      <div className={`h-2.5 w-full ${t.bg} border ${t.border} rounded-full overflow-hidden mb-5 relative z-10`}>
                         <div
                           className={`h-full rounded-full transition-all duration-1000 ease-out ${
-                            isOk ? 'bg-emerald-500' : t.primary
+                            isOk ? 'bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.55)]' : `${t.primary} hl-primary-btn`
                           }`}
                           style={{ width: `${prog}%` }}
                         />

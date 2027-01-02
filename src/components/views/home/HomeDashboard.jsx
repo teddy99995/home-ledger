@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
@@ -11,13 +11,18 @@ import {
   Target,
   AlertTriangle,
   Minimize2,
-  Maximize2
+  Maximize2,
+  Layers,
+  ReceiptText,
+  PiggyBank,
+  Sparkles
 } from 'lucide-react';
 import { CURRENCY_COUNTRY_CODE, getCurrencyName, getCurrencyUnitName } from '../../../config/constants';
 import {
   calcPercentChange,
-  formatAccountLabel,
+  formatFilterScopeLabel,
   maskAmount,
+  parseAccountFilter,
   resolveEffectiveTravelCurrencies
 } from '../../../utils/formatters';
 import { hapticTap } from '../../../utils/haptics';
@@ -47,6 +52,14 @@ const HomeDashboard = React.memo(
     const isCurrentMonth =
       ui.date.getFullYear() === now.getFullYear() && ui.date.getMonth() === now.getMonth();
     const mAmt = (val) => maskAmount(`$${val}`, isPrivacy);
+    const accountScope = useMemo(
+      () => parseAccountFilter(ui.filterAccount, activeAccounts),
+      [ui.filterAccount, activeAccounts]
+    );
+    const scopeBadgeLabel = useMemo(
+      () => formatFilterScopeLabel(ui.filterAccount, activeAccounts),
+      [ui.filterAccount, activeAccounts]
+    );
 
     const handleMonthTouchStart = (e) => {
       if (settings.travelMode || !e.touches?.[0] || e.touches[0].clientX <= 28) return;
@@ -70,7 +83,7 @@ const HomeDashboard = React.memo(
         <div
           onTouchStart={handleMonthTouchStart}
           onTouchEnd={handleMonthTouchEnd}
-          className={`hl-card px-4 py-3 rounded-[1.5rem] border ${t.border} ${t.cardInner} relative overflow-hidden`}
+          className={`hl-card hl-sheen px-4 py-3 rounded-[1.5rem] border ${t.border} ${t.cardInner} relative overflow-hidden`}
         >
           <div
             aria-hidden="true"
@@ -176,7 +189,7 @@ const HomeDashboard = React.memo(
               <div
                 onTouchStart={handleMonthTouchStart}
                 onTouchEnd={handleMonthTouchEnd}
-                className={`hl-hero relative overflow-hidden p-5 sm:p-6 rounded-[2rem] border ${t.border} ${t.cardInner}`}
+                className={`hl-hero hl-sheen relative overflow-hidden p-5 sm:p-6 rounded-[2rem] border ${t.border} ${t.cardInner}`}
               >
                 <div
                   aria-hidden="true"
@@ -237,11 +250,15 @@ const HomeDashboard = React.memo(
 
                   <div className="mt-4 space-y-1.5">
                     <div
-                      className={`w-full h-1 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}
+                      className={`w-full h-1.5 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}
                     >
                       <div
                         className={`h-full rounded-full transition-all duration-700 ${
-                          expRatio >= 100 ? 'bg-rose-500' : expRatio >= 80 ? 'bg-amber-500' : 'bg-emerald-500'
+                          expRatio >= 100
+                            ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.55)]'
+                            : expRatio >= 80
+                              ? 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.5)]'
+                              : 'bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]'
                         }`}
                         style={{ width: `${expRatio}%` }}
                       />
@@ -648,22 +665,19 @@ const HomeDashboard = React.memo(
 
         {/* 單層建築感預算配置卡（消除多層嵌套卡片與紫色衝突） */}
         {!settings.travelMode && !isCompactHome && (
-          <div className={`hl-card rounded-[1.85rem] border ${t.border} ${t.cardInner} overflow-hidden`}>
+          <div className={`hl-card hl-sheen rounded-[1.85rem] border ${t.border} ${t.cardInner} overflow-hidden`}>
             <div className={`px-5 py-3.5 border-b ${t.border} flex items-center justify-between gap-2`}>
               <span className={`text-[11px] font-extrabold tracking-widest uppercase ${t.textM}`}>
                 本月預算配置
               </span>
-              {ui.filterAccount && ui.filterAccount !== 'all' && (
-                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${t.bg} ${t.primaryText}`}>
-                  {formatAccountLabel(
-                    activeAccounts.find((a) => a.id === ui.filterAccount),
-                    { includeCardPrefix: true }
-                  ) || '單一帳戶'}
+              {accountScope.mode !== 'all' && scopeBadgeLabel && (
+                <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full ${t.bg} border ${t.border} ${t.primaryText} truncate max-w-[60%]`}>
+                  {scopeBadgeLabel}
                 </span>
               )}
             </div>
 
-            {!ui.filterAccount || ui.filterAccount === 'all' ? (
+            {accountScope.mode === 'all' ? (
               <div className="p-4 space-y-3">
                 <div
                   className={`relative overflow-hidden p-4 rounded-[1.4rem] border space-y-2.5 ${
@@ -706,7 +720,9 @@ const HomeDashboard = React.memo(
                     <div className={`relative z-10 w-full h-1.5 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}>
                       <div
                         className={`h-full rounded-full transition-all duration-700 ${
-                          fourSteps.joint.remain < 0 ? 'bg-rose-500' : 'bg-indigo-500 dark:bg-indigo-400'
+                          fourSteps.joint.remain < 0
+                            ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]'
+                            : 'bg-indigo-500 dark:bg-indigo-400 shadow-[0_0_8px_rgba(129,140,248,0.45)]'
                         }`}
                         style={{
                           width: `${Math.max(0, Math.min(100, Math.round((fourSteps.joint.remain / fourSteps.joint.usable) * 100)))}%`
@@ -757,7 +773,9 @@ const HomeDashboard = React.memo(
                     <div className={`relative z-10 w-full h-1.5 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}>
                       <div
                         className={`h-full rounded-full transition-all duration-700 ${
-                          fourSteps.personal.remain < 0 ? 'bg-rose-500' : 'bg-emerald-500'
+                          fourSteps.personal.remain < 0
+                            ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]'
+                            : 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.45)]'
                         }`}
                         style={{
                           width: `${Math.max(0, Math.min(100, Math.round((fourSteps.personal.remain / fourSteps.personal.usable) * 100)))}%`
@@ -768,27 +786,49 @@ const HomeDashboard = React.memo(
                 </div>
               </div>
             ) : (
-              <div className="px-5 py-4 space-y-3">
-                <div className="flex justify-between items-baseline gap-2">
-                  <span className={`text-xs font-bold ${t.textM} whitespace-nowrap`}>帳戶總預算</span>
+              <div className="p-4 space-y-2.5">
+                <div className="flex justify-between items-center gap-2 px-2 py-1.5">
+                  <span className={`flex items-center gap-2 text-xs font-bold ${t.textM} whitespace-nowrap`}>
+                    <span className={`w-7 h-7 rounded-lg ${t.bg} border ${t.border} flex items-center justify-center shrink-0`}>
+                      <Layers className="w-3.5 h-3.5" />
+                    </span>
+                    {accountScope.mode === 'owner' ? '成員帳戶總預算' : '帳戶總預算'}
+                  </span>
                   <span className="hl-num font-black text-base whitespace-nowrap">
                     {mAmt(fourSteps.current.total.toLocaleString())}
                   </span>
                 </div>
-                <div className="flex justify-between items-baseline gap-2 text-rose-500">
-                  <span className="text-xs font-bold whitespace-nowrap">已扣固定帳單</span>
+                <div className="flex justify-between items-center gap-2 px-2 py-1.5 text-rose-500">
+                  <span className="flex items-center gap-2 text-xs font-bold whitespace-nowrap">
+                    <span className="w-7 h-7 rounded-lg bg-rose-500/12 border border-rose-500/20 flex items-center justify-center shrink-0">
+                      <ReceiptText className="w-3.5 h-3.5" />
+                    </span>
+                    已扣固定帳單
+                  </span>
                   <span className="hl-num font-black text-base whitespace-nowrap">
                     {maskAmount(`−$${fourSteps.current.bills.toLocaleString()}`, isPrivacy)}
                   </span>
                 </div>
-                <div className={`flex justify-between items-baseline gap-2 text-emerald-600 dark:text-emerald-400 border-b border-dashed ${t.border} pb-3`}>
-                  <span className="text-xs font-bold whitespace-nowrap">已扣目標存款</span>
+                <div className={`flex justify-between items-center gap-2 px-2 pt-1.5 pb-3 text-emerald-600 dark:text-emerald-400 border-b border-dashed ${t.border}`}>
+                  <span className="flex items-center gap-2 text-xs font-bold whitespace-nowrap">
+                    <span className="w-7 h-7 rounded-lg bg-emerald-500/12 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                      <PiggyBank className="w-3.5 h-3.5" />
+                    </span>
+                    已扣目標存款
+                  </span>
                   <span className="hl-num font-black text-base whitespace-nowrap">
                     {maskAmount(`−$${fourSteps.current.savings.toLocaleString()}`, isPrivacy)}
                   </span>
                 </div>
-                <div className="flex justify-between items-baseline gap-2 pt-0.5">
-                  <span className={`text-sm font-extrabold ${t.text} whitespace-nowrap`}>分配日常可用</span>
+                <div
+                  className={`flex justify-between items-center gap-2 px-3 py-2.5 rounded-2xl border ${
+                    ui.isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-stone-50/90 border-stone-200/70'
+                  }`}
+                >
+                  <span className={`flex items-center gap-2 text-sm font-extrabold ${t.text} whitespace-nowrap`}>
+                    <Sparkles className={`w-4 h-4 ${t.primaryText}`} />
+                    分配日常可用
+                  </span>
                   <span className={`hl-num font-black text-xl xl:text-2xl ${t.primaryText} whitespace-nowrap`}>
                     {mAmt(fourSteps.current.usable.toLocaleString())}
                   </span>
@@ -798,7 +838,9 @@ const HomeDashboard = React.memo(
 
             <div className={`${t.bg} border-t ${t.border} px-5 py-4 space-y-2`}>
               <div className="flex justify-between items-center gap-2">
-                <span className={`text-xs font-bold ${t.textM} whitespace-nowrap shrink-0`}>目前帳戶總剩餘</span>
+                <span className={`text-xs font-bold ${t.textM} whitespace-nowrap shrink-0`}>
+                  {accountScope.mode === 'owner' ? '成員預算總剩餘' : '目前帳戶總剩餘'}
+                </span>
                 <span
                   className={`hl-num font-black text-lg xl:text-xl whitespace-nowrap ${
                     fourSteps.current.remain < 0 ? 'text-rose-500' : t.text
