@@ -72,6 +72,15 @@ const HomeDashboard = React.memo(
           onTouchEnd={handleMonthTouchEnd}
           className={`hl-card px-4 py-3 rounded-[1.5rem] border ${t.border} ${t.cardInner} relative overflow-hidden`}
         >
+          <div
+            aria-hidden="true"
+            className="absolute -top-10 -right-8 w-28 h-28 rounded-full blur-[28px] pointer-events-none"
+            style={{
+              backgroundColor: settings.travelMode
+                ? '#0EA5E928'
+                : `${t.accentHex}${ui.isDark ? '22' : '18'}`
+            }}
+          />
           {settings.travelMode ? (
             <div className="flex items-center justify-between gap-2.5 relative z-10">
               <button
@@ -170,9 +179,10 @@ const HomeDashboard = React.memo(
                 className={`hl-hero relative overflow-hidden p-5 sm:p-6 rounded-[2rem] border ${t.border} ${t.cardInner}`}
               >
                 <div
-                  className="absolute -top-16 -right-14 w-52 h-52 rounded-full pointer-events-none"
+                  aria-hidden="true"
+                  className="absolute -top-16 -right-14 w-56 h-56 rounded-full blur-[32px] pointer-events-none"
                   style={{
-                    background: `radial-gradient(circle at top right, ${net >= 0 ? t.accentHex : '#F43F5E'}22, transparent 66%)`
+                    background: `radial-gradient(circle at top right, ${net >= 0 ? t.accentHex : '#F43F5E'}${ui.isDark ? '2C' : '22'}, transparent 66%)`
                   }}
                 />
                 <div className="relative z-10">
@@ -247,14 +257,24 @@ const HomeDashboard = React.memo(
 
                 {/* 整合式收入 / 支出列（md 單欄確保 iPad 左欄完整顯示不截斷） */}
                 <div className={`relative z-10 border-t ${t.border} mt-5 pt-4 grid grid-cols-2 md:grid-cols-1 xl:grid-cols-2 gap-2.5`}>
-                  <div className={`rounded-2xl ${t.bg} px-3.5 py-3 flex flex-col justify-between gap-1.5 min-w-0`}>
-                    <div className="flex items-center justify-between gap-1">
+                  <div
+                    className={`relative overflow-hidden rounded-2xl px-3.5 py-3 flex flex-col justify-between gap-1.5 min-w-0 border ${
+                      ui.isDark
+                        ? 'border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.16] via-[#192328] to-[#14171F]'
+                        : 'border-emerald-200/80 bg-gradient-to-br from-emerald-50/95 via-white to-white shadow-sm'
+                    }`}
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="absolute -right-5 -bottom-5 w-20 h-20 rounded-full bg-emerald-500/20 blur-[22px] pointer-events-none"
+                    />
+                    <div className="relative z-10 flex items-center justify-between gap-1">
                       <span className={`text-[11px] font-extrabold ${t.textM}`}>總收入</span>
                       <span className="w-6 h-6 rounded-lg bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                         <TrendingUp className="w-3.5 h-3.5" />
                       </span>
                     </div>
-                    <div className="flex items-baseline justify-between gap-1.5 flex-wrap">
+                    <div className="relative z-10 flex items-baseline justify-between gap-1.5 flex-wrap">
                       <span className="hl-num text-[1.15rem] sm:text-[1.25rem] md:text-[1.35rem] xl:text-[1.1rem] leading-tight font-black text-emerald-600 dark:text-emerald-400 tracking-tight whitespace-nowrap">
                         {isPrivacy ? '' : '$'}
                         <AnimatedNumber value={hStats.inc} masked={isPrivacy} />
@@ -273,14 +293,24 @@ const HomeDashboard = React.memo(
                     </div>
                   </div>
 
-                  <div className={`rounded-2xl ${t.bg} px-3.5 py-3 flex flex-col justify-between gap-1.5 min-w-0`}>
-                    <div className="flex items-center justify-between gap-1">
+                  <div
+                    className={`relative overflow-hidden rounded-2xl px-3.5 py-3 flex flex-col justify-between gap-1.5 min-w-0 border ${
+                      ui.isDark
+                        ? 'border-rose-500/25 bg-gradient-to-br from-rose-500/[0.16] via-[#261A22] to-[#14171F]'
+                        : 'border-rose-200/80 bg-gradient-to-br from-rose-50/95 via-white to-white shadow-sm'
+                    }`}
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="absolute -right-5 -bottom-5 w-20 h-20 rounded-full bg-rose-500/20 blur-[22px] pointer-events-none"
+                    />
+                    <div className="relative z-10 flex items-center justify-between gap-1">
                       <span className={`text-[11px] font-extrabold ${t.textM}`}>總支出</span>
                       <span className="w-6 h-6 rounded-lg bg-rose-500/12 text-rose-500 flex items-center justify-center shrink-0">
                         <TrendingDown className="w-3.5 h-3.5" />
                       </span>
                     </div>
-                    <div className="flex items-baseline justify-between gap-1.5 flex-wrap">
+                    <div className="relative z-10 flex items-baseline justify-between gap-1.5 flex-wrap">
                       <span className="hl-num text-[1.15rem] sm:text-[1.25rem] md:text-[1.35rem] xl:text-[1.1rem] leading-tight font-black text-rose-500 tracking-tight whitespace-nowrap">
                         {isPrivacy ? '' : '$'}
                         <AnimatedNumber value={hStats.exp} masked={isPrivacy} />
@@ -634,11 +664,21 @@ const HomeDashboard = React.memo(
             </div>
 
             {!ui.filterAccount || ui.filterAccount === 'all' ? (
-              <div className={`divide-y ${ui.isDark ? 'divide-white/[0.06]' : 'divide-stone-200/70'}`}>
-                <div className="px-5 py-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
+              <div className="p-4 space-y-3">
+                <div
+                  className={`relative overflow-hidden p-4 rounded-[1.4rem] border space-y-2.5 ${
+                    ui.isDark
+                      ? 'border-indigo-400/25 bg-gradient-to-br from-indigo-500/[0.15] via-[#1C2135] to-[#161926]'
+                      : 'border-indigo-200/75 bg-gradient-to-br from-indigo-50/90 via-white to-white shadow-sm'
+                  }`}
+                >
+                  <div
+                    aria-hidden="true"
+                    className="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-indigo-500/15 blur-[24px] pointer-events-none"
+                  />
+                  <div className="relative z-10 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-8 h-8 rounded-xl bg-teal-500/12 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+                      <span className="w-8 h-8 rounded-xl bg-indigo-500/15 text-indigo-500 dark:text-indigo-300 ring-1 ring-indigo-400/20 flex items-center justify-center shrink-0">
                         <Home className="w-4 h-4" />
                       </span>
                       <div className="min-w-0">
@@ -663,10 +703,10 @@ const HomeDashboard = React.memo(
                     </div>
                   </div>
                   {fourSteps.joint.usable > 0 && (
-                    <div className={`w-full h-1 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}>
+                    <div className={`relative z-10 w-full h-1.5 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}>
                       <div
                         className={`h-full rounded-full transition-all duration-700 ${
-                          fourSteps.joint.remain < 0 ? 'bg-rose-500' : 'bg-teal-500'
+                          fourSteps.joint.remain < 0 ? 'bg-rose-500' : 'bg-indigo-500 dark:bg-indigo-400'
                         }`}
                         style={{
                           width: `${Math.max(0, Math.min(100, Math.round((fourSteps.joint.remain / fourSteps.joint.usable) * 100)))}%`
@@ -676,10 +716,20 @@ const HomeDashboard = React.memo(
                   )}
                 </div>
 
-                <div className="px-5 py-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
+                <div
+                  className={`relative overflow-hidden p-4 rounded-[1.4rem] border space-y-2.5 ${
+                    ui.isDark
+                      ? 'border-emerald-400/25 bg-gradient-to-br from-emerald-500/[0.15] via-[#172628] to-[#151A22]'
+                      : 'border-emerald-200/75 bg-gradient-to-br from-emerald-50/90 via-white to-white shadow-sm'
+                  }`}
+                >
+                  <div
+                    aria-hidden="true"
+                    className="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-emerald-500/15 blur-[24px] pointer-events-none"
+                  />
+                  <div className="relative z-10 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                      <span className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-400/20 flex items-center justify-center shrink-0">
                         <Wallet className="w-4 h-4" />
                       </span>
                       <div className="min-w-0">
@@ -704,7 +754,7 @@ const HomeDashboard = React.memo(
                     </div>
                   </div>
                   {fourSteps.personal.usable > 0 && (
-                    <div className={`w-full h-1 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}>
+                    <div className={`relative z-10 w-full h-1.5 rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}>
                       <div
                         className={`h-full rounded-full transition-all duration-700 ${
                           fourSteps.personal.remain < 0 ? 'bg-rose-500' : 'bg-emerald-500'

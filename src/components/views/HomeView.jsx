@@ -386,7 +386,7 @@ const HomeView = React.memo(
             )}
           </div>
 
-          {/* 週與月非必要開銷（中性精品卡片 + 進度條） */}
+          {/* 週與月非必要開銷（靛藍光暈漸層卡片 + 進度條） */}
           {!settings.travelMode &&
             (() => {
               const mVal = fourSteps.monthlyNonEssential || 0;
@@ -395,42 +395,53 @@ const HomeView = React.memo(
               const wVal = fourSteps.weeklyNonEssential || 0;
               const wCap = fourSteps.weeklyBudget || 0;
               const wPct = wCap > 0 ? Math.min(100, Math.round((wVal / wCap) * 100)) : 0;
-              const barCls = (pct) => (pct >= 100 ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-500' : t.primary);
+              const barCls = (pct) =>
+                pct >= 100 ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-500' : 'bg-indigo-500 dark:bg-indigo-400';
 
               return (
-                <div className={`hl-card rounded-[1.5rem] border ${t.border} ${t.cardInner} p-4 grid grid-cols-2 gap-4`}>
-                  <div className="space-y-2 min-w-0">
+                <div
+                  className={`hl-card relative overflow-hidden rounded-[1.6rem] border p-4 grid grid-cols-2 gap-4 ${
+                    ui.isDark
+                      ? 'border-indigo-400/25 bg-gradient-to-br from-indigo-500/[0.15] via-[#1D2234] to-[#1E2230]'
+                      : 'border-indigo-200/75 bg-gradient-to-br from-indigo-50/85 via-white to-white'
+                  }`}
+                >
+                  <div
+                    aria-hidden="true"
+                    className="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-indigo-500/15 blur-[28px] pointer-events-none"
+                  />
+                  <div className="relative z-10 space-y-2 min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <Target className={`w-3.5 h-3.5 shrink-0 ${mPct >= 100 ? 'text-rose-500' : t.primaryText}`} />
+                      <Target className={`w-3.5 h-3.5 shrink-0 ${mPct >= 100 ? 'text-rose-500' : 'text-indigo-500 dark:text-indigo-300'}`} />
                       <span className={`text-[11px] font-extrabold ${t.textM} truncate`}>本月非必要</span>
                     </div>
                     <div className="flex items-baseline gap-1.5 flex-wrap">
-                      <span className={`hl-num font-black text-lg leading-none ${mPct >= 100 ? 'text-rose-500' : t.text}`}>
+                      <span className={`hl-num font-black text-lg leading-none ${mPct >= 100 ? 'text-rose-500' : 'text-indigo-600 dark:text-indigo-300'}`}>
                         {maskAmount(`$${mVal.toLocaleString()}`, isPrivacy)}
                       </span>
                       <span className={`hl-num text-[10px] font-bold ${t.textM}`}>
                         / {maskAmount(`$${mCap.toLocaleString()}`, isPrivacy)}
                       </span>
                     </div>
-                    <div className={`h-1 w-full rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}>
+                    <div className={`h-1.5 w-full rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}>
                       <div className={`h-full rounded-full transition-all duration-500 ${barCls(mPct)}`} style={{ width: `${mPct}%` }} />
                     </div>
                   </div>
 
-                  <div className={`space-y-2 min-w-0 border-l ${t.border} pl-4`}>
+                  <div className="relative z-10 space-y-2 min-w-0 border-l border-indigo-500/20 pl-4">
                     <div className="flex items-center gap-1.5">
-                      <Calendar className={`w-3.5 h-3.5 shrink-0 ${wPct >= 100 ? 'text-rose-500' : t.primaryText}`} />
+                      <Calendar className={`w-3.5 h-3.5 shrink-0 ${wPct >= 100 ? 'text-rose-500' : 'text-indigo-500 dark:text-indigo-300'}`} />
                       <span className={`text-[11px] font-extrabold ${t.textM} truncate`}>本週非必要</span>
                     </div>
                     <div className="flex items-baseline gap-1.5 flex-wrap">
-                      <span className={`hl-num font-black text-lg leading-none ${wPct >= 100 ? 'text-rose-500' : t.text}`}>
+                      <span className={`hl-num font-black text-lg leading-none ${wPct >= 100 ? 'text-rose-500' : 'text-indigo-600 dark:text-indigo-300'}`}>
                         {maskAmount(`$${wVal.toLocaleString()}`, isPrivacy)}
                       </span>
                       <span className={`hl-num text-[10px] font-bold ${t.textM}`}>
                         / {maskAmount(`$${wCap.toLocaleString()}`, isPrivacy)}
                       </span>
                     </div>
-                    <div className={`h-1 w-full rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}>
+                    <div className={`h-1.5 w-full rounded-full overflow-hidden ${ui.isDark ? 'bg-white/[0.08]' : 'bg-stone-200/80'}`}>
                       <div className={`h-full rounded-full transition-all duration-500 ${barCls(wPct)}`} style={{ width: `${wPct}%` }} />
                     </div>
                   </div>
@@ -438,12 +449,16 @@ const HomeView = React.memo(
               );
             })()}
 
-          {/* 交易明細列表（去雙層嵌套：標頭直接座落畫布上，下方為每日群組卡片） */}
-          <div className="flex-1 space-y-3.5 pt-1">
-            <div className="flex justify-between items-center px-1 gap-2 flex-wrap">
+          {/* 交易明細列表（立體外框卡片 + 內層每日分組） */}
+          <div className={`hl-card p-4 sm:p-5 rounded-[2rem] border ${t.border} ${t.cardInner} flex-1 space-y-4`}>
+            <div
+              className={`flex justify-between items-center px-1 gap-2 flex-wrap border-b border-dashed ${
+                ui.isDark ? 'border-white/10' : 'border-stone-200/80'
+              } pb-3`}
+            >
               <div className="flex items-center gap-2">
                 <h3 className="text-base sm:text-lg font-black tracking-tight">交易明細核實</h3>
-                <span className={`hl-num text-[10px] font-extrabold px-2 py-0.5 rounded-full ${t.cardInner} border ${t.border} ${t.textM}`}>
+                <span className={`hl-num text-[10px] font-extrabold px-2 py-0.5 rounded-full ${t.bg} border ${t.border} ${t.textM}`}>
                   {totalFilteredCount} 筆
                 </span>
               </div>
@@ -453,7 +468,7 @@ const HomeView = React.memo(
                   className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-all ${
                     batchMode
                       ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-sm`
-                      : `${t.cardInner} ${t.border} ${t.textM} ${t.hoverPrimaryText}`
+                      : `${t.bg} ${t.border} ${t.textM} ${t.hoverPrimaryText}`
                   }`}
                 >
                   {batchMode ? '完成' : '批次'}
@@ -464,14 +479,14 @@ const HomeView = React.memo(
                 <button
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                   disabled={currentPage === 1}
-                  className={`p-1.5 rounded-full ${t.cardInner} border ${t.border} active:scale-95 disabled:opacity-30`}
+                  className={`p-1.5 rounded-full ${t.bg} border ${t.border} active:scale-95 disabled:opacity-30`}
                 >
                   <ChevronLeft className={`w-4 h-4 ${t.textM}`} />
                 </button>
                 <button
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                   disabled={currentPage === totalPages || totalPages === 0}
-                  className={`p-1.5 rounded-full ${t.cardInner} border ${t.border} active:scale-95 disabled:opacity-30`}
+                  className={`p-1.5 rounded-full ${t.bg} border ${t.border} active:scale-95 disabled:opacity-30`}
                 >
                   <ChevronRight className={`w-4 h-4 ${t.textM}`} />
                 </button>
@@ -480,7 +495,7 @@ const HomeView = React.memo(
 
             {/* 批次操作工具列 */}
             {batchMode && (
-              <div className={`hl-card p-3.5 rounded-2xl border ${t.border} ${t.cardInner} space-y-2.5`}>
+              <div className={`hl-card p-3.5 rounded-2xl border ${t.border} ${t.bg} space-y-2.5`}>
                 <div className="flex justify-between items-center text-xs font-bold">
                   <button
                     onClick={toggleSelectAllPage}
@@ -497,7 +512,7 @@ const HomeView = React.memo(
                       <select
                         value={batchCat}
                         onChange={(e) => setBatchCat(e.target.value)}
-                        className={`flex-1 px-2.5 py-2 rounded-xl border ${t.border} ${t.bg} text-xs font-bold outline-none`}
+                        className={`flex-1 px-2.5 py-2 rounded-xl border ${t.border} ${t.cardInner} text-xs font-bold outline-none`}
                       >
                         <option value="">批次改分類...</option>
                         {(data.categories.expense || []).map((c) => (
@@ -524,7 +539,7 @@ const HomeView = React.memo(
                     </div>
 
                     <div className="flex items-center gap-1 flex-1 min-w-[140px]">
-                      <div className={`flex items-center flex-1 px-2.5 py-2 rounded-xl border ${t.border} ${t.bg}`}>
+                      <div className={`flex items-center flex-1 px-2.5 py-2 rounded-xl border ${t.border} ${t.cardInner}`}>
                         <Tag className={`w-3.5 h-3.5 ${t.textM} mr-1`} />
                         <input
                           value={batchTag}
@@ -618,8 +633,10 @@ const HomeView = React.memo(
 
                     {/* 該日明細群組卡片 */}
                     <div
-                      className={`hl-card rounded-[1.5rem] border ${t.border} ${t.cardInner} overflow-hidden divide-y ${
-                        ui.isDark ? 'divide-white/[0.05]' : 'divide-stone-200/60'
+                      className={`rounded-[1.4rem] border overflow-hidden divide-y ${
+                        ui.isDark
+                          ? 'border-white/[0.08] bg-[#14171F]/70 divide-white/[0.05]'
+                          : 'border-[#EFE8DC] bg-[#FBF8F3]/65 divide-stone-200/60'
                       }`}
                     >
                       {group.items.map((tx) => (

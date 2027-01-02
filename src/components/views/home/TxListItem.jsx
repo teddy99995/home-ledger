@@ -108,7 +108,7 @@ const TxListItem = React.memo(
               {tx.type === 'transfer' ? '轉帳' : tx.category}
             </p>
             {tx.isNonEssential && (
-              <span className={`shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-md ${t.bg} border ${t.border} ${t.textM}`}>
+              <span className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-400/25">
                 非必要
               </span>
             )}

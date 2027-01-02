@@ -113,3 +113,18 @@ body {
 .hl-pop-in {
   animation: hl-pop-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+@keyframes hl-glow {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(1.14);
+  }
+}
+
+.hl-glow {
+  animation: hl-glow 2.8s ease-in-out infinite;
+}

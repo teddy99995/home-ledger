@@ -485,7 +485,7 @@ export default function App() {
         <div
           className={`w-full max-w-md md:max-w-5xl lg:max-w-6xl mx-auto ${t.text} relative flex flex-col min-h-[100dvh] ${t.bg} md:border-x shadow-2xl ${t.border}`}
           style={{
-            backgroundImage: `radial-gradient(ellipse 85% 280px at 50% -20px, ${t.accentHex}${ui.isDark ? '14' : '12'}, transparent 72%)`,
+            backgroundImage: `radial-gradient(ellipse 85% 280px at 50% -20px, ${t.accentHex}${ui.isDark ? '1E' : '16'}, transparent 72%)`,
             backgroundRepeat: 'no-repeat'
           }}
         >
@@ -837,6 +837,10 @@ export default function App() {
               )}
 
               <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-50 group">
+                <div
+                  aria-hidden="true"
+                  className={`absolute -inset-1.5 rounded-full ${t.primary} blur-lg hl-glow pointer-events-none`}
+                />
                 <button
                   type="button"
                   onPointerDown={() => {
@@ -871,7 +875,7 @@ export default function App() {
                   title="短按手動記帳 · 長按開啟快捷選單"
                   className={`hl-fab relative h-[66px] w-[66px] ${t.primary} ${t.primaryBtnText} rounded-full flex items-center justify-center active:scale-90 transition-all duration-200 border-[4px] hover:scale-105 z-10 overflow-hidden select-none`}
                 >
-                  <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-white/25 to-transparent rounded-t-full" />
+                  <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-white/32 to-transparent rounded-t-full" />
                   <Plus
                     className={`w-8 h-8 relative z-10 transition-transform duration-300 ${
                       fabMenuOpen ? 'rotate-45' : 'group-hover:rotate-90'
