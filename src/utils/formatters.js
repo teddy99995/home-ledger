@@ -328,12 +328,12 @@ export const calcFxReserveSummary = (reserve, allTxs = []) => {
   }
 
   const combined = [...rawRecords, ...linkedSpends];
-  const isInflow = (k) => k === 'exchange' || k === 'owned';
+  const isInflow = (k) => k === 'exchange' || k === 'owned' || k === 'swap_in';
   const sorted = combined.sort((a, b) => {
     const da = a?.date || '';
     const db = b?.date || '';
     if (da !== db) return da.localeCompare(db);
-    // 同日先計入換匯／自有，再計入提取／消費，避免同日機場換匯立即消費誤判透支
+    // 同日先計入換匯／自有／換入，再計入提取／換出／消費，避免同日換匯立即消費誤判透支
     const pa = isInflow(a?.kind) ? 0 : 1;
     const pb = isInflow(b?.kind) ? 0 : 1;
     if (pa !== pb) return pa - pb;
@@ -347,6 +347,7 @@ export const calcFxReserveSummary = (reserve, allTxs = []) => {
   let exchangeCount = 0;
   let ownedCount = 0;
   let withdrawCount = 0;
+  let swapCount = 0;
   let txSpendCount = 0;
   let spentFromTx = 0;
 
@@ -356,8 +357,9 @@ export const calcFxReserveSummary = (reserve, allTxs = []) => {
     const rate = Number(r?.rate) || 0;
     const twd = Number(r?.twdAmt) || (rate > 0 ? Math.round(amt * rate) : 0);
 
-    if (r.kind === 'exchange') {
+    if (r.kind === 'exchange' || r.kind === 'swap_in') {
       exchangeCount += 1;
+      if (r.kind === 'swap_in') swapCount += 1;
       holding += amt;
       if (twd > 0) {
         costedQty += amt;
@@ -374,10 +376,12 @@ export const calcFxReserveSummary = (reserve, allTxs = []) => {
       } else {
         ownedFreeQty += amt;
       }
-    } else if (r.kind === 'withdraw' || r.kind === 'tx_spend') {
+    } else if (r.kind === 'withdraw' || r.kind === 'tx_spend' || r.kind === 'swap_out') {
       if (r.kind === 'tx_spend') {
         txSpendCount += 1;
         spentFromTx += amt;
+      } else if (r.kind === 'swap_out') {
+        swapCount += 1;
       } else {
         withdrawCount += 1;
       }
@@ -431,6 +435,7 @@ export const calcFxReserveSummary = (reserve, allTxs = []) => {
     exchangeCount,
     ownedCount,
     withdrawCount,
+    swapCount,
     txSpendCount,
     spentFromTx: Number(spentFromTx.toFixed(2)),
     linkedSpends: sortedLinkedSpends,

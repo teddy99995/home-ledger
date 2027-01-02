@@ -3,7 +3,8 @@ import {
   getLocalYYYYMM,
   getLocalYYYYMMDD,
   getLocalHHmm,
-  calcCreditCardSummary
+  calcCreditCardSummary,
+  calcFxReserveSummary
 } from '../utils/formatters';
 import { deserializeValue } from '../utils/backup';
 import { hapticSuccess } from '../utils/haptics';
@@ -18,7 +19,7 @@ import {
   arrayUnion,
   commitInBatches
 } from '../services/firebase';
-import { fetchTwdRatesBatch } from '../services/fx';
+import { fetchTwdRate, fetchTwdRatesBatch } from '../services/fx';
 
 export function useLedgerActions({
   user,
@@ -904,6 +905,167 @@ export function useLedgerActions({
     [showToast, updateUi]
   );
 
+  // 跨幣別外幣互換（雙邊原子寫入、比例移轉台幣成本均價、目標幣別不存在時自動建立）
+  const handleSwapFxReserve = useCallback(
+    async ({ fromCode, toCode, fromAmt, toAmt, crossRate, date, note }) => {
+      const fromClean = String(fromCode || '').trim().toUpperCase();
+      const toClean = String(toCode || '').trim().toUpperCase();
+      const fromNum = Number(fromAmt) || 0;
+      const toNum = Number(toAmt) || 0;
+
+      if (!/^[A-Z]{3}$/.test(fromClean) || !/^[A-Z]{3}$/.test(toClean) || fromClean === toClean) {
+        showToast('請選擇兩個不同的有效三碼幣別', 'error');
+        return { ok: false };
+      }
+      if (fromNum <= 0 || toNum <= 0) {
+        showToast('轉出與換入金額必須大於 0', 'error');
+        return { ok: false };
+      }
+
+      const fromReserve = (data.fxReserves || []).find(
+        (r) => String(r.code || r.id || '').trim().toUpperCase() === fromClean
+      );
+      if (!fromReserve) {
+        showToast(`找不到來源外幣儲備 (${fromClean})`, 'error');
+        return { ok: false };
+      }
+      const fromSummary = calcFxReserveSummary(fromReserve, data.tx);
+      if (fromNum > fromSummary.holding + 1e-6) {
+        showToast(
+          `轉出金額超過目前持有 (${fromSummary.holding.toLocaleString()} ${fromClean})`,
+          'error'
+        );
+        return { ok: false };
+      }
+
+      const ratio = fromSummary.holding > 0 ? Math.min(1, fromNum / fromSummary.holding) : 0;
+      const transferredTwdCost =
+        fromSummary.costTwd > 0 ? Math.round(fromSummary.costTwd * ratio) : 0;
+      const impliedToTwdRate =
+        transferredTwdCost > 0 && toNum > 0 ? Number((transferredTwdCost / toNum).toFixed(4)) : 0;
+      const effectiveCrossRate = Number(
+        (Number(crossRate) > 0 ? Number(crossRate) : toNum / fromNum).toFixed(4)
+      );
+
+      const swapGroupId = `swap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const nowMs = Date.now();
+      const dStr = date || getLocalYYYYMMDD(new Date());
+      const cleanNote = (note || '').trim();
+      const swapMeta = {
+        fromCode: fromClean,
+        fromAmt: Number(fromNum.toFixed(2)),
+        toCode: toClean,
+        toAmt: Number(toNum.toFixed(2)),
+        crossRate: effectiveCrossRate
+      };
+
+      const outRecord = {
+        id: `${swapGroupId}_out`,
+        kind: 'swap_out',
+        swapGroupId,
+        foreignAmt: swapMeta.fromAmt,
+        rate: fromSummary.avgRate || 0,
+        twdAmt: transferredTwdCost,
+        swapMeta,
+        date: dStr,
+        note: cleanNote,
+        createdAt: nowMs
+      };
+      const inRecord = {
+        id: `${swapGroupId}_in`,
+        kind: 'swap_in',
+        swapGroupId,
+        foreignAmt: swapMeta.toAmt,
+        rate: impliedToTwdRate,
+        twdAmt: transferredTwdCost,
+        swapMeta,
+        date: dStr,
+        note: cleanNote,
+        createdAt: nowMs
+      };
+
+      const toReserve = (data.fxReserves || []).find(
+        (r) => String(r.code || r.id || '').trim().toUpperCase() === toClean
+      );
+
+      try {
+        const toMarketRate = !toReserve ? (await fetchTwdRate(toClean)) || 0 : 0;
+        const fromNextRecords = [...(Array.isArray(fromReserve.records) ? fromReserve.records : []), outRecord];
+        const toNextRecords = [...(Array.isArray(toReserve?.records) ? toReserve.records : []), inRecord];
+
+        await commitInBatches([
+          {
+            type: 'set',
+            ref: getDocRef('shared_fx_reserves', fromClean),
+            data: {
+              code: fromClean,
+              records: fromNextRecords,
+              updatedAt: serverTimestamp()
+            },
+            options: { merge: true }
+          },
+          {
+            type: 'set',
+            ref: getDocRef('shared_fx_reserves', toClean),
+            data: {
+              code: toClean,
+              records: toNextRecords,
+              ...(!toReserve
+                ? {
+                    marketRate: toMarketRate,
+                    marketRateUpdatedAt: toMarketRate > 0 ? dStr : '',
+                    createdAt: serverTimestamp()
+                  }
+                : {}),
+              updatedAt: serverTimestamp()
+            },
+            options: { merge: true }
+          }
+        ]);
+
+        hapticSuccess();
+        showToast(
+          `⇄ 已互換 ${swapMeta.fromAmt.toLocaleString()} ${fromClean} → ${swapMeta.toAmt.toLocaleString()} ${toClean}`
+        );
+        return { ok: true, toCode: toClean };
+      } catch (err) {
+        showToast(`外幣互換失敗：${err.message}`, 'error');
+        return { ok: false };
+      }
+    },
+    [data.fxReserves, data.tx, showToast]
+  );
+
+  // 同步刪除雙邊外幣互換紀錄並恢復兩側餘額
+  const handleDeleteFxSwapGroup = useCallback(
+    async (swapGroupId) => {
+      if (!swapGroupId) return;
+      const ops = [];
+      (data.fxReserves || []).forEach((r) => {
+        const code = String(r.code || r.id || '').trim().toUpperCase();
+        const prev = Array.isArray(r.records) ? r.records : [];
+        const next = prev.filter((item) => item?.swapGroupId !== swapGroupId);
+        if (next.length !== prev.length && code) {
+          ops.push({
+            type: 'set',
+            ref: getDocRef('shared_fx_reserves', code),
+            data: { records: next, updatedAt: serverTimestamp() },
+            options: { merge: true }
+          });
+        }
+      });
+      if (ops.length === 0) return;
+      try {
+        await commitInBatches(ops);
+        hapticSuccess();
+        showToast('已同步刪除雙邊外幣互換紀錄並恢復餘額');
+      } catch (err) {
+        showToast(`刪除互換紀錄失敗：${err.message}`, 'error');
+      }
+    },
+    [data.fxReserves, showToast]
+  );
+
   const handleRefreshFxReserveRates = useCallback(async () => {
     const list = data.fxReserves || [];
     if (list.length === 0 || isRefreshingFxRates) return;
@@ -1020,6 +1182,8 @@ export function useLedgerActions({
     handleSaveFxReserve,
     handleLogFxExchangeTwd,
     handleDeleteFxReserve,
+    handleSwapFxReserve,
+    handleDeleteFxSwapGroup,
     handleRefreshFxReserveRates,
     handleEndTravelMode,
     handleSettleCreditCard

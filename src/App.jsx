@@ -351,6 +351,8 @@ export default function App() {
     handleSaveFxReserve,
     handleLogFxExchangeTwd,
     handleDeleteFxReserve,
+    handleSwapFxReserve,
+    handleDeleteFxSwapGroup,
     handleRefreshFxReserveRates,
     handleEndTravelMode,
     handleSettleCreditCard
@@ -978,6 +980,8 @@ export default function App() {
             handleSaveFxReserve={handleSaveFxReserve}
             handleLogFxExchangeTwd={handleLogFxExchangeTwd}
             handleDeleteFxReserve={handleDeleteFxReserve}
+            handleSwapFxReserve={handleSwapFxReserve}
+            handleDeleteFxSwapGroup={handleDeleteFxSwapGroup}
             handleRenameCategoryData={handleRenameCategoryData}
             handleRestoreTrashTx={handleRestoreTrashTx}
             handleRestoreJSON={handleRestoreJSON}

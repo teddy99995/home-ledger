@@ -67,6 +67,7 @@ const getModalTitle = (ui) => {
     case 'fx_calc':
       return '外匯計算機';
     case 'fx_reserve':
+      if (ui.selectedItem?.mode === 'swap') return '外幣互換';
       return ui.selectedItem?.code ? '外幣儲備管理' : '新增外幣儲備';
     case 'card_settle':
       return '結清信用卡帳單';
@@ -133,6 +134,8 @@ const AppModals = React.memo(
     handleSaveFxReserve,
     handleLogFxExchangeTwd,
     handleDeleteFxReserve,
+    handleSwapFxReserve,
+    handleDeleteFxSwapGroup,
     handleRenameCategoryData,
     handleRestoreTrashTx,
     handleRestoreJSON,
@@ -390,6 +393,11 @@ const AppModals = React.memo(
                       onSaveReserve={handleSaveFxReserve}
                       onLogFxExchangeTwd={handleLogFxExchangeTwd}
                       onDeleteReserve={handleDeleteFxReserve}
+                      onSwapFxReserve={handleSwapFxReserve}
+                      onDeleteFxSwapGroup={handleDeleteFxSwapGroup}
+                      initialMode={ui.selectedItem?.mode || null}
+                      initialSwapFrom={ui.selectedItem?.fromCode || ''}
+                      initialSwapTo={ui.selectedItem?.toCode || ''}
                       confirmFlow={confirmFlow}
                       showToast={showToast}
                       t={t}

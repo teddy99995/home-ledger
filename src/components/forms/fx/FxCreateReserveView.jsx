@@ -112,6 +112,8 @@ const FxCreateReserveView = React.memo(
     onRateChange,
     onTwdChange,
     onCreateReserve,
+    existingCount = 0,
+    onSwitchToSwap,
     t
   }) => {
     return (
@@ -196,6 +198,20 @@ const FxCreateReserveView = React.memo(
                 首筆紀錄 (選填)
               </span>
             </div>
+
+            {existingCount > 0 && onSwitchToSwap && (
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  onSwitchToSwap(selectedCode);
+                }}
+                className={`w-full text-left px-3 py-2 rounded-xl border border-[#0EA5E9]/30 bg-[#0EA5E9]/[0.07] text-[11px] font-black text-[#0EA5E9] hover:bg-[#0EA5E9]/[0.12] active:scale-[0.99] transition-all flex items-center justify-between gap-2`}
+              >
+                <span className="truncate">已有其他外幣？改用「外幣互換」直接換入 {selectedCode}</span>
+                <span className="shrink-0">›</span>
+              </button>
+            )}
 
             <div className={`flex p-1 rounded-xl border ${t.border} ${t.cardInner}`}>
               {[

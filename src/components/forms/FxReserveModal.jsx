@@ -5,6 +5,8 @@ import {
   Edit3,
   ArrowUpRight,
   ArrowDownLeft,
+  ArrowRightLeft,
+  ChevronLeft,
   Coins,
   Wallet,
   Calendar,
@@ -28,6 +30,7 @@ import {
 import { fetchTwdRate } from '../../services/fx';
 import { hapticTap } from '../../utils/haptics';
 import FxCreateReserveView, { FxTwdDeductionBox } from './fx/FxCreateReserveView';
+import FxSwapForm from './fx/FxSwapForm';
 
 const getFlagUrl = (code) =>
   `https://flagcdn.com/w80/${CURRENCY_COUNTRY_CODE[code] || 'un'}.png`;
@@ -42,6 +45,11 @@ const FxReserveModal = React.memo(
     onSaveReserve,
     onLogFxExchangeTwd,
     onDeleteReserve,
+    onSwapFxReserve,
+    onDeleteFxSwapGroup,
+    initialMode = null,
+    initialSwapFrom = '',
+    initialSwapTo = '',
     confirmFlow,
     showToast,
     t,
@@ -63,6 +71,8 @@ const FxReserveModal = React.memo(
     const [isFetchingRate, setIsFetchingRate] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [historyTab, setHistoryTab] = useState('all');
+    const [swapTargetCode, setSwapTargetCode] = useState('');
+    const [enteredSwapFromCreate, setEnteredSwapFromCreate] = useState(false);
 
     // 紀錄編輯/新增表單狀態（兩模式共用）
     const [kind, setKind] = useState('exchange');
@@ -505,6 +515,23 @@ const FxReserveModal = React.memo(
 
     const handleDeleteRecord = (rec) => {
       if (!reserve) return;
+      if (rec.swapGroupId && onDeleteFxSwapGroup) {
+        const meta = rec.swapMeta;
+        const detail = meta
+          ? `${Number(meta.fromAmt).toLocaleString()} ${meta.fromCode} → ${Number(meta.toAmt).toLocaleString()} ${meta.toCode}`
+          : `${Number(rec.foreignAmt).toLocaleString()} ${reserve.code}`;
+        const msg = `這是一筆外幣互換紀錄（${detail}），\n刪除將同步移除雙邊紀錄並恢復餘額，確定刪除嗎？`;
+        if (confirmFlow) {
+          confirmFlow(msg, () => onDeleteFxSwapGroup(rec.swapGroupId), {
+            confirmText: '雙邊刪除',
+            tone: 'danger'
+          });
+        } else {
+          onDeleteFxSwapGroup(rec.swapGroupId);
+        }
+        return;
+      }
+
       const label =
         rec.kind === 'exchange' ? '換匯買入' : rec.kind === 'owned' ? '本身自有' : '提取／使用';
       const doRemove = async () => {
@@ -536,6 +563,44 @@ const FxReserveModal = React.memo(
       }
     };
 
+    // ===== Mode C：獨立外幣互換模式（從帳戶頁 ⇄ 互換 或 新增幣別頁切入）=====
+    if (!reserve && (initialMode === 'swap' || enteredSwapFromCreate)) {
+      return (
+        <div className="space-y-3 pb-10 pt-2">
+          {enteredSwapFromCreate && (
+            <button
+              type="button"
+              onClick={() => {
+                hapticTap();
+                setEnteredSwapFromCreate(false);
+                setSwapTargetCode('');
+              }}
+              className={`inline-flex items-center gap-1 text-xs font-extrabold ${t.textM} ${t.hoverPrimaryText} px-1`}
+            >
+              <ChevronLeft className="w-4 h-4" /> 返回新增幣別
+            </button>
+          )}
+          <div className={`hl-card p-4 rounded-[1.75rem] border ${t.border} ${t.bg}`}>
+            <FxSwapForm
+              allReserves={allReserves}
+              allTxs={allTxs}
+              initialFromCode={initialSwapFrom}
+              initialToCode={swapTargetCode || initialSwapTo}
+              onSwap={onSwapFxReserve}
+              onDone={(toCode) => {
+                setEnteredSwapFromCreate(false);
+                setSwapTargetCode('');
+                onSelectReserve?.(toCode);
+              }}
+              showToast={showToast}
+              t={t}
+              isPrivacy={isPrivacy}
+            />
+          </div>
+        </div>
+      );
+    }
+
     // ===== Mode A：新增外幣儲備 =====
     if (!reserve) {
       return (
@@ -562,6 +627,11 @@ const FxReserveModal = React.memo(
           onRateChange={handleRateChange}
           onTwdChange={handleTwdChange}
           onCreateReserve={handleCreateReserve}
+          existingCount={allReserves.length}
+          onSwitchToSwap={(targetCode) => {
+            setSwapTargetCode(targetCode || '');
+            setEnteredSwapFromCreate(true);
+          }}
           t={t}
         />
       );
@@ -732,9 +802,10 @@ const FxReserveModal = React.memo(
 
           <div className={`flex p-1 rounded-xl border ${t.border} ${t.cardInner} gap-1`}>
             {[
-              { id: 'exchange', label: '換匯買入' },
+              { id: 'exchange', label: '台幣換匯' },
+              ...(!editingRecordId ? [{ id: 'swap', label: '外幣互換' }] : []),
               { id: 'owned', label: '本身自有' },
-              { id: 'withdraw', label: '提取／使用' }
+              { id: 'withdraw', label: '提取' }
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -748,7 +819,7 @@ const FxReserveModal = React.memo(
                     setDraft((prev) => ({ ...prev, rate: String(reserve.marketRate) }));
                   }
                 }}
-                className={`flex-1 py-2 rounded-lg text-xs font-extrabold transition-all ${
+                className={`flex-1 py-2 px-1 rounded-lg text-[11px] font-extrabold whitespace-nowrap transition-all ${
                   kind === tab.id
                     ? tab.id === 'withdraw'
                       ? 'bg-rose-500 text-white shadow-sm'
@@ -761,7 +832,20 @@ const FxReserveModal = React.memo(
             ))}
           </div>
 
-          {kind === 'withdraw' ? (
+          {kind === 'swap' ? (
+            <FxSwapForm
+              allReserves={allReserves}
+              allTxs={allTxs}
+              initialFromCode={reserve.code}
+              onSwap={onSwapFxReserve}
+              onDone={() => setKind('exchange')}
+              showToast={showToast}
+              t={t}
+              isPrivacy={isPrivacy}
+            />
+          ) : (
+            <>
+              {kind === 'withdraw' ? (
             <div className="flex items-center gap-2">
               <input
                 type="number"
@@ -914,6 +998,8 @@ const FxReserveModal = React.memo(
                   ? '+ 新增自有紀錄'
                   : '確認提取'}
           </button>
+            </>
+          )}
         </div>
 
         {/* 異動歷史列表 */}
@@ -970,34 +1056,48 @@ const FxReserveModal = React.memo(
               <div className={`rounded-[1.5rem] border ${t.border} ${t.bg} divide-y ${ui?.isDark ? 'divide-white/[0.06]' : 'divide-stone-200/70'} overflow-hidden`}>
                 {visibleItems.map((rec) => {
                   const isTxSpend = rec.kind === 'tx_spend';
-                  const isOut = rec.kind === 'withdraw' || isTxSpend;
+                  const isSwapIn = rec.kind === 'swap_in';
+                  const isSwapOut = rec.kind === 'swap_out';
+                  const isSwap = isSwapIn || isSwapOut;
+                  const isOut = rec.kind === 'withdraw' || isTxSpend || isSwapOut;
                   const isOwned = rec.kind === 'owned';
                   const badgeClass = isTxSpend
                     ? 'bg-[#0EA5E9]/15 text-[#0EA5E9]'
-                    : isOut
-                      ? 'bg-rose-500/15 text-rose-500'
-                      : isOwned
+                    : isSwapIn
+                      ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                      : isSwapOut
                         ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                        : 'bg-[#0EA5E9]/15 text-[#0EA5E9]';
+                        : isOut
+                          ? 'bg-rose-500/15 text-rose-500'
+                          : isOwned
+                            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                            : 'bg-[#0EA5E9]/15 text-[#0EA5E9]';
                   const badgeLabel = isTxSpend
                     ? '自動扣減'
-                    : isOut
-                      ? '提取使用'
-                      : isOwned
-                        ? '本身自有'
-                        : '換匯買入';
+                    : isSwapIn
+                      ? '外幣換入'
+                      : isSwapOut
+                        ? '外幣換出'
+                        : isOut
+                          ? '提取使用'
+                          : isOwned
+                            ? '本身自有'
+                            : '換匯買入';
+                  const swapMeta = rec.swapMeta || null;
 
                   return (
                     <div
                       key={rec.id}
                       className={`p-3.5 flex items-center justify-between gap-2.5 ${
-                        !isTxSpend && editingRecordId === rec.id ? 'bg-amber-500/[0.08]' : ''
+                        !isTxSpend && !isSwap && editingRecordId === rec.id ? 'bg-amber-500/[0.08]' : ''
                       }`}
                     >
                       <div className="flex items-start gap-2.5 min-w-0 flex-1">
                         <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${badgeClass}`}>
                           {isTxSpend ? (
                             <Link2 className="w-4 h-4" />
+                          ) : isSwap ? (
+                            <ArrowRightLeft className="w-4 h-4" />
                           ) : isOut ? (
                             <ArrowUpRight className="w-4 h-4" />
                           ) : isOwned ? (
@@ -1011,7 +1111,7 @@ const FxReserveModal = React.memo(
                             <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${badgeClass}`}>
                               {badgeLabel}
                             </span>
-                            <span className={`text-sm font-black ${isOut ? 'text-rose-500' : t.text}`}>
+                            <span className={`hl-num text-sm font-black ${isOut ? 'text-rose-500' : t.text}`}>
                               {isOut ? '−' : '+'}
                               {maskAmount(
                                 Number(rec.foreignAmt).toLocaleString(undefined, { maximumFractionDigits: 2 }),
@@ -1032,6 +1132,21 @@ const FxReserveModal = React.memo(
                                 於首頁明細編輯或刪除將自動同步
                               </p>
                             </>
+                          ) : isSwap ? (
+                            <p className={`text-[11px] font-bold ${t.textM} mt-0.5 truncate`}>
+                              {rec.date}
+                              {swapMeta && (
+                                isSwapIn
+                                  ? ` · 來自 ${Number(swapMeta.fromAmt).toLocaleString()} ${swapMeta.fromCode} (1:${swapMeta.crossRate})`
+                                  : ` · 換成 ${Number(swapMeta.toAmt).toLocaleString()} ${swapMeta.toCode} (1:${swapMeta.crossRate})`
+                              )}
+                              {Number(rec.twdAmt) > 0
+                                ? isSwapIn
+                                  ? ` · 折合 @ ${rec.rate || '-'} · ${isPrivacy ? 'NT$••••' : `NT$${Number(rec.twdAmt).toLocaleString()}`}`
+                                  : ` · 移轉成本 ${isPrivacy ? 'NT$••••' : `NT$${Number(rec.twdAmt).toLocaleString()}`}`
+                                : ' · 無成本移轉'}
+                              {rec.note && ` · ${rec.note}`}
+                            </p>
                           ) : (
                             <p className={`text-[11px] font-bold ${t.textM} mt-0.5 truncate`}>
                               {rec.date}
@@ -1050,18 +1165,20 @@ const FxReserveModal = React.memo(
                       </div>
                       {!isTxSpend && (
                         <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleStartEdit(rec)}
-                            aria-label="編輯紀錄"
-                            className={`p-1.5 rounded-lg ${t.cardInner} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
+                          {!isSwap && (
+                            <button
+                              type="button"
+                              onClick={() => handleStartEdit(rec)}
+                              aria-label="編輯紀錄"
+                              className={`p-1.5 rounded-lg ${t.cardInner} border ${t.border} ${t.textM} ${t.hoverPrimaryText} active:scale-90 transition-all`}
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleDeleteRecord(rec)}
-                            aria-label="刪除紀錄"
+                            aria-label={isSwap ? '雙邊刪除互換紀錄' : '刪除紀錄'}
                             className={`p-1.5 rounded-lg ${t.cardInner} border ${t.border} ${t.textM} hover:text-rose-500 active:scale-90 transition-all`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />

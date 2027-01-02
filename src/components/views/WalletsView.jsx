@@ -941,13 +941,27 @@ const WalletsView = React.memo(
             <h3 className={`font-extrabold text-xs tracking-wider ${t.textM} flex items-center gap-1.5`}>
               <Globe className="w-4 h-4 text-[#0EA5E9]" /> 外幣儲備
             </h3>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+              {fxItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateUi({
+                      modal: 'fx_reserve',
+                      selectedItem: { mode: 'swap', fromCode: fxItems[0]?.code || '' }
+                    })
+                  }
+                  className={`hl-accent-pill px-2.5 py-1 rounded-xl text-[11px] font-black ${t.primaryText} active:scale-95 transition-all flex items-center gap-1 whitespace-nowrap`}
+                >
+                  <ArrowRightLeft className="w-3 h-3" /> 互換
+                </button>
+              )}
               {fxItems.length > 0 && onRefreshFxRates && (
                 <button
                   type="button"
                   onClick={onRefreshFxRates}
                   disabled={isRefreshingFxRates}
-                  className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[#0EA5E9]/10 text-[#0EA5E9] hover:bg-[#0EA5E9]/20 active:scale-95 transition-all disabled:opacity-50 flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[#0EA5E9]/10 text-[#0EA5E9] hover:bg-[#0EA5E9]/20 active:scale-95 transition-all disabled:opacity-50 flex items-center gap-1 whitespace-nowrap"
                 >
                   <RefreshCw className={`w-3 h-3 ${isRefreshingFxRates ? 'animate-spin' : ''}`} />
                   {isRefreshingFxRates ? '更新中...' : '更新匯率'}
@@ -956,7 +970,7 @@ const WalletsView = React.memo(
               <button
                 type="button"
                 onClick={() => updateUi({ modal: 'fx_reserve', selectedItem: null })}
-                className={`px-2.5 py-1 rounded-xl text-[11px] font-black ${t.primary} ${t.primaryBtnText} shadow-sm active:scale-95 transition-all flex items-center gap-1`}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-black ${t.primary} ${t.primaryBtnText} shadow-sm active:scale-95 transition-all flex items-center gap-1 whitespace-nowrap`}
               >
                 <Plus className="w-3 h-3" /> 新增幣別
               </button>
@@ -991,7 +1005,9 @@ const WalletsView = React.memo(
                       ? `${summary.exchangeCount} 批換匯`
                       : summary.ownedCount > 0
                         ? '本身自有'
-                        : '尚無紀錄';
+                        : summary.swapCount > 0
+                          ? `${summary.swapCount} 筆互換`
+                          : '尚無紀錄';
 
                 return (
                   <div
