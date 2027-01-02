@@ -340,6 +340,8 @@ export default function App() {
     handleBatchAiSave,
     handleSoftDeleteTx,
     handleRestoreTrashTx,
+    handleBatchRestoreTrash,
+    handleBatchHardDeleteTrash,
     handleDuplicateTx,
     handleTxSave,
     handleBatchDelete,
@@ -999,6 +1001,8 @@ export default function App() {
             handleDeleteFxSwapGroup={handleDeleteFxSwapGroup}
             handleRenameCategoryData={handleRenameCategoryData}
             handleRestoreTrashTx={handleRestoreTrashTx}
+            handleBatchRestoreTrash={handleBatchRestoreTrash}
+            handleBatchHardDeleteTrash={handleBatchHardDeleteTrash}
             handleRestoreJSON={handleRestoreJSON}
             handleImportCSV={handleImportCSV}
             setDismissedAlerts={setDismissedAlerts}
