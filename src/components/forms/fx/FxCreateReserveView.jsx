@@ -1,6 +1,7 @@
 import React from 'react';
 import { Plus, Calendar, Loader2, Wallet } from 'lucide-react';
 import { CURRENCY_COUNTRY_CODE, getCurrencyUnitName } from '../../../config/constants';
+import { accountNeedsOwnerBadge, getAccountOwnerMeta } from '../../../utils/formatters';
 import { hapticTap } from '../../../utils/haptics';
 
 const RESERVE_CHIPS = [
@@ -58,6 +59,8 @@ export const FxTwdDeductionBox = React.memo(
             <div className="flex gap-1.5 overflow-x-auto hide-scrollbar pb-0.5">
               {bankAccounts.map((acc) => {
                 const active = selectedAccountId === acc.id;
+                const owner = getAccountOwnerMeta(acc);
+                const showOwner = accountNeedsOwnerBadge(acc);
                 return (
                   <button
                     key={acc.id}
@@ -66,7 +69,7 @@ export const FxTwdDeductionBox = React.memo(
                       hapticTap();
                       onSelectAccount(acc.id);
                     }}
-                    className={`shrink-0 px-2.5 py-1.5 rounded-lg border text-[11px] font-extrabold flex items-center gap-1 transition-all active:scale-95 ${
+                    className={`shrink-0 px-2.5 py-1.5 rounded-lg border text-[11px] font-extrabold flex items-center gap-1 whitespace-nowrap transition-all active:scale-95 ${
                       active
                         ? 'bg-[#0EA5E9] text-white border-transparent shadow-sm'
                         : `${t.bg} ${t.border} ${t.text}`
@@ -74,6 +77,15 @@ export const FxTwdDeductionBox = React.memo(
                   >
                     <span>{acc.icon}</span>
                     <span>{acc.name}</span>
+                    {showOwner && (
+                      <span
+                        className={`text-[9px] font-black px-1.5 py-0.5 rounded-full leading-none ${
+                          active ? owner.activeBadgeClass : owner.badgeClass
+                        }`}
+                      >
+                        {owner.label}
+                      </span>
+                    )}
                   </button>
                 );
               })}

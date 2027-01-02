@@ -1,17 +1,19 @@
 import React, { useState } from 'react';
 import { ToggleSwitch } from '../common/UI';
 import { WALLET_CARD_STYLES, resolveWalletCardStyle } from '../../utils/walletThemes';
+import { formatAccountLabel, getAccountOwnerMeta } from '../../utils/formatters';
 
 const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, accounts = [], t }) => {
+  const isEdit = Boolean(initialData?.id);
   const [n, setN] = useState(initialData?.name || '');
   const [type, setType] = useState(initialData?.type || 'joint');
   const [i, setI] = useState(initialData?.icon || '💳');
-  const [actualBal, setActualBal] = useState(initialData ? String(currentBalance) : '');
+  const [actualBal, setActualBal] = useState(isEdit ? String(currentBalance) : '');
   const [budget, setBudget] = useState(initialData?.budget || '');
   const [singleLimit, setSingleLimit] = useState(initialData?.singleLimit || '');
   const [monthlyLimit, setMonthlyLimit] = useState(initialData?.monthlyLimit || '');
   const [isUntouchable, setIsUntouchable] = useState(initialData?.isUntouchable || false);
-  const [isCredit, setIsCredit] = useState(initialData?.isCredit || false);
+  const [isCredit, setIsCredit] = useState(Boolean(initialData?.isCredit));
   const [billingDay, setBillingDay] = useState(initialData?.billingDay || '');
   const [paymentDay, setPaymentDay] = useState(initialData?.paymentDay || '');
   const [defaultPayAccountId, setDefaultPayAccountId] = useState(
@@ -24,6 +26,7 @@ const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, accou
     name: n,
     cardTheme
   });
+  const ownerMeta = getAccountOwnerMeta({ type });
 
   return (
     <div className="space-y-5 pb-8 pt-4">
@@ -47,7 +50,11 @@ const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, accou
       </div>
 
       <div className="space-y-2">
-        <label className={`text-xs font-bold ${t.textM} px-2`}>帳戶歸屬（用於成員統計與代墊結算）</label>
+        <label className={`text-xs font-bold ${t.textM} px-2`}>
+          {isCredit
+            ? '持卡人歸屬（區分同銀行不同人的卡片與成員統計）'
+            : '帳戶歸屬（用於成員統計與代墊結算）'}
+        </label>
         <div className={`flex ${t.bg} p-1.5 rounded-2xl border ${t.border}`}>
           {[
             { id: 'joint', label: '🏠 共同' },
@@ -80,7 +87,7 @@ const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, accou
 
       <div className="space-y-2">
         <label className={`text-xs font-bold ${t.textM} px-2`}>
-          {initialData ? '校正目前實際餘額 ($)' : '初始餘額 ($)'}
+          {isEdit ? '校正目前實際餘額 ($)' : '初始餘額 ($)'}
         </label>
         <input
           type="number"
@@ -89,7 +96,7 @@ const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, accou
           placeholder="0"
           className={`w-full p-4 rounded-xl font-bold text-base ${t.bg} border ${t.border} outline-none focus:ring-2 ${t.ring} shadow-inner transition-all`}
         />
-        {initialData && actualBal !== '' && Number(actualBal) !== currentBalance && (
+        {isEdit && actualBal !== '' && Number(actualBal) !== currentBalance && (
           <p className="text-xs font-bold text-indigo-500 px-2">
             將自動補一筆「餘額校正」
             {Number(actualBal) > currentBalance
@@ -159,7 +166,7 @@ const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, accou
               <option value="__external__">外部帳戶 / 現金繳款（不扣帳本餘額）</option>
               {bankAccounts.map((acc) => (
                 <option key={acc.id} value={acc.id}>
-                  {acc.icon} {acc.name}
+                  {acc.icon} {formatAccountLabel(acc)}
                 </option>
               ))}
             </select>
@@ -234,7 +241,12 @@ const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, accou
                 {i}
               </span>
               <div className="min-w-0">
-                <p className="font-black text-sm truncate">{n || '信用卡預覽'}</p>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <p className="font-black text-sm truncate">{n || '信用卡預覽'}</p>
+                  <span className={`shrink-0 text-[9.5px] font-black px-1.5 py-0.5 rounded-full leading-none ${ownerMeta.onCardClass}`}>
+                    {ownerMeta.emoji} {ownerMeta.label}
+                  </span>
+                </div>
                 <p className="text-[10px] font-bold text-white/70 truncate">
                   {cardTheme === 'auto' ? `智慧配色 · ${previewCardStyle.name}` : previewCardStyle.name}
                 </p>
@@ -287,8 +299,8 @@ const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, accou
             name: n,
             type,
             icon: i,
-            balance: initialData ? initialData.balance || 0 : Number(actualBal) || 0,
-            targetBalance: initialData && actualBal !== '' ? Number(actualBal) : null,
+            balance: isEdit ? initialData.balance || 0 : Number(actualBal) || 0,
+            targetBalance: isEdit && actualBal !== '' ? Number(actualBal) : null,
             budget: budget !== '' ? Number(budget) : 0,
             singleLimit: singleLimit !== '' ? Number(singleLimit) : 0,
             monthlyLimit: monthlyLimit !== '' ? Number(monthlyLimit) : 0,
@@ -303,7 +315,7 @@ const AccountForm = React.memo(({ onSave, initialData, currentBalance = 0, accou
         disabled={!n}
         className={`w-full py-5 rounded-[1.5rem] font-bold text-lg ${t.primaryBtnText} shadow-lg ${t.primary} disabled:opacity-50 mt-4 active:scale-95 transition-all`}
       >
-        {initialData ? '儲存修改' : '建立帳戶'}
+        {isEdit ? '儲存修改' : isCredit ? '建立信用卡' : '建立帳戶'}
       </button>
     </div>
   );

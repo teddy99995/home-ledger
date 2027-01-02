@@ -292,6 +292,58 @@ export const calcCreditCardSummary = (card, allTxs = [], today = new Date()) => 
   };
 };
 
+export const getAccountOwnerMeta = (account) => {
+  const t = account?.type || 'joint';
+  if (t === 'husband') {
+    return {
+      id: 'husband',
+      label: '老公',
+      emoji: '👨',
+      badgeClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-400/25',
+      onCardClass: 'bg-sky-400/25 text-sky-50 border border-sky-300/35',
+      activeBadgeClass: 'bg-white/25 text-current border border-white/25'
+    };
+  }
+  if (t === 'wife') {
+    return {
+      id: 'wife',
+      label: '老婆',
+      emoji: '👩',
+      badgeClass: 'bg-pink-500/15 text-pink-600 dark:text-pink-300 border border-pink-400/25',
+      onCardClass: 'bg-pink-400/25 text-pink-50 border border-pink-300/35',
+      activeBadgeClass: 'bg-white/25 text-current border border-white/25'
+    };
+  }
+  return {
+    id: 'joint',
+    label: '共同',
+    emoji: '🏠',
+    badgeClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-400/25',
+    onCardClass: 'bg-white/15 text-white/90 border border-white/20',
+    activeBadgeClass: 'bg-white/25 text-current border border-white/25'
+  };
+};
+
+export const accountNeedsOwnerBadge = (account) => {
+  if (!account) return false;
+  const name = String(account.name || '').trim();
+  if (!name) return false;
+  const owner = getAccountOwnerMeta(account);
+  return !name.includes(owner.label);
+};
+
+export const formatAccountLabel = (
+  account,
+  { includeOwner = true, includeCardPrefix = false } = {}
+) => {
+  if (!account) return '';
+  const name = String(account.name || '').trim();
+  const prefix = includeCardPrefix && account.isCredit ? '💳 ' : '';
+  if (!includeOwner || !accountNeedsOwnerBadge(account)) return `${prefix}${name}`;
+  const owner = getAccountOwnerMeta(account);
+  return `${prefix}${name} · ${owner.label}`;
+};
+
 export const PRIVACY_MASK = '••••';
 export const maskAmount = (formatted, isPrivacy) => (isPrivacy ? PRIVACY_MASK : formatted);
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatAccountLabel } from '../../utils/formatters';
 
 const BillForm = React.memo(({ accounts, onSave, initialData, t }) => {
   const [kind, setKind] = useState(initialData?.kind || 'bill');
@@ -97,7 +98,7 @@ const BillForm = React.memo(({ accounts, onSave, initialData, t }) => {
                   .filter((acc) => !acc.isCredit)
                   .map((acc) => (
                     <option key={acc.id} value={acc.id}>
-                      {acc.icon} {acc.name}
+                      {acc.icon} {formatAccountLabel(acc)}
                     </option>
                   ))}
               </optgroup>
@@ -106,7 +107,7 @@ const BillForm = React.memo(({ accounts, onSave, initialData, t }) => {
                   .filter((acc) => acc.isCredit)
                   .map((acc) => (
                     <option key={acc.id} value={acc.id}>
-                      {acc.icon} {acc.name}
+                      {acc.icon} {formatAccountLabel(acc)}
                     </option>
                   ))}
               </optgroup>
@@ -124,7 +125,7 @@ const BillForm = React.memo(({ accounts, onSave, initialData, t }) => {
                   .filter((acc) => !acc.isCredit)
                   .map((acc) => (
                     <option key={acc.id} value={acc.id}>
-                      {acc.icon} {acc.name}
+                      {acc.icon} {formatAccountLabel(acc)}
                     </option>
                   ))}
               </optgroup>
@@ -133,7 +134,7 @@ const BillForm = React.memo(({ accounts, onSave, initialData, t }) => {
                   .filter((acc) => acc.isCredit)
                   .map((acc) => (
                     <option key={acc.id} value={acc.id}>
-                      {acc.icon} {acc.name}
+                      {acc.icon} {formatAccountLabel(acc)}
                     </option>
                   ))}
               </optgroup>
@@ -155,7 +156,7 @@ const BillForm = React.memo(({ accounts, onSave, initialData, t }) => {
                     : `border ${t.border} ${t.textM}`
                 }`}
               >
-                {acc.name}
+                {formatAccountLabel(acc)}
               </button>
             ))}
           </div>

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { LineChart, MonthlyBarChart, NetWorthChart, PayerStatsCard } from '../charts/Charts';
 import { calcPercentChange, maskAmount } from '../../utils/formatters';
+import AccountFilterBar from '../common/AccountFilterBar';
 
 const QUICK_AI_QUESTIONS = [
   '近三個月哪個分類花最多？',
@@ -62,33 +63,13 @@ const StatsView = React.memo(
       <div className="space-y-6 animate-in fade-in duration-300">
         {/* 帳戶與幣別雙層篩選器 */}
         <div className="flex flex-col gap-2">
-          <div
-            className={`hl-card flex p-1.5 rounded-2xl border ${t.border} ${t.cardInner} overflow-x-auto hide-scrollbar gap-1`}
-          >
-            <button
-              onClick={() => updateUi({ filterAccount: 'all' })}
-              className={`shrink-0 px-3.5 py-2 font-extrabold text-xs sm:text-sm rounded-xl transition-all active:scale-95 ${
-                !ui.filterAccount || ui.filterAccount === 'all'
-                  ? `${t.primary} ${t.primaryBtnText} shadow-sm`
-                  : `${t.textM} hover:opacity-80`
-              }`}
-            >
-              全部帳戶
-            </button>
-            {activeAccounts.map((a) => (
-              <button
-                key={a.id}
-                onClick={() => updateUi({ filterAccount: a.id })}
-                className={`shrink-0 px-3.5 py-2 font-extrabold text-xs sm:text-sm rounded-xl transition-all active:scale-95 ${
-                  ui.filterAccount === a.id
-                    ? `${t.primary} ${t.primaryBtnText} shadow-sm`
-                    : `${t.textM} hover:opacity-80`
-                }`}
-              >
-                {a.name}
-              </button>
-            ))}
-          </div>
+          <AccountFilterBar
+            accounts={activeAccounts}
+            selectedId={ui.filterAccount}
+            onSelect={(id) => updateUi({ filterAccount: id })}
+            isDark={ui.isDark}
+            t={t}
+          />
 
           {settings.travelMode && (
             <div className={`hl-card flex p-1.5 rounded-2xl border ${t.border} ${t.cardInner} gap-1`}>

@@ -1159,6 +1159,70 @@ export function useLedgerActions({
     [user, showToast, updateUi]
   );
 
+  // 提領現金（雙模式：轉入現金帳戶或直接領現出帳；若有手續費自動補記小額支出）
+  const handleCashWithdraw = useCallback(
+    async ({ fromAccountId, toAccountId, amount, fee = 0, date, note }) => {
+      const roundedAmt = Math.round(Number(amount) || 0);
+      const roundedFee = Math.max(0, Math.round(Number(fee) || 0));
+      if (!fromAccountId || roundedAmt <= 0) return;
+      try {
+        const dStr = date || getLocalYYYYMMDD(new Date());
+        const nowTime = getLocalHHmm(new Date());
+        const fromAcc = activeAccounts.find((a) => a.id === fromAccountId);
+        const toAcc = toAccountId ? activeAccounts.find((a) => a.id === toAccountId) : null;
+
+        await addDoc(getCol('shared_ledger'), {
+          type: 'transfer',
+          category: '',
+          accountId: null,
+          fromAccountId,
+          toAccountId: toAcc ? toAcc.id : null,
+          amount: roundedAmt,
+          note: (note || '').trim() || 'ATM 提領現金',
+          date: dStr,
+          month: dStr.substring(0, 7),
+          recordTime: nowTime,
+          payer: fromAcc?.type || 'joint',
+          split: 'none',
+          tags: ['提領現金'],
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+          createdBy: user ? user.uid : 'unknown'
+        });
+
+        if (roundedFee > 0) {
+          await addDoc(getCol('shared_ledger'), {
+            type: 'expense',
+            category: '其他',
+            accountId: fromAccountId,
+            amount: roundedFee,
+            note: `ATM 跨行提款手續費 (${fromAcc?.name || ''})`.trim(),
+            date: dStr,
+            month: dStr.substring(0, 7),
+            recordTime: nowTime,
+            payer: fromAcc?.type || 'joint',
+            split: 'none',
+            tags: ['提領現金'],
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+            createdBy: user ? user.uid : 'unknown'
+          });
+        }
+
+        hapticSuccess();
+        showToast(
+          toAcc
+            ? `💵 已從「${fromAcc?.name || '銀行'}」提領 $${roundedAmt.toLocaleString()} 至「${toAcc.name}」`
+            : `💵 已從「${fromAcc?.name || '銀行'}」提領現金 $${roundedAmt.toLocaleString()}`
+        );
+        updateUi({ modal: null, selectedItem: null });
+      } catch (err) {
+        showToast(`提領失敗：${err.message}`, 'error');
+      }
+    },
+    [activeAccounts, user, showToast, updateUi]
+  );
+
   return {
     handleAddGlobalTag,
     handleDeleteGlobalTag,
@@ -1186,6 +1250,7 @@ export function useLedgerActions({
     handleDeleteFxSwapGroup,
     handleRefreshFxReserveRates,
     handleEndTravelMode,
-    handleSettleCreditCard
+    handleSettleCreditCard,
+    handleCashWithdraw
   };
 }

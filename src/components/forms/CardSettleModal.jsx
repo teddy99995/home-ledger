@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { CreditCard, Wallet, ExternalLink, Calendar, Check, Loader2 } from 'lucide-react';
-import { getLocalYYYYMMDD } from '../../utils/formatters';
+import { accountNeedsOwnerBadge, getAccountOwnerMeta, getLocalYYYYMMDD } from '../../utils/formatters';
 import { hapticTap } from '../../utils/haptics';
 
 const CardSettleModal = React.memo(
@@ -42,6 +42,7 @@ const CardSettleModal = React.memo(
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     if (!card) return null;
+    const owner = getAccountOwnerMeta(card);
 
     const handleConfirm = async () => {
       const numAmt = Number(amount);
@@ -82,7 +83,12 @@ const CardSettleModal = React.memo(
               {card.icon || '💳'}
             </div>
             <div className="min-w-0 flex-1">
-              <h4 className={`font-black text-base truncate ${t.text}`}>{card.name}</h4>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <h4 className={`font-black text-base truncate ${t.text}`}>{card.name}</h4>
+                <span className={`shrink-0 text-[9.5px] font-black px-1.5 py-0.5 rounded-full leading-none ${owner.badgeClass}`}>
+                  {owner.emoji} {owner.label}
+                </span>
+              </div>
               <p className={`text-[11px] font-bold ${t.textM}`}>
                 結帳 {card.billingDay || '-'} 號 · 繳款 {card.paymentDay || '-'} 號
                 {hasBillingDay && summary?.billedRange ? ` · ${summary.billedRange}` : ''}
@@ -171,6 +177,8 @@ const CardSettleModal = React.memo(
             <div className="flex flex-wrap gap-2">
               {bankAccounts.map((acc) => {
                 const active = fromAccountId === acc.id;
+                const btnOwner = getAccountOwnerMeta(acc);
+                const showOwner = accountNeedsOwnerBadge(acc);
                 return (
                   <button
                     key={acc.id}
@@ -179,7 +187,7 @@ const CardSettleModal = React.memo(
                       hapticTap();
                       setFromAccountId(acc.id);
                     }}
-                    className={`px-3 py-2 rounded-xl border text-xs font-extrabold flex items-center gap-1.5 transition-all active:scale-95 ${
+                    className={`px-3 py-2 rounded-xl border text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95 ${
                       active
                         ? `${t.primary} ${t.primaryBtnText} border-transparent shadow-sm`
                         : `${t.bg} ${t.border} ${t.text}`
@@ -187,6 +195,15 @@ const CardSettleModal = React.memo(
                   >
                     <span>{acc.icon}</span>
                     <span>{acc.name}</span>
+                    {showOwner && (
+                      <span
+                        className={`text-[9px] font-black px-1.5 py-0.5 rounded-full leading-none ${
+                          active ? btnOwner.activeBadgeClass : btnOwner.badgeClass
+                        }`}
+                      >
+                        {btnOwner.label}
+                      </span>
+                    )}
                   </button>
                 );
               })}

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Sparkles,
   AlertTriangle,
@@ -18,10 +18,19 @@ import {
   ArrowRightLeft,
   ChevronRight,
   Wifi,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Banknote,
+  CheckCircle2,
+  Landmark
 } from 'lucide-react';
 import { CURRENCY_COUNTRY_CODE, getCurrencyUnitName } from '../../config/constants';
-import { calcCreditCardSummary, calcFxReserveSummary, maskAmount } from '../../utils/formatters';
+import {
+  calcCreditCardSummary,
+  calcFxReserveSummary,
+  formatAccountLabel,
+  getAccountOwnerMeta,
+  maskAmount
+} from '../../utils/formatters';
 import { resolveWalletCardStyle } from '../../utils/walletThemes';
 import { hapticTap } from '../../utils/haptics';
 import { AnimatedNumber, EmptyState } from '../common/UI';
@@ -66,6 +75,8 @@ const WalletsView = React.memo(
     t
   }) => {
     const walletTab = ui.walletTab || 'accounts';
+    const [bankOwnerFilter, setBankOwnerFilter] = useState('all');
+    const [cardOwnerFilter, setCardOwnerFilter] = useState('all');
     const isPrivacy = Boolean(ui.isPrivacy);
     const mAmt = (val) => maskAmount(`$${val}`, isPrivacy);
     const unpaidBills = data.bills.filter((b) => !b.isPaid);
@@ -87,6 +98,11 @@ const WalletsView = React.memo(
       [activeAccounts]
     );
 
+    const filteredTwdAccounts = useMemo(() => {
+      if (bankOwnerFilter === 'all') return twdAccounts;
+      return twdAccounts.filter((a) => (a.type || 'joint') === bankOwnerFilter);
+    }, [twdAccounts, bankOwnerFilter]);
+
     const creditCards = useMemo(() => {
       return activeAccounts
         .filter((a) => a.isCredit)
@@ -95,6 +111,11 @@ const WalletsView = React.memo(
           summary: calcCreditCardSummary(card, data.tx)
         }));
     }, [activeAccounts, data.tx]);
+
+    const filteredCreditCards = useMemo(() => {
+      if (cardOwnerFilter === 'all') return creditCards;
+      return creditCards.filter((c) => (c.type || 'joint') === cardOwnerFilter);
+    }, [creditCards, cardOwnerFilter]);
 
     const fxItems = useMemo(
       () =>
@@ -332,12 +353,112 @@ const WalletsView = React.memo(
               />
             ) : (
               <div className="space-y-3">
-                <h3 className={`font-extrabold text-xs tracking-wider ${t.textM} px-2 flex items-center gap-1.5`}>
-                  <CreditCard className={`w-4 h-4 ${t.primaryText}`} /> 信用卡帳單週期與分期總覽
-                </h3>
+                <div className="flex items-center justify-between gap-2 px-2">
+                  <h3 className={`font-extrabold text-xs tracking-wider ${t.textM} flex items-center gap-1.5`}>
+                    <CreditCard className={`w-4 h-4 ${t.primaryText}`} /> 信用卡帳單週期與分期總覽
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateUi({
+                        modal: 'account',
+                        selectedItem: {
+                          isCredit: true,
+                          type: cardOwnerFilter !== 'all' ? cardOwnerFilter : 'husband'
+                        }
+                      })
+                    }
+                    className={`hl-accent-pill px-2.5 py-1 rounded-xl text-[11px] font-black ${t.primaryText} active:scale-95 transition-all flex items-center gap-1 whitespace-nowrap`}
+                  >
+                    <Plus className="w-3 h-3" /> 新增信用卡
+                  </button>
+                </div>
+
+                {/* 持卡人歸屬篩選列 */}
+                <div className={`hl-card flex p-1 rounded-2xl border ${t.border} ${t.cardInner} gap-1 overflow-x-auto hide-scrollbar`}>
+                  {[
+                    { id: 'all', label: '全部', emoji: '', count: creditCards.length },
+                    {
+                      id: 'husband',
+                      label: '老公',
+                      emoji: '👨',
+                      count: creditCards.filter((c) => (c.type || 'joint') === 'husband').length
+                    },
+                    {
+                      id: 'wife',
+                      label: '老婆',
+                      emoji: '👩',
+                      count: creditCards.filter((c) => (c.type || 'joint') === 'wife').length
+                    },
+                    {
+                      id: 'joint',
+                      label: '共同',
+                      emoji: '🏠',
+                      count: creditCards.filter((c) => (c.type || 'joint') === 'joint').length
+                    }
+                  ].map((opt) => {
+                    const active = cardOwnerFilter === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          hapticTap();
+                          setCardOwnerFilter(opt.id);
+                        }}
+                        className={`flex-1 min-w-0 py-1.5 px-2 rounded-xl text-[11px] font-extrabold whitespace-nowrap flex items-center justify-center gap-1 transition-all active:scale-95 ${
+                          active ? `${t.primary} ${t.primaryBtnText} shadow-sm` : t.textM
+                        }`}
+                      >
+                        {opt.emoji && <span>{opt.emoji}</span>}
+                        <span>{opt.label}</span>
+                        <span
+                          className={`hl-num text-[9.5px] font-black px-1.5 py-0.5 rounded-full leading-none ${
+                            active ? 'bg-white/25 text-current' : `${t.bg} ${t.textM}`
+                          }`}
+                        >
+                          {opt.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {filteredCreditCards.length === 0 ? (
+                  <div className={`hl-card p-6 rounded-[1.75rem] border border-dashed ${t.border} ${t.cardInner} text-center space-y-2.5`}>
+                    <p className={`text-xs font-extrabold ${t.textM}`}>
+                      目前沒有「{cardOwnerFilter === 'husband' ? '老公' : cardOwnerFilter === 'wife' ? '老婆' : '共同'}」名下的信用卡
+                    </p>
+                    <p className={`text-[11px] font-bold ${t.textM} opacity-80`}>
+                      可點卡片右下角編輯鈕調整持卡人歸屬，或直接新增卡片
+                    </p>
+                    <div className="flex items-center justify-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setCardOwnerFilter('all')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border ${t.border} ${t.bg} ${t.text}`}
+                      >
+                        檢視全部卡片
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateUi({
+                            modal: 'account',
+                            selectedItem: { isCredit: true, type: cardOwnerFilter }
+                          })
+                        }
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black ${t.primary} ${t.primaryBtnText}`}
+                      >
+                        + 新增卡片
+                      </button>
+                    </div>
+                  </div>
+                ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {creditCards.map((card) => {
+                  {filteredCreditCards.map((card) => {
                     const { summary } = card;
+                    const owner = getAccountOwnerMeta(card);
                     const bal = accBal[card.id] || 0;
                     const isOverpaid = bal > 0;
                     const isDebt = bal < 0;
@@ -409,9 +530,16 @@ const WalletsView = React.memo(
                                 {card.icon}
                               </div>
                               <div className="min-w-0">
-                                <h4 className="font-black text-base tracking-tight text-white truncate">
-                                  {card.name}
-                                </h4>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <h4 className="font-black text-base tracking-tight text-white truncate">
+                                    {card.name}
+                                  </h4>
+                                  <span
+                                    className={`shrink-0 text-[9.5px] font-black px-1.5 py-0.5 rounded-full leading-none ${owner.onCardClass}`}
+                                  >
+                                    {owner.emoji} {owner.label}
+                                  </span>
+                                </div>
                                 <p className="text-[10.5px] font-bold text-white/70 mt-0.5 truncate">
                                   {summary.hasBillingDay
                                     ? `結帳 ${card.billingDay} 號 · ${
@@ -622,6 +750,112 @@ const WalletsView = React.memo(
                                 <span>待繳 {mAmt(summary.futureInstallmentAmount.toLocaleString())}</span>
                               </div>
                             )}
+
+                            {/* 綁定扣款帳戶餘額充足度檢查 + 一鍵轉錢補足 */}
+                            {(() => {
+                              const boundBank =
+                                card.defaultPayAccountId && card.defaultPayAccountId !== '__external__'
+                                  ? twdAccounts.find((b) => b.id === card.defaultPayAccountId) || null
+                                  : null;
+                              const neededAmt = isPaidThisCycle
+                                ? 0
+                                : summary.hasBillingDay && summary.billedAmount > 0
+                                  ? summary.billedAmount
+                                  : Math.max(0, -bal);
+
+                              if (boundBank) {
+                                const bankBal = accBal[boundBank.id] || 0;
+                                const shortfall = Math.max(0, neededAmt - bankBal);
+                                if (neededAmt === 0) {
+                                  return (
+                                    <div className={`px-3 py-2 rounded-xl ${t.bg} border ${t.border} flex items-center justify-between gap-2 text-[10.5px] font-bold`}>
+                                      <span className={`${t.textM} flex items-center gap-1.5 min-w-0 truncate`}>
+                                        <Landmark className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                                        <span className="truncate">扣款戶 {formatAccountLabel(boundBank)}</span>
+                                      </span>
+                                      <span className="hl-num text-emerald-600 dark:text-emerald-400 shrink-0 whitespace-nowrap">
+                                        餘額 {mAmt(bankBal.toLocaleString())} · 無須扣款
+                                      </span>
+                                    </div>
+                                  );
+                                }
+                                if (shortfall === 0) {
+                                  return (
+                                    <div className="px-3 py-2 rounded-xl bg-emerald-500/[0.09] border border-emerald-500/20 flex items-center justify-between gap-2 text-[10.5px] font-bold">
+                                      <span className="text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5 min-w-0 truncate">
+                                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                                        <span className="truncate">
+                                          {formatAccountLabel(boundBank)} 餘額充足（{mAmt(bankBal.toLocaleString())}）
+                                        </span>
+                                      </span>
+                                      <span className="hl-num text-[10px] font-black text-emerald-600 dark:text-emerald-400 shrink-0 whitespace-nowrap">
+                                        扣後剩 {mAmt((bankBal - neededAmt).toLocaleString())}
+                                      </span>
+                                    </div>
+                                  );
+                                }
+                                const richestOther = twdAccounts
+                                  .filter((b) => b.id !== boundBank.id)
+                                  .sort((a, b) => (accBal[b.id] || 0) - (accBal[a.id] || 0))[0];
+                                return (
+                                  <div className="px-3 py-2.5 rounded-xl bg-rose-500/[0.09] border border-rose-500/25 flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <p className="text-[10.5px] font-black text-rose-500 flex items-center gap-1 truncate">
+                                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                        <span className="truncate">
+                                          {formatAccountLabel(boundBank)} 餘額不足 · 尚差 {mAmt(shortfall.toLocaleString())}
+                                        </span>
+                                      </p>
+                                      <p className={`hl-num text-[9.5px] font-bold ${t.textM} mt-0.5 truncate`}>
+                                        目前 {mAmt(bankBal.toLocaleString())} ／ 應扣 {mAmt(neededAmt.toLocaleString())}
+                                      </p>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        hapticTap();
+                                        updateUi({
+                                          modal: 'tx',
+                                          selectedTx: {
+                                            type: 'transfer',
+                                            fromAccountId: richestOther?.id || '__external__',
+                                            toAccountId: boundBank.id,
+                                            amount: String(shortfall),
+                                            note: `補足 ${card.name} 扣款帳戶`
+                                          }
+                                        });
+                                      }}
+                                      className="shrink-0 px-2.5 py-1.5 rounded-xl text-[10.5px] font-black bg-rose-500 text-white hover:bg-rose-600 active:scale-95 transition-all whitespace-nowrap shadow-sm"
+                                    >
+                                      ＋ 轉錢補足
+                                    </button>
+                                  </div>
+                                );
+                              }
+
+                              if (card.defaultPayAccountId === '__external__') {
+                                return (
+                                  <div className={`px-3 py-2 rounded-xl ${t.bg} border ${t.border} text-[10px] font-bold ${t.textM} flex items-center gap-1.5`}>
+                                    <Globe className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                                    <span className="truncate">預設外部帳戶／現金繳款（不檢查帳本存款）</span>
+                                  </div>
+                                );
+                              }
+
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => updateUi({ modal: 'account', selectedItem: card })}
+                                  className={`w-full text-left px-3 py-2 rounded-xl ${t.bg} border border-dashed ${t.border} text-[10px] font-bold ${t.textM} hover:brightness-95 active:scale-[0.99] transition-all flex items-center justify-between gap-2`}
+                                >
+                                  <span className="flex items-center gap-1.5 min-w-0 truncate">
+                                    <Landmark className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                                    <span className="truncate">尚未綁定扣款銀行 · 綁定後自動檢查存款</span>
+                                  </span>
+                                  <span className={`shrink-0 font-black ${t.primaryText}`}>綁定 ›</span>
+                                </button>
+                              );
+                            })()}
                           </div>
 
                           <div className="pt-1 flex items-center gap-2">
@@ -680,6 +914,7 @@ const WalletsView = React.memo(
                     );
                   })}
                 </div>
+                )}
               </div>
             )}
           </div>
@@ -705,10 +940,16 @@ const WalletsView = React.memo(
                   {unpaidBills.map((b, i, arr) => {
                     const isTransfer = b.kind === 'transfer';
                     const fromName = isTransfer
-                      ? data.accounts.find((a) => a.id === b.fromAccountId)?.name || '未知帳戶'
+                      ? formatAccountLabel(
+                          data.accounts.find((a) => a.id === b.fromAccountId),
+                          { includeCardPrefix: true }
+                        ) || '未知帳戶'
                       : '';
                     const toName = isTransfer
-                      ? data.accounts.find((a) => a.id === b.toAccountId)?.name || '未知帳戶'
+                      ? formatAccountLabel(
+                          data.accounts.find((a) => a.id === b.toAccountId),
+                          { includeCardPrefix: true }
+                        ) || '未知帳戶'
                       : '';
                     return (
                       <div
@@ -789,23 +1030,121 @@ const WalletsView = React.memo(
         {walletTab === 'accounts' && (
           <div className="space-y-5 animate-in fade-in duration-200">
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2 px-2">
+              <div className="flex items-center justify-between gap-2 px-2 flex-wrap">
                 <h3 className={`font-extrabold text-xs tracking-wider ${t.textM}`}>活動帳戶</h3>
-                {activeAccounts.length >= 2 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateUi({ modal: 'tx', selectedTx: { type: 'transfer' } })
-                    }
-                    className={`hl-accent-pill px-2.5 py-1 rounded-xl text-[11px] font-black ${t.primaryText} active:scale-95 transition-all flex items-center gap-1`}
-                  >
-                    <ArrowRightLeft className="w-3 h-3" /> 帳戶互轉
-                  </button>
-                )}
+                <div className="flex items-center gap-1.5">
+                  {twdAccounts.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hapticTap();
+                        updateUi({ modal: 'cash_withdraw', selectedItem: null });
+                      }}
+                      className="px-2.5 py-1 rounded-xl text-[11px] font-black bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 hover:bg-emerald-500/20 active:scale-95 transition-all flex items-center gap-1 whitespace-nowrap"
+                    >
+                      <Banknote className="w-3 h-3" /> 提領現金
+                    </button>
+                  )}
+                  {activeAccounts.length >= 2 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateUi({ modal: 'tx', selectedTx: { type: 'transfer' } })
+                      }
+                      className={`hl-accent-pill px-2.5 py-1 rounded-xl text-[11px] font-black ${t.primaryText} active:scale-95 transition-all flex items-center gap-1 whitespace-nowrap`}
+                    >
+                      <ArrowRightLeft className="w-3 h-3" /> 帳戶互轉
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {twdAccounts.length > 0 && (
+                <div className={`hl-card flex p-1 rounded-2xl border ${t.border} ${t.cardInner} gap-1 overflow-x-auto hide-scrollbar`}>
+                  {[
+                    { id: 'all', label: '全部', emoji: '', count: twdAccounts.length },
+                    {
+                      id: 'husband',
+                      label: '老公',
+                      emoji: '👨',
+                      count: twdAccounts.filter((a) => (a.type || 'joint') === 'husband').length
+                    },
+                    {
+                      id: 'wife',
+                      label: '老婆',
+                      emoji: '👩',
+                      count: twdAccounts.filter((a) => (a.type || 'joint') === 'wife').length
+                    },
+                    {
+                      id: 'joint',
+                      label: '共同',
+                      emoji: '🏠',
+                      count: twdAccounts.filter((a) => (a.type || 'joint') === 'joint').length
+                    }
+                  ].map((opt) => {
+                    const active = bankOwnerFilter === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          hapticTap();
+                          setBankOwnerFilter(opt.id);
+                        }}
+                        className={`flex-1 min-w-0 py-1.5 px-2 rounded-xl text-[11px] font-extrabold whitespace-nowrap flex items-center justify-center gap-1 transition-all active:scale-95 ${
+                          active ? `${t.primary} ${t.primaryBtnText} shadow-sm` : t.textM
+                        }`}
+                      >
+                        {opt.emoji && <span>{opt.emoji}</span>}
+                        <span>{opt.label}</span>
+                        <span
+                          className={`hl-num text-[9.5px] font-black px-1.5 py-0.5 rounded-full leading-none ${
+                            active ? 'bg-white/25 text-current' : `${t.bg} ${t.textM}`
+                          }`}
+                        >
+                          {opt.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+          {twdAccounts.length > 0 && filteredTwdAccounts.length === 0 ? (
+            <div className={`hl-card p-6 rounded-[1.75rem] border border-dashed ${t.border} ${t.cardInner} text-center space-y-2.5`}>
+              <p className={`text-xs font-extrabold ${t.textM}`}>
+                目前沒有「{bankOwnerFilter === 'husband' ? '老公' : bankOwnerFilter === 'wife' ? '老婆' : '共同'}」名下的台幣帳戶
+              </p>
+              <p className={`text-[11px] font-bold ${t.textM} opacity-80`}>
+                可點帳戶右下角編輯鈕調整歸屬，或直接新增帳戶
+              </p>
+              <div className="flex items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setBankOwnerFilter('all')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border ${t.border} ${t.bg} ${t.text}`}
+                >
+                  檢視全部帳戶
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateUi({
+                      modal: 'account',
+                      selectedItem: { isCredit: false, type: bankOwnerFilter }
+                    })
+                  }
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black ${t.primary} ${t.primaryBtnText}`}
+                >
+                  + 新增帳戶
+                </button>
+              </div>
+            </div>
+          ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
-            {twdAccounts.map((a) => {
+            {filteredTwdAccounts.map((a) => {
               const bal = accBal[a.id] || 0;
+              const owner = getAccountOwnerMeta(a);
               const tileClass = a.isCredit
                 ? ui.isDark
                   ? 'bg-indigo-500/15 ring-1 ring-indigo-500/20'
@@ -850,16 +1189,18 @@ const WalletsView = React.memo(
                       </div>
                       <div className="flex-1 min-w-0">
                         <span className="font-extrabold text-sm truncate block">{a.name}</span>
-                        {a.isCredit && (a.billingDay || a.paymentDay) ? (
-                          <span className={`text-[9px] font-bold ${t.primaryText} flex items-center gap-0.5 mt-0.5`}>
-                            <CreditCard className="w-2.5 h-2.5" />
-                            {a.billingDay ? `結${a.billingDay}` : ''} {a.paymentDay ? `繳${a.paymentDay}` : ''}
+                        <div className="flex items-center gap-1 flex-wrap mt-1">
+                          <span
+                            className={`text-[9px] font-black px-1.5 py-0.5 rounded-full leading-none whitespace-nowrap ${owner.badgeClass}`}
+                          >
+                            {owner.emoji} {owner.label}
                           </span>
-                        ) : (
-                          <span className={`text-[9px] font-bold ${t.textM} block mt-0.5 truncate`}>
-                            {a.isUntouchable ? '🔒 不可動用' : a.type === 'husband' ? '老公帳戶' : a.type === 'wife' ? '老婆帳戶' : '共同帳戶'}
-                          </span>
-                        )}
+                          {a.isUntouchable && (
+                            <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full leading-none whitespace-nowrap bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                              🔒 不可動用
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
@@ -930,6 +1271,7 @@ const WalletsView = React.memo(
               <span className="text-xs font-extrabold">新增帳戶</span>
             </button>
           </div>
+          )}
         </div>
           </div>
         )}
@@ -1162,14 +1504,23 @@ const WalletsView = React.memo(
               <Archive className="w-3.5 h-3.5" /> 已封存帳戶
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 opacity-70 hover:opacity-100 transition-opacity">
-              {archivedAccounts.map((a) => (
+              {archivedAccounts.map((a) => {
+                const owner = getAccountOwnerMeta(a);
+                return (
                 <div
                   key={a.id}
                   className={`hl-card p-4 rounded-[1.65rem] ${t.cardInner} border ${t.border} relative group flex flex-col`}
                 >
                   <div className="flex items-center gap-2.5 mb-2.5">
-                    <span className="text-2xl">{a.icon}</span>
-                    <span className="font-bold text-sm truncate">{a.name}</span>
+                    <span className="text-2xl shrink-0">{a.isCredit ? '💳' : a.icon}</span>
+                    <div className="min-w-0">
+                      <span className="font-bold text-sm truncate block">{a.name}</span>
+                      <span
+                        className={`inline-flex mt-0.5 text-[9px] font-black px-1.5 py-0.5 rounded-full leading-none whitespace-nowrap ${owner.badgeClass}`}
+                      >
+                        {owner.emoji} {owner.label}
+                      </span>
+                    </div>
                   </div>
                   <div className="text-xl font-black">{mAmt((accBal[a.id] || 0).toLocaleString())}</div>
                   <div className="flex justify-end mt-3 pt-2.5 border-t border-dashed border-stone-200 dark:border-white/10 gap-1.5">
@@ -1188,7 +1539,8 @@ const WalletsView = React.memo(
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

@@ -6,7 +6,8 @@ import {
   isForeignTx,
   calcStats,
   calcPayerStats,
-  calcCreditCardSummary
+  calcCreditCardSummary,
+  formatAccountLabel
 } from '../utils/formatters';
 
 const ITEMS_PER_PAGE = 15;
@@ -348,7 +349,7 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
               id: `cc_${card.id}`,
               icon: card.icon || '💳',
               title: '信用卡繳款日提醒',
-              desc: `${card.name} 本期已出帳 $${summary.billedAmount.toLocaleString()}，將在 ${
+              desc: `${formatAccountLabel(card)} 本期已出帳 $${summary.billedAmount.toLocaleString()}，將在 ${
                 summary.daysUntilPayment === 0 ? '今天' : `${summary.daysUntilPayment} 天後`
               } 繳款截止`,
               targetTab: 'wallets',
@@ -514,7 +515,10 @@ export function useLedgerStats({ data, settings, ui, currentPage, dismissedAlert
   const selectedAccountName =
     !ui.filterAccount || ui.filterAccount === 'all'
       ? null
-      : data.accounts.find((a) => a.id === ui.filterAccount)?.name || null;
+      : formatAccountLabel(
+          data.accounts.find((a) => a.id === ui.filterAccount),
+          { includeCardPrefix: true }
+        ) || null;
 
   return {
     activeAccounts,

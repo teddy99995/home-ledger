@@ -1,4 +1,4 @@
-import { getLocalYYYYMMDD, getLocalYYYYMM } from '../utils/formatters';
+import { formatAccountLabel, getLocalYYYYMMDD, getLocalYYYYMM } from '../utils/formatters';
 
 const GEMINI_API_KEY =
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_GEMINI_API_KEY) || '';
@@ -71,7 +71,9 @@ export const generateFinancialAdvice = async ({ tStats, settlement, prevStats })
 export const parseNaturalLanguageTx = async ({ text, cats, accounts }) => {
   const expenseNames = cats?.expense?.map((c) => c.name).join(',') || '餐飲,其他';
   const incomeNames = cats?.income?.map((c) => c.name).join(',') || '薪資,其他';
-  const accountList = accounts.map((a) => `${a.name}:${a.id}`).join(',');
+  const accountList = accounts
+    .map((a) => `${formatAccountLabel(a, { includeCardPrefix: true })}:${a.id}`)
+    .join(',');
   const todayStr = getLocalYYYYMMDD(new Date());
 
   const prompt = `請將以下家庭帳本的語音/文字內容解析為 JSON 物件，格式必須為 {"items": [ ... ]}。

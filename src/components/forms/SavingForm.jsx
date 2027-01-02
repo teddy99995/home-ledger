@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatAccountLabel } from '../../utils/formatters';
 
 const SavingForm = React.memo(({ accounts, onSave, t }) => {
   const [n, setN] = useState('');
@@ -53,11 +54,11 @@ const SavingForm = React.memo(({ accounts, onSave, t }) => {
               key={acc.id}
               type="button"
               onClick={() => setAccId(acc.id)}
-              className={`shrink-0 px-5 py-3 font-bold text-sm rounded-xl transition-all ${
+              className={`shrink-0 px-5 py-3 font-bold text-sm rounded-xl whitespace-nowrap transition-all ${
                 accId === acc.id ? `${t.cardInner} shadow-md text-indigo-500` : t.textM
               }`}
             >
-              {acc.name}
+              {formatAccountLabel(acc, { includeCardPrefix: true })}
             </button>
           ))}
         </div>

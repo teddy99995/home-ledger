@@ -13,7 +13,8 @@ import {
   Target,
   Database,
   Globe,
-  CreditCard
+  CreditCard,
+  Banknote
 } from 'lucide-react';
 import {
   getLocalYYYYMM,
@@ -53,6 +54,7 @@ const FundForm = lazy(() => import('../forms/GoalForm').then((m) => ({ default: 
 const FxCalcModal = lazy(() => import('../forms/FxCalcModal'));
 const FxReserveModal = lazy(() => import('../forms/FxReserveModal'));
 const CardSettleModal = lazy(() => import('../forms/CardSettleModal'));
+const CashWithdrawModal = lazy(() => import('../forms/CashWithdrawModal'));
 
 const getModalTitle = (ui) => {
   switch (ui.modal) {
@@ -71,12 +73,15 @@ const getModalTitle = (ui) => {
       return ui.selectedItem?.code ? '外幣儲備管理' : '新增外幣儲備';
     case 'card_settle':
       return '結清信用卡帳單';
+    case 'cash_withdraw':
+      return '提領現金';
     case 'saving':
       return '新增存錢計畫';
     case 'bill':
       return ui.selectedItem ? '修改固定帳單' : '新增固定帳單';
     case 'account':
-      return ui.selectedItem ? '修改帳戶' : '新增帳戶';
+      if (ui.selectedItem?.id) return '修改帳戶';
+      return ui.selectedItem?.isCredit ? '新增信用卡' : '新增帳戶';
     case 'note':
       return ui.selectedItem ? '編輯記事' : '新增記事';
     case 'event':
@@ -131,6 +136,7 @@ const AppModals = React.memo(
     handleOneClickPay,
     handleOneClickSaving,
     handleSettleCreditCard,
+    handleCashWithdraw,
     handleSaveFxReserve,
     handleLogFxExchangeTwd,
     handleDeleteFxReserve,
@@ -263,6 +269,7 @@ const AppModals = React.memo(
                 {ui.modal === 'saving' && <Coins className={`w-6 h-6 ${t.textM}`} />}
                 {ui.modal === 'fx_reserve' && <Globe className="w-6 h-6 text-[#0EA5E9]" />}
                 {ui.modal === 'card_settle' && <CreditCard className={`w-6 h-6 ${t.primaryText}`} />}
+                {ui.modal === 'cash_withdraw' && <Banknote className="w-6 h-6 text-emerald-500" />}
                 {getModalTitle(ui)}
               </h3>
               <button
@@ -668,6 +675,16 @@ const AppModals = React.memo(
                       }
                       accounts={activeAccounts}
                       onSettle={handleSettleCreditCard}
+                      showToast={showToast}
+                      t={t}
+                    />
+                  )}
+                  {ui.modal === 'cash_withdraw' && (
+                    <CashWithdrawModal
+                      accounts={activeAccounts}
+                      accBal={accBal}
+                      initialFromAccountId={ui.selectedItem?.fromAccountId || ''}
+                      onWithdraw={handleCashWithdraw}
                       showToast={showToast}
                       t={t}
                     />

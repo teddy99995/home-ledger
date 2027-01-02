@@ -13,7 +13,12 @@ import {
   CheckCircle2,
   ReceiptText
 } from 'lucide-react';
-import { getLocalYYYYMM, calculateDaysDiff, maskAmount } from '../../utils/formatters';
+import {
+  calculateDaysDiff,
+  formatAccountLabel,
+  getLocalYYYYMM,
+  maskAmount
+} from '../../utils/formatters';
 import { EmptyState } from '../common/UI';
 
 const LifeView = React.memo(
@@ -173,10 +178,16 @@ const LifeView = React.memo(
                 data.bills.map((b, i, arr) => {
                   const isTransfer = b.kind === 'transfer';
                   const fromName = isTransfer
-                    ? data.accounts.find((a) => a.id === b.fromAccountId)?.name || '未知帳戶'
+                    ? formatAccountLabel(
+                        data.accounts.find((a) => a.id === b.fromAccountId),
+                        { includeCardPrefix: true }
+                      ) || '未知帳戶'
                     : '';
                   const toName = isTransfer
-                    ? data.accounts.find((a) => a.id === b.toAccountId)?.name || '未知帳戶'
+                    ? formatAccountLabel(
+                        data.accounts.find((a) => a.id === b.toAccountId),
+                        { includeCardPrefix: true }
+                      ) || '未知帳戶'
                     : '';
                   return (
                     <div

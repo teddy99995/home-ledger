@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, Mic, MicOff, Loader2, Sparkles, Check, Trash2, ArrowLeftRight } from 'lucide-react';
-import { getLocalYYYYMMDD, getLocalHHmm } from '../../utils/formatters';
+import { formatAccountLabel, getLocalYYYYMMDD, getLocalHHmm } from '../../utils/formatters';
 import { hasGeminiKey, parseNaturalLanguageTx } from '../../services/ai';
 
 const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showToast, t }) => {
@@ -92,7 +92,7 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showTo
               accountId: null,
               fromAccountId: fromAcc.id,
               toAccountId: toAcc.id,
-              accountName: `${fromAcc.name} → ${toAcc.name}`,
+              accountName: `${formatAccountLabel(fromAcc, { includeCardPrefix: true })} → ${formatAccountLabel(toAcc, { includeCardPrefix: true })}`,
               payer: fromAcc.type || 'joint',
               split: 'none',
               splitRatio: null,
@@ -113,7 +113,7 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showTo
             category: r.category || fallbackCat,
             type,
             accountId: acc?.id || '',
-            accountName: acc?.name || '預設帳戶',
+            accountName: formatAccountLabel(acc, { includeCardPrefix: true }) || '預設帳戶',
             payer: acc ? acc.type : 'joint',
             split: 'none',
             splitRatio: null,
@@ -169,7 +169,7 @@ const AIForm = React.memo(({ cats, accounts, onBack, onSave, onBatchSave, showTo
           ...item,
           fromAccountId: nextFromId,
           toAccountId: nextToId,
-          accountName: `${fromAcc?.name || '轉出'} → ${toAcc?.name || '轉入'}`,
+          accountName: `${formatAccountLabel(fromAcc, { includeCardPrefix: true }) || '轉出'} → ${formatAccountLabel(toAcc, { includeCardPrefix: true }) || '轉入'}`,
           payer: fromAcc?.type || 'joint'
         };
       })

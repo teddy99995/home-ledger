@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { CheckSquare, Square, Copy, Edit3, Trash2 } from 'lucide-react';
-import { maskAmount } from '../../../utils/formatters';
+import { formatAccountLabel, maskAmount } from '../../../utils/formatters';
 import { hapticTap } from '../../../utils/haptics';
 
 const TxListItem = React.memo(
@@ -154,20 +154,31 @@ const TxListItem = React.memo(
               )}
             </span>
           )}
-          <span className={`text-[10px] font-bold ${t.textM} max-w-[110px] truncate`}>
+          <span className={`text-[10px] font-bold ${t.textM} max-w-[165px] truncate`}>
             {tx.type === 'transfer'
               ? `${
                   tx.fromAccountId
-                    ? data.accounts.find((a) => a.id === tx.fromAccountId)?.name || ''
+                    ? formatAccountLabel(
+                        data.accounts.find((a) => a.id === tx.fromAccountId),
+                        { includeCardPrefix: true }
+                      )
                     : '外部繳款'
                 } → ${
                   tx.toAccountId
-                    ? data.accounts.find((a) => a.id === tx.toAccountId)?.name || ''
-                    : tx.tags?.includes('外幣換匯')
-                      ? '外幣儲備'
-                      : '外部帳戶'
+                    ? formatAccountLabel(
+                        data.accounts.find((a) => a.id === tx.toAccountId),
+                        { includeCardPrefix: true }
+                      )
+                    : tx.tags?.includes('提領現金')
+                      ? '提領現金'
+                      : tx.tags?.includes('外幣換匯')
+                        ? '外幣儲備'
+                        : '外部帳戶'
                 }`
-              : data.accounts.find((a) => a.id === tx.accountId)?.name || ''}
+              : formatAccountLabel(
+                  data.accounts.find((a) => a.id === tx.accountId),
+                  { includeCardPrefix: true }
+                )}
           </span>
         </div>
 

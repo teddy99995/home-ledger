@@ -355,7 +355,8 @@ export default function App() {
     handleDeleteFxSwapGroup,
     handleRefreshFxReserveRates,
     handleEndTravelMode,
-    handleSettleCreditCard
+    handleSettleCreditCard,
+    handleCashWithdraw
   } = useLedgerActions({
     user,
     data,
@@ -977,6 +978,7 @@ export default function App() {
             handleOneClickPay={handleOneClickPay}
             handleOneClickSaving={handleOneClickSaving}
             handleSettleCreditCard={handleSettleCreditCard}
+            handleCashWithdraw={handleCashWithdraw}
             handleSaveFxReserve={handleSaveFxReserve}
             handleLogFxExchangeTwd={handleLogFxExchangeTwd}
             handleDeleteFxReserve={handleDeleteFxReserve}
